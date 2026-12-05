@@ -6,4 +6,11 @@ data/*
 !data/.htaccess
 !data/index.html
 
+# Version Node.js : code organisateur et données
+node/config.json
+node/data/*
+!node/data/.gitkeep
+node/tmp/
+node/node_modules/
+
 .DS_Store
