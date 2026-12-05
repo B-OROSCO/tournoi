@@ -10,7 +10,7 @@
  * GET  ?t=<id>[&since=N]            un tournoi
  * POST ?t=<id> {base,data}          enregistre un tournoi (admin)
  * POST ?t=<id>&action=score {round,match,sa,sb}   score d'un match du tour en cours (admin, ou joueur sur son match)
- * POST ?t=<id>&action=defi {op,...}  mode défi : op=create {a,b} | result {d,sa,sb} | cancel {d} (admin, ou joueur concerné)
+ * POST ?t=<id>&action=defi {op,...}  mode défi : op=create {a,b} | result {d,sets:[[a,b],…]} | cancel {d} (admin, ou joueur concerné)
  * POST ?t=<id>&action=delete        met le tournoi à la corbeille (admin)
  * GET  ?reg=1                       référentiel (admin) ou sa propre fiche (joueur)
  * POST ?reg=1 {base,players}        enregistre le référentiel (admin)
@@ -130,6 +130,24 @@ function defiErr($d, $a, $b) {
     if ($ra - $rb > $n) return 'On peut défier au plus ' . $n . ' rang' . ($n > 1 ? 's' : '') . ' au-dessus.';
     if (defiBusy($d, $a) || defiBusy($d, $b)) return 'Un des deux joueurs a déjà un défi en cours.';
     return '';
+}
+/* score d'un défi set par set : 1, 3 ou 5 sets, le gagnant d'un set marque au moins defiPoints (21 par défaut) */
+function defiSets($raw, $d) {
+    $N = (int)($d['settings']['defiSets'] ?? 3); if (!in_array($N, [1, 3, 5], true)) $N = 3;
+    $P = (int)floor((float)($d['settings']['defiPoints'] ?? 21)); $P = $P < 1 ? 21 : min(99, $P);
+    $need = intdiv($N, 2) + 1; $sets = []; $wa = 0; $wb = 0;
+    $v = function ($n) { return ($n === null || $n === '' || !is_numeric($n)) ? null : max(0, min(999, (int)round((float)$n))); };
+    for ($i = 0; $i < $N; $i++) {
+        $r = (is_array($raw) && isset($raw[$i]) && is_array($raw[$i])) ? array_values($raw[$i]) : [];
+        $x = $v($r[0] ?? null); $y = $v($r[1] ?? null); $over = $wa >= $need || $wb >= $need; $k = $i + 1;
+        if ($x === null && $y === null) { if ($over) continue; return 'Saisissez le score du set ' . $k . '.'; }
+        if ($over) return 'Le match est déjà gagné : le set ' . $k . ' est en trop.';
+        if ($x === null || $y === null) return 'Set ' . $k . ' : saisissez les deux scores.';
+        if ($x === $y) return 'Set ' . $k . ' : il faut un vainqueur.';
+        if (max($x, $y) < $P) return 'Set ' . $k . ' : le gagnant doit marquer au moins ' . $P . ' points.';
+        $sets[] = [$x, $y]; if ($x > $y) $wa++; else $wb++;
+    }
+    return ['sets' => $sets, 'sa' => $wa, 'sb' => $wb];
 }
 
 if (!is_dir($tdir) && !@mkdir($tdir, 0755, true)) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
@@ -326,10 +344,9 @@ if ($action === 'defi') {
                 unset($x); array_splice($d['defis'], $k, 1);
             } elseif ($op === 'result') {
                 if ($player && !in_array($x['a'], $mine, true) && !in_array($x['b'], $mine, true)) $fail(403, 'Ce n\'est pas votre défi.');
-                $v = function ($n) { return ($n === null || $n === '' || !is_numeric($n)) ? null : max(0, min(999, (int)round((float)$n))); };
-                $sa = $v($body['sa'] ?? null); $sb = $v($body['sb'] ?? null);
-                if ($sa === null || $sb === null) $fail(400, 'Saisissez les deux scores.');
-                if ($sa === $sb) $fail(400, 'Il faut un vainqueur : les deux scores ne peuvent pas être égaux.');
+                $c = defiSets($body['sets'] ?? null, $d);
+                if (is_string($c)) $fail(400, $c);
+                $sa = $c['sa']; $sb = $c['sb']; $x['sets'] = $c['sets'];
                 $L = $d['ladder']; $ra = array_search($x['a'], $L, true); $rb = array_search($x['b'], $L, true);
                 $up = $ra !== false && $rb !== false && $sa > $sb && $ra > $rb;
                 $x['sa'] = $sa; $x['sb'] = $sb; $x['done'] = true; $x['doneAt'] = $t; $x['ra'] = $ra + 1; $x['rb'] = $rb + 1; $x['up'] = $up;
