@@ -1,6 +1,6 @@
 # Tournois de badminton
 
-Gestion de tournois de badminton : double en mêlée, double à paires fixes ou simple, matchs chronométrés, classement par les points de la paire avec prime aux gagnants, référentiel des joueurs, rôles organisateur et joueur, Hall of Fame, gestion sans connexion internet.
+Gestion de tournois de badminton : double en mêlée, double à paires fixes, simple ou classement par défis (échelle), matchs chronométrés, classement par les points de la paire avec prime aux gagnants, référentiel des joueurs, rôles organisateur et joueur, Hall of Fame, gestion sans connexion internet.
 
 | Version | Dossier | Hébergement | Déploiement |
 |---|---|---|---|

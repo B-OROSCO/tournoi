@@ -10,6 +10,7 @@
  * GET  ?t=<id>[&since=N]            un tournoi
  * POST ?t=<id> {base,data}          enregistre un tournoi (admin)
  * POST ?t=<id>&action=score {round,match,sa,sb}   score d'un match du tour en cours (admin, ou joueur sur son match)
+ * POST ?t=<id>&action=defi {op,...}  mode défi : op=create {a,b} | result {d,sa,sb} | cancel {d} (admin, ou joueur concerné)
  * POST ?t=<id>&action=delete        met le tournoi à la corbeille (admin)
  * GET  ?reg=1                       référentiel (admin) ou sa propre fiche (joueur)
  * POST ?reg=1 {base,players}        enregistre le référentiel (admin)
@@ -95,15 +96,40 @@ function summary($id, $d) {
     $r = (is_array($d) && isset($d['rounds']) && is_array($d['rounds'])) ? $d['rounds'] : [];
     $last = $r ? $r[count($r) - 1] : null;
     $done = 0; foreach ($r as $x) if (!empty($x['done'])) $done++;
+    $dDone = 0; $dOpen = false;
+    if (is_array($d) && isset($d['defis']) && is_array($d['defis'])) foreach ($d['defis'] as $x) { if (!is_array($x)) continue; if (!empty($x['done'])) $dDone++; else $dOpen = true; }
     return [
         'id' => $id,
         'name' => isset($d['settings']['name']) ? (string)$d['settings']['name'] : 'Tournoi',
-        'format' => (isset($d['settings']['format']) && in_array($d['settings']['format'], ['simple', 'paires'], true)) ? $d['settings']['format'] : 'melee',
+        'format' => (isset($d['settings']['format']) && in_array($d['settings']['format'], ['simple', 'paires', 'defi'], true)) ? $d['settings']['format'] : 'melee',
         'players' => (is_array($d) && isset($d['players']) && is_array($d['players'])) ? count($d['players']) : 0,
-        'rounds' => $done,
-        'live' => $last !== null && empty($last['done']),
+        'rounds' => $done + $dDone,
+        'live' => ($last !== null && empty($last['done'])) || $dOpen,
         'updated' => isset($d['updated']) ? (int)$d['updated'] : 0,
     ];
+}
+
+/* ---------- mode défi (même logique que applyDefi dans index.html et node/app.js) ---------- */
+function ladderOf($d) {
+    $ids = []; foreach ($d['players'] as $p) if (is_array($p) && isset($p['id'])) $ids[] = $p['id'];
+    $l = [];
+    foreach ((isset($d['ladder']) && is_array($d['ladder'])) ? $d['ladder'] : [] as $x) if (in_array($x, $ids, true) && !in_array($x, $l, true)) $l[] = $x;
+    foreach ($ids as $x) if (!in_array($x, $l, true)) $l[] = $x;
+    return $l;
+}
+function defiRange($d) { $n = (int)floor((float)($d['settings']['defiRange'] ?? 3)); return $n < 1 ? 3 : min(50, $n); }
+function defiBusy($d, $id) { foreach ($d['defis'] as $x) if (empty($x['done']) && (($x['a'] ?? null) === $id || ($x['b'] ?? null) === $id)) return true; return false; }
+function defiErr($d, $a, $b) {
+    $L = ladderOf($d); $ra = array_search($a, $L, true); $rb = array_search($b, $L, true);
+    $pa = null; $pb = null;
+    foreach ($d['players'] as $p) { if (!is_array($p)) continue; if (($p['id'] ?? null) === $a) $pa = $p; if (($p['id'] ?? null) === $b) $pb = $p; }
+    if (!$pa || !$pb || $a === $b || $ra === false || $rb === false) return 'Joueur inconnu.';
+    if (empty($pa['active']) || empty($pb['active'])) return 'Un des deux joueurs est absent.';
+    if ($rb >= $ra) return 'On ne peut défier qu\'un joueur mieux classé.';
+    $n = defiRange($d);
+    if ($ra - $rb > $n) return 'On peut défier au plus ' . $n . ' rang' . ($n > 1 ? 's' : '') . ' au-dessus.';
+    if (defiBusy($d, $a) || defiBusy($d, $b)) return 'Un des deux joueurs a déjà un défi en cours.';
+    return '';
 }
 
 if (!is_dir($tdir) && !@mkdir($tdir, 0755, true)) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
@@ -264,6 +290,55 @@ if ($action === 'score') {
         if (array_key_exists('sb', $body)) $m['sb'] = $val($body['sb']);
         unset($m);
         $d['updated'] = nowMs();
+        return ['version' => $s['version'] + 1, 'data' => $d];
+    });
+    out(200, ['version' => $next['version'], 'data' => $next['data']]);
+}
+
+if ($action === 'defi') {
+    if (!$admin && !$player) out(401, ['error' => 'connexion']);
+    if (!is_file($file)) out(404, ['error' => 'tournoi']);
+    $me = $AUTH['me'];
+    $next = locked($file, $defT, function ($s) use ($body, $player, $me) {
+        $d = $s['data'];
+        $fail = function ($c, $msg) use ($s, $d) { throw new Reply($c, ['error' => $msg, 'version' => $s['version'], 'data' => $d]); };
+        if (!is_array($d) || !isset($d['players']) || !is_array($d['players'])) throw new Reply(404, ['error' => 'tournoi']);
+        if (($d['settings']['format'] ?? '') !== 'defi') $fail(409, 'Ce tournoi n\'est pas en mode défi.');
+        if (!empty($d['settings']['offline']['since'])) $fail(409, 'Le tournoi est géré hors connexion par l\'organisateur : défis impossibles pour l\'instant.');
+        $d['defis'] = (isset($d['defis']) && is_array($d['defis'])) ? array_values(array_filter($d['defis'], 'is_array')) : [];
+        $d['ladder'] = ladderOf($d);
+        $mine = [];
+        if ($player) foreach ($d['players'] as $p) if (is_array($p) && ($p['rid'] ?? null) === $me['id']) $mine[] = $p['id'];
+        $op = (string)($body['op'] ?? '');
+        $t = nowMs();
+        if ($op === 'create') {
+            $a = (string)($body['a'] ?? ''); $b = (string)($body['b'] ?? '');
+            if ($player && !in_array($a, $mine, true)) $fail(403, 'Vous ne pouvez lancer un défi que pour vous-même.');
+            $e = defiErr($d, $a, $b); if ($e !== '') $fail(409, $e);
+            $d['defis'][] = ['id' => substr(bin2hex(random_bytes(6)), 0, 9), 'a' => $a, 'b' => $b, 'sa' => null, 'sb' => null, 'at' => $t, 'done' => false, 'by' => $player ? $me['nick'] : ''];
+        } else {
+            $k = null;
+            foreach ($d['defis'] as $i => $x) if (($x['id'] ?? null) === ($body['d'] ?? '') && empty($x['done'])) $k = $i;
+            if ($k === null) $fail(409, 'Ce défi n\'existe plus.');
+            $x = &$d['defis'][$k];
+            if ($op === 'cancel') {
+                if ($player && !in_array($x['a'], $mine, true)) $fail(403, 'Seul le joueur qui a lancé le défi peut l\'annuler.');
+                unset($x); array_splice($d['defis'], $k, 1);
+            } elseif ($op === 'result') {
+                if ($player && !in_array($x['a'], $mine, true) && !in_array($x['b'], $mine, true)) $fail(403, 'Ce n\'est pas votre défi.');
+                $v = function ($n) { return ($n === null || $n === '' || !is_numeric($n)) ? null : max(0, min(999, (int)round((float)$n))); };
+                $sa = $v($body['sa'] ?? null); $sb = $v($body['sb'] ?? null);
+                if ($sa === null || $sb === null) $fail(400, 'Saisissez les deux scores.');
+                if ($sa === $sb) $fail(400, 'Il faut un vainqueur : les deux scores ne peuvent pas être égaux.');
+                $L = $d['ladder']; $ra = array_search($x['a'], $L, true); $rb = array_search($x['b'], $L, true);
+                $up = $ra !== false && $rb !== false && $sa > $sb && $ra > $rb;
+                $x['sa'] = $sa; $x['sb'] = $sb; $x['done'] = true; $x['doneAt'] = $t; $x['ra'] = $ra + 1; $x['rb'] = $rb + 1; $x['up'] = $up;
+                if ($player) $x['vby'] = $me['nick'];
+                if ($up) { array_splice($L, $ra, 1); array_splice($L, $rb, 0, [$x['a']]); $d['ladder'] = $L; }
+                unset($x);
+            } else $fail(400, 'Action inconnue.');
+        }
+        $d['updated'] = $t;
         return ['version' => $s['version'] + 1, 'data' => $d];
     });
     out(200, ['version' => $next['version'], 'data' => $next['data']]);
