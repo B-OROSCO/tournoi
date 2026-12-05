@@ -183,6 +183,8 @@ body.defi .nodefi,body:not(.defi) .defionly{display:none!important}
 .court .dact button.acc{background:var(--acc);border-color:var(--acc);color:#1d1a05}
 .court .rkb{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;background:rgba(0,0,0,.25);font-size:15px}
 .dnew .bar select{flex:1 1 200px}
+.score.sets{gap:6px;flex-wrap:wrap;justify-content:flex-end}.score.sets input{width:52px;font-size:24px}
+.court.many .side{grid-template-columns:minmax(0,1fr)}.court.many .score.sets{justify-content:flex-start;flex-wrap:nowrap}
 .dtg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .dhl{padding:10px 0;border-bottom:1px solid var(--bd)}
 .dhl:last-child{border-bottom:0}
@@ -393,6 +395,8 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
       <div class="set"><label for="sBonus">Prime au gagnant (points)</label><input id="sBonus" type="number" inputmode="numeric" min="0" max="100"></div>
       <div class="set"><label for="sFmt">Format</label><select id="sFmt"><option value="melee">Mêlée</option><option value="paires">Double à paires fixes</option><option value="simple">Simple</option><option value="defi">Défis (classement à échelle)</option></select></div>
       <div class="set defionly"><label for="sRange">Défi possible jusqu'à combien de rangs au-dessus</label><input id="sRange" type="number" inputmode="numeric" min="1" max="50"></div>
+      <div class="set defionly"><label for="sSets">Matchs de défi</label><select id="sSets"><option value="1">1 set</option><option value="3">2 sets gagnants</option><option value="5">3 sets gagnants</option></select></div>
+      <div class="set defionly"><label for="sPts">Points par set</label><input id="sPts" type="number" inputmode="numeric" min="1" max="99"></div>
       <div class="set" id="fillRow"><label for="sFill">Matchs de la mêlée</label><select id="sFill"><option value="mix">Simples et doubles</option><option value="no">Doubles seulement</option><option value="single">Simples seulement</option><option value="yes">Simples, doubles et 1 contre 2</option></select></div>
       <label style="display:block;margin-top:6px" class="nodefi">Noms des terrains</label>
       <div class="cnames nodefi" id="cNames"></div>
@@ -631,16 +635,16 @@ function stats(T){
   const partners={},opps={};
   const B=+T.settings.bonus||0,half=T.settings.tie==='half';
   /* les défis joués comptent comme des matchs (Hall of Fame, statistiques) */
-  const R=T.rounds.concat((T.defis||[]).filter(d=>d.done).map(d=>({done:true,rest:[],matches:[{a:[d.a],b:[d.b],sa:d.sa,sb:d.sb}]})));
+  const R=T.rounds.concat((T.defis||[]).filter(d=>d.done).map(d=>({done:true,rest:[],matches:[{a:[d.a],b:[d.b],sa:d.sa,sb:d.sb,...(Array.isArray(d.sets)?{pa:d.sets.reduce((t,x)=>t+(+x[0]||0),0),pb:d.sets.reduce((t,x)=>t+(+x[1]||0),0)}:{})}]})));
   R.forEach(r=>{
     r.rest.forEach(id=>st[id]&&st[id].rests++);
     r.matches.forEach(m=>{
       [m.a,m.b].forEach(t=>{if(t.length===2)partners[pk(...t)]=(partners[pk(...t)]||0)+1;else if(t.length===1&&st[t[0]])st[t[0]].solo++});
       m.a.forEach(x=>m.b.forEach(y=>opps[pk(x,y)]=(opps[pk(x,y)]||0)+1));
       if(!r.done)return;
-      const sa=m.sa??0,sb=m.sb??0;
-      [[m.a,sa,sb],[m.b,sb,sa]].forEach(([team,f,c])=>team.forEach(id=>{
-        const s=st[id];if(!s)return;s.games++;s.scored+=f;s.conceded+=c;
+      const sa=m.sa??0,sb=m.sb??0,pa=m.pa??sa,pb=m.pb??sb;/* défi en sets : vainqueur aux sets, points marqués = total des sets */
+      [[m.a,sa,sb,pa,pb],[m.b,sb,sa,pb,pa]].forEach(([team,f,c,pf,pc])=>team.forEach(id=>{
+        const s=st[id];if(!s)return;s.games++;s.scored+=pf;s.conceded+=pc;
         if(f>c){s.wins++;s.bonus+=B}else if(f===c){s.ties++;if(half)s.bonus+=B/2}
       }));
     });
@@ -776,6 +780,23 @@ function defiErr(T,a,b){
   return '';
 }
 const defiTargets=(T,a)=>ladder(T).filter(b=>!defiErr(T,a,b));
+/* format des matchs de défi : 1, 3 ou 5 sets (3 par défaut = 2 sets gagnants), sets de 21 points par défaut */
+const dSets=T=>{const n=+((T||S).settings.defiSets);return [1,3,5].includes(n)?n:3};
+const dPts=T=>Math.min(99,Math.max(1,Math.floor(+((T||S).settings.defiPoints))||21));
+function checkSets(T,raw){
+  const N=dSets(T),need=(N>>1)+1,P=dPts(T),sets=[];let wa=0,wb=0;
+  for(let i=0;i<N;i++){
+    const r=Array.isArray(raw)&&Array.isArray(raw[i])?raw[i]:[],x=num(r[0]),y=num(r[1]),over=wa>=need||wb>=need;
+    if(x==null&&y==null){if(over)continue;return {err:'Saisissez le score du set '+(i+1)+'.'}}
+    if(over)return {err:'Le match est déjà gagné : le set '+(i+1)+' est en trop.'};
+    if(x==null||y==null)return {err:'Set '+(i+1)+' : saisissez les deux scores.'};
+    if(x===y)return {err:'Set '+(i+1)+' : il faut un vainqueur.'};
+    if(Math.max(x,y)<P)return {err:'Set '+(i+1)+' : le gagnant doit marquer au moins '+P+' points.'};
+    sets.push([Math.min(999,x),Math.min(999,y)]);if(x>y)wa++;else wb++;
+  }
+  return {sets,sa:wa,sb:wb};
+}
+const setsTxt=d=>Array.isArray(d.sets)&&d.sets.length?' ('+d.sets.map(x=>x[0]+'-'+x[1]).join(', ')+')':'';
 /* même logique que le serveur (api-core.php et node/app.js) : renvoie un message d'erreur, ou '' si tout va bien */
 function applyDefi(T,op,b,by){
   T.defis=Array.isArray(T.defis)?T.defis:[];T.ladder=ladder(T);
@@ -783,11 +804,9 @@ function applyDefi(T,op,b,by){
   const d=T.defis.find(x=>x.id===b.d&&!x.done);if(!d)return 'Ce défi n\'existe plus.';
   if(op==='cancel'){T.defis=T.defis.filter(x=>x!==d);return ''}
   if(op==='result'){
-    const sa=num(b.sa),sb=num(b.sb);
-    if(sa==null||sb==null)return 'Saisissez les deux scores.';
-    if(sa===sb)return 'Il faut un vainqueur : les deux scores ne peuvent pas être égaux.';
-    const L=T.ladder,ra=L.indexOf(d.a),rb=L.indexOf(d.b);
-    Object.assign(d,{sa:Math.min(999,sa),sb:Math.min(999,sb),done:true,doneAt:now(),ra:ra+1,rb:rb+1,up:sa>sb&&ra>rb});if(by)d.vby=by;
+    const c=checkSets(T,b.sets);if(c.err)return c.err;
+    const sa=c.sa,sb=c.sb,L=T.ladder,ra=L.indexOf(d.a),rb=L.indexOf(d.b);
+    Object.assign(d,{sets:c.sets,sa,sb,done:true,doneAt:now(),ra:ra+1,rb:rb+1,up:sa>sb&&ra>rb});if(by)d.vby=by;
     if(d.up){L.splice(ra,1);L.splice(rb,0,d.a)}
     return '';
   }
@@ -797,7 +816,7 @@ function defiToast(op,b){
   if(op==='create')return toast(`Défi lancé : ${name(b.a)} contre ${name(b.b)}.`);
   if(op==='cancel')return toast('Défi annulé.');
   const d=S.defis.find(x=>x.id===b.d);if(!d)return;
-  toast(d.up?`${name(d.a)} gagne et prend la ${ord(d.rb)} place !`:d.sa>d.sb?`${name(d.a)} gagne.`:`${name(d.b)} gagne et garde sa place.`);
+  toast((d.up?`${name(d.a)} gagne et prend la ${ord(d.rb)} place !`:d.sa>d.sb?`${name(d.a)} gagne.`:`${name(d.b)} gagne et garde sa place.`)+setsTxt(d));
 }
 /* organisateur (ou tournoi géré sur cet appareil) : modifié ici puis enregistré ; joueur : demandé au serveur */
 async function defiOp(op,b){
@@ -813,6 +832,7 @@ async function defiOp(op,b){
     toast(j.error||'Action refusée.');return false;
   }catch(e){setOnline(false);toast('Serveur injoignable : réessayez.');return false}
 }
+const fmtTxt=()=>{const n=dSets();return n===1?'1 set de '+dPts()+' points':'En '+((n>>1)+1)+' sets gagnants de '+dPts()+' pts'};
 const myLadderId=()=>{const L=ladder();return myIds().find(id=>L.includes(id))};
 const dDraft={};
 function renderDefis(){
@@ -835,12 +855,12 @@ function renderDefis(){
   $('#dNew').hidden=!h;$('#dNew').innerHTML=h;
   Object.keys(dDraft).forEach(k=>{if(!od.some(d=>k.startsWith(d.id)))delete dDraft[k]});
   $('#dOpen').innerHTML=od.length?od.map(d=>{const my=mineIds.includes(d.a)||mineIds.includes(d.b),can=ed||(my&&!lk);
-    const side=(id,k)=>`<div class="side"><div class="names"><span class="rkb">${rkTxt(rk(id))}</span>${esc(name(id))}</div><div class="score"><input type="number" inputmode="numeric" min="0" data-dd="${esc(d.id)}" data-s="${k}" value="${esc(dDraft[d.id+k]??d[k]??'')}" placeholder="0" aria-label="Score de ${esc(name(id))}" ${can?'':'disabled'}></div></div>`;
-    return `<div class="court defi${my?' mine':''}"><div class="hd"><span>Défi${my?' <span class="you">Votre défi</span>':''}</span><span class="st">lancé le ${esc(fmtDate(d.at))}</span></div>${side(d.a,'sa')}<div class="net"></div>${side(d.b,'sb')}`+
+    const side=(id,k)=>`<div class="side"><div class="names"><span class="rkb">${rkTxt(rk(id))}</span>${esc(name(id))}</div><div class="score sets">${Array.from({length:dSets()},(_,i)=>{const ds=d.id+'_'+k+'_'+i,sv=Array.isArray(d.sets)&&d.sets[i]?d.sets[i][k]:'';return `<input type="number" inputmode="numeric" min="0" data-dd="${esc(d.id)}" data-k="${k}" data-i="${i}" value="${esc(dDraft[ds]??sv??'')}" placeholder="${i+1}" aria-label="Set ${i+1}, score de ${esc(name(id))}" ${can?'':'disabled'}>`}).join('')}</div></div>`;
+    return `<div class="court defi${dSets()>3?' many':''}${my?' mine':''}"><div class="hd"><span>Défi${my?' <span class="you">Votre défi</span>':''}</span><span class="st">${esc(fmtTxt())}</span></div>${side(d.a,0)}<div class="net"></div>${side(d.b,1)}`+
       (can?`<div class="dact"><button class="acc" data-dres="${esc(d.id)}">Valider le résultat</button>${ed||mineIds.includes(d.a)?`<button data-dcan="${esc(d.id)}">Annuler le défi</button>`:''}</div>`:'')+'</div>'}).join(''):'<p class="note" style="grid-column:1/-1">Aucun défi en cours.</p>';
   const done=S.defis.filter(d=>d.done).sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
   $('#dHist').innerHTML=done.length?done.map(d=>{const w=d.sa>d.sb;
-    return `<div class="dhl"><strong>${esc(name(w?d.a:d.b))}</strong> bat ${esc(name(w?d.b:d.a))} ${w?d.sa:d.sb} à ${w?d.sb:d.sa}<br><span class="note">${d.up?`${esc(name(d.a))} passe de la ${ord(d.ra)} à la ${ord(d.rb)} place`:w?'Classement inchangé':`${esc(name(d.b))} garde sa ${ord(d.rb)} place`} · ${esc(fmtDate(d.doneAt))}</span></div>`}).join(''):'<p class="note" style="margin:0">Aucun défi joué pour l\'instant.</p>';
+    return `<div class="dhl"><strong>${esc(name(w?d.a:d.b))}</strong> bat ${esc(name(w?d.b:d.a))} ${Array.isArray(d.sets)?(w?d.sa:d.sb)+' set'+((w?d.sa:d.sb)>1?'s':'')+' à '+(w?d.sb:d.sa)+esc(setsTxt(d)):(w?d.sa:d.sb)+' à '+(w?d.sb:d.sa)}<br><span class="note">${d.up?`${esc(name(d.a))} passe de la ${ord(d.ra)} à la ${ord(d.rb)} place`:w?'Classement inchangé':`${esc(name(d.b))} garde sa ${ord(d.rb)} place`} · ${esc(fmtDate(d.doneAt))}</span></div>`}).join(''):'<p class="note" style="margin:0">Aucun défi joué pour l\'instant.</p>';
 }
 function renderLadder(){
   const L=ladder(),{st}=stats(),mineIds=myIds(),ed=ED(),me1=myLadderId();
@@ -930,11 +950,12 @@ function renderPlayers(){
   for(const [id,k] of [['#sName','name'],['#sCourts','courts'],['#sDur','duration'],['#sBonus','bonus'],['#sTie','tie']]){const el=$(id);if(document.activeElement!==el)el.value=se[k];el.disabled=!ed}
   $('#sFill').value=mixOf(se);$('#qFill').value=mixOf(se);$('#qFill').hidden=fmtOf(se)!=='melee';$('#sFill').disabled=!ed;renderCourtNames();
   $('#sFmt').value=fmtOf(se);$('#sFmt').disabled=!ed;
-  {const el=$('#sRange');if(document.activeElement!==el)el.value=dRange();el.disabled=!ed}$('#fillRow').hidden=fmtOf(se)!=='melee';
+  {const el=$('#sRange');if(document.activeElement!==el)el.value=dRange();el.disabled=!ed}
+  if(isDefi()){$('#sSets').value=dSets();$('#sSets').disabled=!ed;const el=$('#sPts');if(document.activeElement!==el)el.value=dPts();el.disabled=!ed}$('#fillRow').hidden=fmtOf(se)!=='melee';
   $('#fmtHelp').textContent={melee:'Mêlée : les matchs sont tirés au sort à chaque tour, en évitant de rejouer avec le même partenaire ou contre les mêmes adversaires. '+({no:'Doubles seulement : il faut 4 joueurs par terrain, les autres attendent.',single:'Simples seulement : 2 joueurs par terrain.',mix:'Simples et doubles : chaque terrain est occupé par un double, ou par un simple s\'il manque des joueurs, pour faire jouer le plus de monde ; les simples tournent entre les joueurs.',yes:'Simples, doubles et 1 contre 2 : comme « simples et doubles », avec un 1 contre 2 si le nombre de joueurs est impair, pour que personne n\'attende tant qu\'il y a de la place.'})[mixOf(se)]+' Classement individuel.',
     paires:'Double à paires fixes : formez les paires dans l\'onglet Inscrits. Chaque tour oppose des paires qui ne se sont pas encore rencontrées. Classement par paire.',
     simple:'Simple : 1 contre 1, en évitant les mêmes adversaires. Classement individuel.',
-    defi:'Défis : pas de tours. Chaque inscrit défie en simple un joueur mieux classé (jusqu\'à '+dRange()+' rang'+(dRange()>1?'s':'')+' au-dessus) et prend sa place s\'il gagne. Le classement de départ suit l\'ordre des inscriptions ; réglez-le dans l\'onglet Classement.'}[fmtOf(se)]+(fmtOf(se)==='defi'?'':' Ceux qui ont le moins joué passent en priorité.');
+    defi:'Défis : pas de tours. Chaque inscrit défie en simple un joueur mieux classé (jusqu\'à '+dRange()+' rang'+(dRange()>1?'s':'')+' au-dessus) et prend sa place s\'il gagne. Matchs '+(dSets()===1?'en 1 set':'en '+((dSets()>>1)+1)+' sets gagnants')+' de '+dPts()+' points. Le classement de départ suit l\'ordre des inscriptions ; réglez-le dans l\'onglet Classement.'}[fmtOf(se)]+(fmtOf(se)==='defi'?'':' Ceux qui ont le moins joué passent en priorité.');
   renderPairs();
   if(ed&&curView()==='joueurs')renderPicker();
 }
@@ -1446,6 +1467,8 @@ $('#plist').addEventListener('change',e=>{const id=e.target.dataset.act;if(!id)r
   $(id).addEventListener('change',e=>{S.settings[k]=f(e.target.value);if(k==='duration'&&!S.timer.endAt)S.timer.left=S.settings.duration*60000;touch();commit();render()}));
 $('#sFill').onchange=$('#qFill').onchange=e=>{S.settings.fill=e.target.value;touch();redraw()};
 $('#sFmt').onchange=e=>{S.settings.format=e.target.value;if(isDefi())S.ladder=ladder();touch();redraw()};
+$('#sSets').addEventListener('change',e=>{S.settings.defiSets=+e.target.value;touch();commit();render()});
+$('#sPts').addEventListener('change',e=>{S.settings.defiPoints=Math.min(99,Math.max(1,Math.floor(+e.target.value)||21));touch();commit();render()});
 $('#sRange').addEventListener('change',e=>{S.settings.defiRange=Math.min(50,Math.max(1,Math.floor(+e.target.value)||3));touch();commit();render()});
 $('#cMinus').onclick=()=>setCourts(nCourts()-1);
 $('#cPlus').onclick=()=>setCourts(nCourts()+1);
@@ -1462,9 +1485,10 @@ $('#dNew').addEventListener('change',e=>{if(e.target.id==='dA'){renderDefis.a=e.
 $('#dNew').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='dGo'&&$('#dA')&&$('#dB').value)defiOp('create',{a:$('#dA').value,b:$('#dB').value});
   if(b.dataset.dch)challenge(b.dataset.dch)});
-$('#dOpen').addEventListener('input',e=>{const d=e.target.dataset;if(d.dd)dDraft[d.dd+d.s]=e.target.value});
+$('#dOpen').addEventListener('input',e=>{const d=e.target.dataset;if(d.dd)dDraft[d.dd+'_'+d.k+'_'+d.i]=e.target.value});
 $('#dOpen').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.dres){const id=b.dataset.dres,v=k=>{const i=document.querySelector(`#dOpen input[data-dd="${CSS.escape(id)}"][data-s="${k}"]`);return i?i.value:''};defiOp('result',{d:id,sa:v('sa'),sb:v('sb')})}
+  if(b.dataset.dres){const id=b.dataset.dres,v=(k,i)=>{const x=document.querySelector(`#dOpen input[data-dd="${CSS.escape(id)}"][data-k="${k}"][data-i="${i}"]`);return x?x.value:''};
+    defiOp('result',{d:id,sets:Array.from({length:dSets()},(_,i)=>[v(0,i),v(1,i)])})}
   if(b.dataset.dcan){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer l\'annulation';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Annuler le défi'}},4000);return}defiOp('cancel',{d:b.dataset.dcan})}});
 $('#rank').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.dch)challenge(b.dataset.dch);

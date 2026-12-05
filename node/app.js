@@ -120,6 +120,23 @@ function defiErr(d, a, b) {
   if (defiBusy(d, a) || defiBusy(d, b)) return 'Un des deux joueurs a déjà un défi en cours.';
   return '';
 }
+/* score d'un défi set par set : 1, 3 ou 5 sets, le gagnant d'un set marque au moins defiPoints (21 par défaut) */
+function defiSets(raw, d) {
+  let N = Number(d.settings && d.settings.defiSets); if (![1, 3, 5].includes(N)) N = 3;
+  let P = Math.floor(Number(d.settings && d.settings.defiPoints)); P = P >= 1 ? Math.min(99, P) : 21;
+  const need = (N >> 1) + 1, sets = []; let wa = 0, wb = 0;
+  const v = n => (n === null || n === '' || n === undefined || isNaN(Number(n))) ? null : Math.max(0, Math.min(999, Math.round(Number(n))));
+  for (let i = 0; i < N; i++) {
+    const r = Array.isArray(raw) && Array.isArray(raw[i]) ? raw[i] : [], x = v(r[0]), y = v(r[1]), over = wa >= need || wb >= need, k = i + 1;
+    if (x === null && y === null) { if (over) continue; return 'Saisissez le score du set ' + k + '.'; }
+    if (over) return 'Le match est déjà gagné : le set ' + k + ' est en trop.';
+    if (x === null || y === null) return 'Set ' + k + ' : saisissez les deux scores.';
+    if (x === y) return 'Set ' + k + ' : il faut un vainqueur.';
+    if (Math.max(x, y) < P) return 'Set ' + k + ' : le gagnant doit marquer au moins ' + P + ' points.';
+    sets.push([x, y]); if (x > y) wa++; else wb++;
+  }
+  return { sets, sa: wa, sb: wb };
+}
 function sanitizeReg(players, withCode) {
   return players.map(p => {
     const o = { id: p.id, first: p.first, last: p.last, nick: p.nick, gender: p.gender, category: p.category };
@@ -298,12 +315,10 @@ function api(req, res, url) {
           d.defis = d.defis.filter(z => z !== x);
         } else if (j.op === 'result') {
           if (player && !mine.includes(x.a) && !mine.includes(x.b)) return fail(403, 'Ce n\'est pas votre défi.');
-          const v = n => (n === null || n === '' || n === undefined || isNaN(Number(n))) ? null : Math.max(0, Math.min(999, Math.round(Number(n))));
-          const sa = v(j.sa), sb = v(j.sb);
-          if (sa === null || sb === null) return fail(400, 'Saisissez les deux scores.');
-          if (sa === sb) return fail(400, 'Il faut un vainqueur : les deux scores ne peuvent pas être égaux.');
-          const L = d.ladder, ra = L.indexOf(x.a), rb = L.indexOf(x.b);
-          Object.assign(x, { sa, sb, done: true, doneAt: t, ra: ra + 1, rb: rb + 1, up: sa > sb && ra >= 0 && rb >= 0 && ra > rb });
+          const c = defiSets(j.sets, d);
+          if (typeof c === 'string') return fail(400, c);
+          const sa = c.sa, sb = c.sb, L = d.ladder, ra = L.indexOf(x.a), rb = L.indexOf(x.b);
+          Object.assign(x, { sets: c.sets, sa, sb, done: true, doneAt: t, ra: ra + 1, rb: rb + 1, up: sa > sb && ra >= 0 && rb >= 0 && ra > rb });
           if (player) x.vby = a.me.nick;
           if (x.up) { L.splice(ra, 1); L.splice(rb, 0, x.a); }
         } else return fail(400, 'Action inconnue.');
