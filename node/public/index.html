@@ -442,6 +442,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
           <div><label for="rgNick">Pseudo</label><input id="rgNick" autocapitalize="none" spellcheck="false" placeholder="Créé si vide"></div>
           <div><label for="rgGender">Genre</label><select id="rgGender"><option value="">Non précisé</option><option>Femme</option><option>Homme</option><option>Autre</option></select></div>
           <div><label for="rgCat">Catégorie</label><input id="rgCat" list="catList" placeholder="Ex. Senior, P10…"></div>
+          <div><label for="rgMail">E-mail <span class="note">(avis de défi)</span></label><input id="rgMail" type="email" autocomplete="off" spellcheck="false" placeholder="Facultatif"></div>
           <div id="pinRow"><label for="rgPin">Code PIN</label><div class="bar" style="flex-wrap:nowrap;gap:6px"><input id="rgPin" inputmode="numeric" maxlength="4" placeholder="4 chiffres" autocomplete="off" style="flex:1;width:100%;letter-spacing:.2em"><button type="button" class="ghost" id="rgGen" style="padding:8px 10px">Générer</button></div></div>
         </div>
         <datalist id="catList"></datalist>
@@ -450,7 +451,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
       </form>
       <details class="card" style="margin-top:20px">
         <summary>Importer une liste de joueurs</summary>
-        <p class="note">Une ligne par joueur : <strong>Prénom ; Nom ; Genre ; Catégorie ; Pseudo ; PIN</strong> (point-virgule, virgule ou tabulation). Un copier-coller depuis Excel fonctionne. Le pseudo et le PIN sont créés s'ils manquent.</p>
+        <p class="note">Une ligne par joueur : <strong>Prénom ; Nom ; Genre ; Catégorie ; Pseudo ; PIN ; E-mail</strong> (point-virgule, virgule ou tabulation). Un copier-coller depuis Excel fonctionne. Le pseudo et le PIN sont créés s'ils manquent.</p>
         <textarea id="regBulk" aria-label="Liste de joueurs à importer"></textarea>
         <button id="regImport" style="margin-top:8px">Importer</button>
       </details>
@@ -847,8 +848,12 @@ function renderDefis(){
     h='<h3>Lancer un défi</h3>'+(chal.length?`<div class="bar"><select id="dA" aria-label="Joueur qui lance le défi">${chal.map(id=>`<option value="${esc(id)}"${id===a?' selected':''}>${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select><span>défie</span><select id="dB" aria-label="Joueur défié">${defiTargets(S,a).map(id=>`<option value="${esc(id)}">${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select><button class="pri" id="dGo">Lancer le défi</button></div>`:
       '<p class="note">Aucun défi possible pour l\'instant : il faut au moins 2 joueurs présents et sans défi en cours.</p>');
   }else if(isPlayer()&&me1&&!lk){
-    const t=defiTargets(S,me1);
-    h=`<h3>Vous êtes au ${rkTxt(rk(me1))} rang</h3>`+(busy(S,me1)?'<p class="note">Vous avez un défi en cours : jouez-le avant d\'en lancer un autre.</p>':
+    const t=defiTargets(S,me1),vs=od.filter(d=>mineIds.includes(d.b));
+    /* avis : défis reçus, signalés une fois par une bulle */
+    const seen=(()=>{try{return JSON.parse(lsGet(KEY+'-dseen'))||[]}catch(e){return []}})(),fresh=vs.filter(d=>!seen.includes(d.id));
+    if(fresh.length){toast(`${name(fresh[0].a)} vous a défié !`);lsSet(KEY+'-dseen',JSON.stringify([...seen,...fresh.map(d=>d.id)].slice(-50)))}
+    h=vs.map(d=>`<p class="lock" style="margin:0 0 12px">⚔️ <strong>${esc(name(d.a))}</strong> (${rkTxt(rk(d.a))}) vous a défié le ${esc(fmtDate(d.at))}. Jouez le match puis saisissez le score ci-dessous.</p>`).join('')+
+      `<h3>Vous êtes au ${rkTxt(rk(me1))} rang</h3>`+(busy(S,me1)?'<p class="note">Vous avez un défi en cours : jouez-le avant d\'en lancer un autre.</p>':
       t.length?`<p class="note" style="margin-top:0">Choisissez le joueur à défier :</p><div class="dtg">${t.map(id=>`<button class="pri" data-dch="${esc(id)}">Défier ${esc(name(id))} (${rkTxt(rk(id))})</button>`).join('')}</div>`:
       rk(me1)===1?'<p class="note">Vous êtes en tête : à vous de défendre votre place !</p>':'<p class="note">Personne n\'est disponible à défier pour l\'instant (joueurs déjà en défi ou absents).</p>');
   }
@@ -1210,7 +1215,8 @@ const dispName=r=>r.nick?cap(r.nick):[r.first,r.last?r.last[0]+'.':''].filter(Bo
 const plain=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const CATS=['Poussin','Benjamin','Minime','Cadet','Junior','Senior','Vétéran'];
 function uniqueNick(base,taken){let b=plain(base).replace(/[^a-z0-9]+/g,'')||'joueur';b=b.slice(0,20);let n=b,k=2;while(taken.has(n))n=b+(k++);taken.add(n);return n}
-const stripReg=r=>({id:r.id,first:r.first||'',last:r.last||'',nick:(r.nick||'').toLowerCase(),gender:r.gender||'',category:r.category||'',pin:r.pin||''});
+const okMail=m=>/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(m)&&m.length<=120;
+const stripReg=r=>({id:r.id,first:r.first||'',last:r.last||'',nick:(r.nick||'').toLowerCase(),gender:r.gender||'',category:r.category||'',pin:r.pin||'',email:r.email||''});
 const codesOn=()=>!!API&&adminCodeSet;
 const randPin=()=>{let n;try{n=crypto.getRandomValues(new Uint16Array(1))[0]%10000}catch(e){n=Math.floor(Math.random()*10000)}return String(n).padStart(4,'0')};
 function copyAccess(r){const t=`Bonjour ${r.first||cap(r.nick)}, voici ton accès aux tournois de badminton : ${location.origin+basePath}\nPseudo : ${r.nick}\nCode PIN : ${r.pin}`;
@@ -1250,19 +1256,20 @@ function renderReg(){
   const codes=codesOn();$('#pinRow').hidden=!codes;
   $('#regCount').textContent=REG.players.length+' joueur'+(REG.players.length>1?'s':'');
   $('#regHelp').textContent=codes?'Le joueur se connecte avec son pseudo (en minuscules, unique) et son code PIN à 4 chiffres : il voit ses tournois et saisit ses scores. Un PIN est créé automatiquement si vous le laissez vide.':API?'Définissez un code organisateur sur le serveur pour activer les comptes joueurs.':'Les comptes joueurs (pseudo + code) fonctionnent sur la version hébergée.';
-  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li><div class="who"><strong>${esc(fullName(r))}</strong> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category].filter(Boolean).map(esc).join(' · ')||'—'}${codes?(r.pin?' · PIN <strong style="color:var(--ink);letter-spacing:.1em">'+esc(r.pin)+'</strong>':' · pas de PIN'):''}</small></div>
+  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li><div class="who"><strong>${esc(fullName(r))}</strong> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category,r.email].filter(Boolean).map(esc).join(' · ')||'—'}${codes?(r.pin?' · PIN <strong style="color:var(--ink);letter-spacing:.1em">'+esc(r.pin)+'</strong>':' · pas de PIN'):''}</small></div>
     <div class="bar"><button class="ghost" data-redit="${esc(r.id)}">Modifier</button>${codes&&r.pin?`<button class="ghost" data-racc="${esc(r.id)}">Copier l'accès</button>`:''}<button class="del" data-rdel="${esc(r.id)}">Supprimer</button></div></li>`).join(''):
     `<li>${REG.players.length?'Aucun joueur ne correspond.':'Aucun joueur : ajoutez-en avec le formulaire ou importez une liste.'}</li>`;
 }
 function regFormFill(r){regEdit=r?r.id:null;$('#regFT').textContent=r?'Modifier '+fullName(r):'Nouveau joueur';$('#rgCancel').hidden=!r;
-  $('#rgFirst').value=r?r.first:'';$('#rgLast').value=r?r.last:'';$('#rgNick').value=r?r.nick:'';$('#rgGender').value=r?r.gender||'':'';$('#rgCat').value=r?r.category||'':'';$('#rgPin').value=r?r.pin||'':''}
+  $('#rgFirst').value=r?r.first:'';$('#rgLast').value=r?r.last:'';$('#rgNick').value=r?r.nick:'';$('#rgGender').value=r?r.gender||'':'';$('#rgCat').value=r?r.category||'':'';$('#rgPin').value=r?r.pin||'':'';$('#rgMail').value=r?r.email||'':''}
 $('#rgGen').onclick=()=>{$('#rgPin').value=randPin()};
 $('#rgPin').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4)});
 $('#rgNick').addEventListener('input',e=>{const el=e.target,p=el.selectionStart;el.value=el.value.toLowerCase().replace(/\s/g,'');try{el.setSelectionRange(p,p)}catch(err){}});
 $('#rgCancel').onclick=()=>regFormFill(null);
 ['#regQ','#regG','#regC'].forEach(id=>$(id).addEventListener('input',renderReg));
 $('#regF').onsubmit=async e=>{e.preventDefault();
-  const f={first:$('#rgFirst').value.trim(),last:$('#rgLast').value.trim(),nick:$('#rgNick').value.trim().toLowerCase(),gender:$('#rgGender').value,category:$('#rgCat').value.trim(),pin:$('#rgPin').value.trim()};
+  const f={first:$('#rgFirst').value.trim(),last:$('#rgLast').value.trim(),nick:$('#rgNick').value.trim().toLowerCase(),gender:$('#rgGender').value,category:$('#rgCat').value.trim(),pin:$('#rgPin').value.trim(),email:$('#rgMail').value.trim()};
+  if(f.email&&!okMail(f.email))return toast('Adresse e-mail invalide.');
   if(f.pin&&!/^\d{4}$/.test(f.pin))return toast('Le code PIN doit faire 4 chiffres.');
   if(!f.pin&&codesOn())f.pin=randPin();
   if(!f.first&&!f.last&&!f.nick)return toast('Indiquez au moins un prénom ou un nom.');
@@ -1281,12 +1288,12 @@ $('#regImport').onclick=async()=>{
   const lines=$('#regBulk').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   const taken=new Set(REG.players.map(r=>plain(r.nick)));const add=[];let skip=0;
   lines.forEach((l,i)=>{const c=l.split(/\t|;|,/).map(x=>x.trim());if(i===0&&/pr[ée]nom/i.test(c[0]||''))return;
-    const [first='',last='',gender='',category='',nick='',pin='']=c;if(!first&&!last){skip++;return}
+    const [first='',last='',gender='',category='',nick='',pin='',email='']=c;if(!first&&!last){skip++;return}
     let n=nick&&!taken.has(plain(nick))?nick.toLowerCase().replace(/\s/g,''):'';if(n)taken.add(plain(n));else n=uniqueNick(first+(last?last[0]:''),taken);
-    add.push({id:uid(),first,last,gender:normGender(gender),category,nick:n,pin:/^\d{4}$/.test(pin)?pin:(codesOn()?randPin():'')})});
+    add.push({id:uid(),first,last,gender:normGender(gender),category,nick:n,pin:/^\d{4}$/.test(pin)?pin:(codesOn()?randPin():''),email:okMail(email)?email:''})});
   if(!add.length)return toast('Aucune ligne lisible.');
   if(await saveReg([...REG.players,...add])){$('#regBulk').value='';toast(add.length+' joueur(s) importé(s)'+(skip?', '+skip+' ligne(s) ignorée(s)':'')+'.');renderReg();renderPicker()}};
-$('#regCsv').onclick=()=>download('referentiel-joueurs-'+dateTag()+'.csv',toCsv([['Prénom','Nom','Genre','Catégorie','Pseudo',...(codesOn()?['PIN']:[])],...REG.players.map(r=>[r.first,r.last,r.gender,r.category,r.nick,...(codesOn()?[r.pin||'']:[])])]),'text/csv;charset=utf-8');
+$('#regCsv').onclick=()=>download('referentiel-joueurs-'+dateTag()+'.csv',toCsv([['Prénom','Nom','Genre','Catégorie','Pseudo','PIN','E-mail'],...REG.players.map(r=>[r.first,r.last,r.gender,r.category,r.nick,codesOn()?r.pin||'':'',r.email||''])]),'text/csv;charset=utf-8');
 
 /* ---------- gestion locale (sans connexion internet) ---------- */
 let offConflict=false;
