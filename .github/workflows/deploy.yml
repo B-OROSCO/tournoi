@@ -1,0 +1,38 @@
+name: Déploiement LWS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # bouton « Run workflow » dans l'onglet Actions
+
+concurrency:
+  group: deploy-lws
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Ne déploie que lorsque le dossier cible est configuré
+    # (Settings > Secrets and variables > Actions > Variables > FTP_SERVER_DIR)
+    if: ${{ vars.FTP_SERVER_DIR != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Envoi FTP vers LWS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ vars.FTP_SERVER_DIR }}
+          # Jamais envoyés ni supprimés sur le serveur :
+          # le config.php en ligne (code organisateur) et les données des tournois.
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            config.php
+            config.example.php
+            data/tournois/**
+            data/corbeille/**
+            data/*.json
