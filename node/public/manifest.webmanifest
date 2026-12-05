@@ -1,0 +1,11 @@
+{
+  "name": "Tournoi de badminton",
+  "short_name": "Badminton",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f5a39",
+  "theme_color": "#0f5a39",
+  "lang": "fr",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

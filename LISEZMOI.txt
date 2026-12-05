@@ -9,6 +9,7 @@ Contenu
                         inaccessible depuis le web ; un tournoi supprimé va dans data/corbeille/
   .htaccess             réglages Apache (protection de config.php)
   manifest.webmanifest, icon.svg   pour « Ajouter à l'écran d'accueil »
+  sw.js                 garde la page disponible sans internet
 
 Installation
   1. Dans le panneau LWS, ouvrez le Gestionnaire de fichiers (ou connectez-vous en FTP).
@@ -21,6 +22,26 @@ Installation
 Code organisateur et lecture publique (config.php)
   $ADMIN_PIN = '4821';     code de l'organisateur (obligatoire pour activer les comptes joueurs)
   $PUBLIC_READ = false;    true = les spectateurs voient tous les tournois sans se connecter
+Menu
+  En haut : Tournois (liste, création, import), Joueurs (référentiel, organisateur) et Hall of Fame.
+  Dans un tournoi ouvert : Tours (tour en cours, chrono, tours précédents), Classement (+ exports),
+  Inscrits (inscriptions, paires) et Règles (format, terrains, prime, données, hors connexion).
+
+Formats
+  Double en mêlée : partenaires tirés au sort à chaque tour, classement individuel.
+  Double à paires fixes : formez les paires dans Inscrits (à la main ou « Compléter au hasard »),
+    chaque tour oppose des paires qui ne se sont pas encore rencontrées, classement par paire.
+  Simple : 1 contre 1.
+
+Sans connexion internet (gymnase sans réseau)
+  Règles > « Gérer sur cet appareil » AVANT de perdre le réseau : le tournoi fonctionne ensuite
+  entièrement sur ce téléphone ou cet ordinateur, même si la page est rechargée sans internet
+  (fichier sw.js). Les autres appareils le voient en lecture seule et les joueurs ne peuvent pas
+  saisir de score pendant ce temps. De retour sur internet : Règles > « Renvoyer au serveur ».
+  Si le tournoi a changé sur le serveur entre-temps, l'application demande quelle version garder.
+  « Reprendre la main ici » (sur un autre appareil organisateur) sert si l'appareil local est perdu.
+  Nécessite une adresse en https (fournie par LWS).
+
 Référentiel des joueurs et rôles
   Rôle organisateur (administrateur) : bouton « Se connecter » > Organisateur > code organisateur.
     Gère le référentiel, les tournois, les tours, les scores et les codes des joueurs.
@@ -46,7 +67,7 @@ Référentiel des joueurs et rôles
 
 
 Mise à jour
-  Remplacez index.html et api.php, sans écraser le dossier data/ (il contient les tournois
+  Remplacez index.html, api.php, api-core.php et sw.js, sans écraser le dossier data/ (il contient les tournois
   et le référentiel). Ajoutez la ligne $PUBLIC_READ dans votre config.php si elle manque.
 
 Tournois en simple

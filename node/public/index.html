@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="api" content="api/state">
+<meta name="theme-color" content="#0f5a39">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Tournoi de badminton</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: feuille de match du juge-arbitre, nette et sportive, lisible de loin et au pouce dans un gymnase.
+   IDEA: le tableau d'affichage + les terrains du gymnase, vus de haut.
+   PICTURE: grand chrono du tour, puis chaque match dessiné comme un terrain vert ligné de blanc, score aux boutons − / +.
+   COLOUR and TYPE: vert terrain dominant, blanc des lignes, jaune vif du volant en accent; Barlow Condensed + Barlow.
+   LAYOUT: ordinateur = onglets en haut; téléphone = chrono collé en haut, onglets en bas au pouce. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f2,#0b1410);--ink:light-dark(#10201a,#e9f1ec);--mute:light-dark(#5a6b63,#9fb3a9);--court:#17734a;--court2:#0f5a39;--line:#fff;--acc:#ffd22e;--card:light-dark(#fff,#13211b);--bd:light-dark(#dbe3dd,#24362d);--bad:light-dark(#b42318,#ff8a80);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:32px;text-wrap:balance}
+.band{padding:clamp(16px,3.5vw,44px) calc(max(5vw,14px) + var(--sr)) clamp(16px,3.5vw,44px) calc(max(5vw,14px) + var(--sl))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--court2);color:#fff;padding-bottom:0;padding-top:calc(clamp(16px,3vw,40px) + var(--st))}
+.top .row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(28px,5vw,48px);font-weight:800}
+.top h1 span{color:var(--acc)}
+.sub{color:#cfe6d9;margin:6px 0 0;font-size:15px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.12);color:#e6f3ec}
+.pill i{width:8px;height:8px;border-radius:50%;background:#5fe39a}
+.pill.off i{background:#ff8a80}
+.top .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .tools button{border-color:rgba(255,255,255,.6);background:transparent;color:#fff;min-height:40px;font-size:15px}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:18px}
+nav.tabs a{flex:none;color:#e6f3ec;text-decoration:none;padding:12px 18px;border-radius:10px 10px 0 0;font:700 19px "Barlow Condensed",sans-serif;min-height:44px}
+nav.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.tabbar{display:none}
+.gnav{display:flex;flex-wrap:wrap;gap:4px}
+.gnav a{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border-radius:99px;color:#e6f3ec;text-decoration:none;font:700 18px "Barlow Condensed",sans-serif}
+.gnav a[aria-current=page]{background:#fff;color:var(--court2)}
+.noadm .adm{display:none!important}
+.ttl{margin-top:14px}
+.back{display:inline-block;margin-top:8px;color:var(--acc);font-weight:600;text-decoration:none}
+.back:hover{text-decoration:underline}
+.back[hidden],.lock[hidden],.card[hidden]{display:none}
+nav.tabs[hidden]{display:none}
+.pill.loc i{background:var(--acc)}
+.lock{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:light-dark(#fff6cc,#3a3205);font-weight:600}
+.offbox p{margin:0 0 10px}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+section[hidden]{display:none}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--court);background:var(--card);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button.pri{background:var(--court);color:#fff}
+button.acc{background:var(--acc);border-color:var(--acc);color:#1d1a05}
+button.ghost{border-color:var(--bd)}
+button.del{border-color:transparent;color:var(--bad);background:none;padding:8px 10px}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid var(--bd);background:var(--card);color:var(--ink)}
+textarea{width:100%;min-height:110px}
+label{font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+.ro .edit{display:none!important}
+/* chrono */
+.clock{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 28px;align-items:center;background:var(--court);color:#fff;border-radius:18px;padding:clamp(16px,3vw,30px);border:4px solid var(--line);box-shadow:0 8px 0 var(--court2)}
+.clock .t{font:800 clamp(64px,14vw,150px)/.9 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.clock .t.end{color:var(--acc);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.clock .t.end{animation:none}}
+.clock .lbl{font:700 22px "Barlow Condensed",sans-serif;color:#d4ecdf}
+.clock .bar button{border-color:#fff;background:transparent;color:#fff}
+.clock .bar button.acc{background:var(--acc);border-color:var(--acc);color:#1d1a05}
+.clock:fullscreen{display:grid;place-content:center;border-radius:0}
+.clock:fullscreen .t{font-size:30vw}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:26px}
+.stepc{display:flex;align-items:center;gap:6px}
+.stepc output{font:800 26px "Barlow Condensed",sans-serif;min-width:2ch;text-align:center}
+.stepc button{padding:0;width:44px;font-size:22px}
+/* terrains */
+.courts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:20px;margin-top:18px}
+.court{background:var(--court);border:4px solid var(--line);border-radius:6px;color:#fff;display:grid;grid-template-rows:auto 1fr 6px 1fr;box-shadow:0 6px 0 var(--court2)}
+.court.empty{background:repeating-linear-gradient(135deg,var(--court2) 0 14px,#13603f 14px 28px);opacity:.75;box-shadow:none}
+.court.empty .names{color:#cfe6d9}
+.court .hd{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;font:700 18px "Barlow Condensed",sans-serif;border-bottom:2px solid rgba(255,255,255,.6)}
+.court .net{background:repeating-linear-gradient(90deg,#fff 0 6px,transparent 6px 10px);opacity:.9}
+.side{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px}
+.side .names{font:600 20px/1.2 "Barlow Condensed",sans-serif;overflow-wrap:anywhere}
+.side.win .names::after{content:" ✓";color:var(--acc)}
+.score{display:flex;align-items:center;gap:4px}
+.score button{width:44px;padding:0;font-size:24px;line-height:1;border-color:rgba(255,255,255,.7);background:rgba(0,0,0,.18);color:#fff}
+.score input{width:64px;text-align:center;font:700 28px "Barlow Condensed",sans-serif;border-color:rgba(255,255,255,.7);background:rgba(0,0,0,.22);color:#fff;padding:4px;-moz-appearance:textfield}
+.score input::-webkit-inner-spin-button,.score input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.score input:disabled{opacity:1;background:transparent;border-color:transparent}
+.rest{margin-top:18px;padding:14px 16px;border:2px dashed var(--bd);border-radius:12px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+/* cartes */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px;align-items:start}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px}
+.card h3{font-size:24px;margin-bottom:12px}
+.plist{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.plist li{display:flex;align-items:center;gap:6px;padding:2px 2px 2px 4px;border-radius:10px;background:light-dark(#f2f5f1,#0f1a15)}
+.plist li label{flex:1;display:flex;align-items:center;gap:10px;min-height:48px;padding-left:8px;font-weight:600;cursor:pointer}
+.plist li.off label span{color:var(--mute);text-decoration:line-through}
+.chk{width:24px;height:24px;min-height:0;accent-color:var(--court);flex:none}
+.set{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;align-items:center;margin-bottom:10px}
+.set input,.set select{width:100%}
+.set[hidden],#multi[hidden]{display:none}
+/* classement */
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:14px;overflow:hidden}
+th,td{padding:10px 12px;border-bottom:1px solid var(--bd);text-align:left}
+th{font:700 17px "Barlow Condensed",sans-serif;background:light-dark(#e7efe9,#17271f)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.p1 .rk{color:var(--court)}
+.rk,.tot{font:800 24px "Barlow Condensed",sans-serif}
+.mob{display:none}
+.seg{display:inline-flex;border:2px solid var(--court);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--court);color:#fff}
+.hist{display:grid;gap:12px}
+.tgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:start}
+.tlist{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.tlist li{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
+.tlist li.cur{border:2px solid var(--court);box-shadow:0 4px 0 var(--court)}
+.tlist .nm{font:700 24px/1.1 "Barlow Condensed",sans-serif}
+.tlist .bd{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--acc);color:#1d1a05;font:600 13px Barlow,sans-serif;vertical-align:middle}
+.tlist .bd.cur{background:var(--court);color:#fff}
+.newt label{display:block;margin:10px 0 6px}
+.rlist{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.rlist li{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.rlist li .who{min-width:0;flex:1 1 220px}
+.rlist .bar{gap:4px}
+.rlist button{min-height:40px;padding:6px 12px;font-size:15px}
+.grid2f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.grid2f label{margin:8px 0 4px}
+.pl{border-radius:6px;padding:0 4px;margin:0 -4px}
+.swap .pl{cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.55);text-underline-offset:4px}
+.swap .rest .pl{text-decoration-color:var(--mute)}
+.pl.sel{background:var(--acc);color:#1d1a05;text-decoration:none;outline:3px solid var(--acc)}
+.rest .pl{display:inline-block;padding:4px 10px;margin:4px 4px 0 0;border:2px solid var(--bd);border-radius:99px;font-weight:600}
+.rest .pl.sel{border-color:var(--acc)}
+.cnames{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:6px 0 12px}
+.cnames input{width:100%}
+.court.mine{border-color:var(--acc);box-shadow:0 6px 0 var(--court2),0 0 0 4px var(--acc)}
+.court .you{display:inline-block;white-space:nowrap;background:var(--acc);color:#1d1a05;border-radius:99px;padding:0 8px;font-size:15px}
+.court .hd .st{white-space:nowrap}
+tr.me td{background:light-dark(#fff6cc,#3a3205)}
+.codeV{font:800 44px/1 "Barlow Condensed",sans-serif;letter-spacing:.18em;text-align:center;padding:16px;margin:12px 0;border-radius:12px;background:light-dark(#e3f1e8,#14301f);color:var(--ink)}
+.who small{display:block;color:var(--mute);font-size:13px}
+.pk{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.pk input[type=search]{flex:1 1 180px}
+.pklist{max-height:340px;overflow:auto}
+@media(max-width:600px){.grid2f{grid-template-columns:minmax(0,1fr)}}
+.btnlike{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--court);background:var(--card);color:var(--ink);font:600 16px Barlow,sans-serif;cursor:pointer}
+.btnlike:focus-within,.btnlike:hover{background:light-dark(#e3f1e8,#14301f)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;border:2px solid var(--bd);border-radius:99px;font-weight:600;cursor:pointer}
+.chips label:has(input:checked){border-color:var(--court);background:light-dark(#e3f1e8,#14301f)}
+.chips input{width:20px;height:20px;min-height:0;accent-color:var(--court)}
+.newt input,.newt select{width:100%}
+@media(max-width:800px){.tgrid{grid-template-columns:minmax(0,1fr)}}
+.hist .r{display:grid;grid-template-columns:minmax(0,1fr) 64px 14px 64px minmax(0,1fr);gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd)}
+.hist .r input{width:64px;text-align:center}
+.hist .r .b{text-align:right}
+/* fenêtre code */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px;z-index:50}
+.modal[hidden]{display:none}
+.modal .card{width:min(100%,380px)}
+.toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:60;text-align:center}
+.toast.on{opacity:1}
+pre,.scroll{overflow-x:auto}
+/* téléphone */
+@media(max-width:700px){
+  h2{font-size:26px}
+  .top{padding-bottom:16px}
+  .top h1 span{display:block;font-size:.6em}
+  nav.tabs{display:none}
+  .tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1px solid var(--bd);padding:4px var(--sr) calc(4px + var(--sb)) var(--sl);box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+  .tabbar a{display:grid;justify-items:center;align-content:start;gap:2px;padding:6px 1px;min-height:56px;color:var(--mute);text-decoration:none;font-size:11px;line-height:1.15;font-weight:600;text-align:center}
+  .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .tabbar a[aria-current=page]{color:var(--court)}
+  :root[data-theme=dark] .tabbar a[aria-current=page]{color:#5fe39a}
+  @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .tabbar a[aria-current=page]{color:#5fe39a}}
+  .hasT main.band{padding-bottom:calc(96px + var(--sb))}
+  body:not(.hasT) .tabbar{display:none}
+  .gnav a{font-size:16px;padding:6px 10px}
+  .clock{position:sticky;top:calc(6px + var(--st));z-index:30;grid-template-columns:minmax(0,1fr) auto;padding:10px 14px;border-width:3px;border-radius:14px;box-shadow:0 4px 0 var(--court2),0 8px 18px rgba(0,0,0,.18)}
+  .clock .t{font-size:52px}
+  .clock .lbl{font-size:16px}
+  .clock .bar{gap:6px;flex-wrap:nowrap}
+  .clock .bar button{padding:8px 12px}
+  .clock #tFull{display:none}
+  .clock #tReset{font-size:0;width:44px;padding:0}.clock #tReset::before{content:"↺";font-size:22px}
+  .courts{gap:14px}
+  .side{padding:10px}
+  .score button{width:48px;min-height:48px}
+  .actions button{flex:1 1 100%;min-height:52px;font-size:17px}
+  .head .stepc{margin-left:auto}
+  .set{grid-template-columns:minmax(0,1fr) 110px}
+  .hm{display:none}
+  .mob{display:block;color:var(--mute);font-size:13px;font-weight:500}
+  th,td{padding:10px 8px}
+  .hist .r{grid-template-columns:minmax(0,1fr) 64px;row-gap:4px}
+  .hist .r .vs{display:none}.hist .r .b{text-align:left}
+  .toast{bottom:calc(84px + var(--sb))}
+}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <div class="row">
+    <nav class="gnav" aria-label="Menu principal">
+      <a href="#tournois" id="navT">Tournois</a><a href="#referentiel" class="adm" id="navJ">Joueurs</a><a href="#hof">Hall of Fame</a>
+    </nav>
+    <div class="tools">
+      <span class="pill" id="net" hidden><i></i><span></span></span>
+      <button id="pinBtn" hidden>Se connecter</button>
+    </div>
+  </div>
+  <div class="ttl">
+    <h1 id="title">Tournois de badminton</h1>
+    <p class="sub" id="rules"></p>
+    <a class="back" id="backT" href="#tour" hidden></a>
+  </div>
+  <nav class="tabs" id="tnav" aria-label="Le tournoi ouvert" hidden>
+    <a href="#tour">Tours</a><a href="#classement">Classement</a><a href="#joueurs">Inscrits</a><a href="#regles">Règles</a>
+  </nav>
+</div></header>
+
+<main class="band"><div class="wrap">
+
+<section id="v-tournois" hidden>
+  <div class="bar" style="justify-content:space-between;margin-bottom:16px">
+    <h2 id="tTitle">Tournois</h2>
+    <div class="bar edit">
+      <label class="btnlike" for="tFile">Importer un tournoi (.json)</label>
+      <input type="file" id="tFile" accept=".json,application/json" multiple style="display:none">
+    </div>
+  </div>
+  <div class="tgrid">
+    <ul class="tlist" id="tlist"><li>Chargement…</li></ul>
+    <form class="card newt edit" id="newT">
+      <h3>Nouveau tournoi</h3>
+      <label for="ntName">Nom du tournoi</label><input id="ntName" placeholder="Ex. Tournoi de Noël" autocomplete="off" required>
+      <label for="ntFrom">Reprendre les inscrits et les règles de</label>
+      <select id="ntFrom"><option value="">Aucun : tournoi vierge</option></select>
+      <label for="ntFmt">Format</label>
+      <select id="ntFmt"><option value="melee">Double en mêlée (partenaires tirés au sort à chaque tour)</option><option value="paires">Double à paires fixes</option><option value="simple">Simple (1 contre 1)</option></select>
+      <button class="pri" style="width:100%;margin-top:14px">Créer et ouvrir</button>
+    </form>
+  </div>
+</section>
+
+<section id="v-hof" hidden>
+  <h2 style="margin-bottom:6px">Hall of Fame</h2>
+  <p class="note" style="margin:0 0 16px">Le classement de tous les temps : additionnez les tournois de votre choix.</p>
+  <div class="card" id="multi">
+    <div class="bar" style="justify-content:space-between">
+      <h3 style="margin:0">Classement cumulé</h3>
+      <div class="bar">
+        <div class="seg" role="group" aria-label="Trier par"><button data-msort="total" aria-pressed="true">Total</button><button data-msort="avg" aria-pressed="false">Moyenne / match</button></div>
+        <button class="ghost" id="mCsv">Exporter (.csv)</button>
+      </div>
+    </div>
+    <p class="note" style="margin-top:6px">Cochez les tournois à additionner. Un joueur du référentiel est reconnu d'un tournoi à l'autre ; un invité est reconnu par son nom (sans majuscules ni accents). Chaque tournoi garde sa propre prime.</p>
+    <div class="chips" id="mSel"></div>
+    <div class="scroll" style="margin-top:14px"><table id="mRank"></table></div>
+  </div>
+</section>
+
+<section id="v-tour" hidden>
+  <div class="clock" id="clock">
+    <div><div class="lbl" id="clockLbl">Tour 1</div><div class="t" id="time">12:00</div></div>
+    <div class="bar edit">
+      <button class="acc" id="tStart">Démarrer</button>
+      <button id="tReset" aria-label="Remettre le chrono à zéro">Remettre à zéro</button>
+      <button id="tFull">Plein écran</button>
+    </div>
+  </div>
+  <div class="head">
+    <h2 id="roundTitle">Tour en cours</h2>
+    <div class="stepc edit" role="group" aria-label="Nombre de terrains"><span style="font-weight:600">Terrains</span>
+      <button class="ghost" id="cMinus" aria-label="Un terrain de moins">−</button><output id="cVal">2</output><button class="ghost" id="cPlus" aria-label="Un terrain de plus">+</button></div>
+  </div>
+  <p class="note" id="cInfo"></p>
+  <div id="courts" class="courts"></div>
+  <div id="rest"></div>
+  <div class="lock" id="lockNote" hidden></div>
+  <div class="actions edit">
+    <button class="pri" id="closeRound">Valider les scores</button>
+    <button class="pri" id="newRound">Lancer un nouveau tour</button>
+    <button class="ghost" id="cancelRound">Annuler ce tour</button>
+  </div>
+  <h2 style="margin:40px 0 14px" id="histTitle">Tours précédents</h2>
+  <div id="hist" class="hist"></div>
+</section>
+
+<section id="v-classement" hidden>
+  <div class="bar" style="justify-content:space-between;margin-bottom:16px">
+    <h2 id="rankTitle">Classement individuel</h2>
+    <div class="seg" role="group" aria-label="Trier par">
+      <button data-sort="total" aria-pressed="true">Total</button><button data-sort="avg" aria-pressed="false">Moyenne / match</button>
+    </div>
+    <button class="ghost" id="rCsv">Exporter (.csv)</button>
+  </div>
+  <div class="scroll"><table id="rank"></table></div>
+  <p class="note">Chaque joueur marque les points de son côté du filet (ceux de sa paire en double), plus la prime s'il gagne (la moitié en cas d'égalité). Égalité au classement : départagée par victoires, puis par différence de points.</p>
+  <div class="card" style="margin-top:28px">
+    <h3>Exporter en fichier</h3>
+    <div class="bar">
+      <button id="xJson">Tournoi complet (.json)</button>
+      <button id="xMatch">Matchs (.csv)</button>
+      <button id="xRank">Classement (.csv)</button>
+    </div>
+    <p class="note">Les fichiers .csv s'ouvrent dans Excel, LibreOffice ou Google Sheets. Le fichier .json se réimporte depuis la liste des tournois.</p>
+  </div>
+</section>
+
+<section id="v-joueurs" hidden>
+  <div class="grid2">
+    <div class="card edit" id="pick">
+      <h3>Ajouter depuis le référentiel</h3>
+      <div class="pk">
+        <input type="search" id="pkQ" placeholder="Rechercher un joueur" aria-label="Rechercher dans le référentiel">
+        <select id="pkG" aria-label="Genre"></select><select id="pkC" aria-label="Catégorie"></select>
+      </div>
+      <ul class="plist pklist" id="pkList"></ul>
+      <div class="bar" style="margin-top:10px"><button class="pri" id="pkAdd">Ajouter la sélection</button><button class="ghost" id="pkAll">Ajouter tous les résultats</button></div>
+      <p class="note"><a href="#referentiel">Gérer le référentiel des joueurs</a></p>
+    </div>
+    <div class="card">
+      <h3>Inscrits <span id="count" class="note"></span></h3>
+      <form id="addF" class="bar edit">
+        <input id="addN" placeholder="Invité hors référentiel" aria-label="Nom d'un invité hors référentiel" style="flex:1" autocomplete="off" enterkeyhint="done">
+        <button class="pri">Ajouter</button>
+      </form>
+      <details class="edit" style="margin-top:10px"><summary>Coller une liste (un nom par ligne)</summary>
+        <textarea id="bulk" aria-label="Liste de noms"></textarea>
+        <button id="bulkAdd" style="margin-top:8px">Ajouter la liste</button>
+      </details>
+      <ul class="plist" id="plist"></ul>
+      <p class="note edit">Décochez un joueur absent ou blessé : il n'est plus tiré au sort, ses points sont conservés.</p>
+    </div>
+    <div class="card" id="pairsCard" hidden>
+      <h3>Paires <span class="note" id="pairCount"></span></h3>
+      <ul class="plist" id="pairList"></ul>
+      <div class="edit" id="pairEdit">
+        <p class="note" id="soloNote"></p>
+        <ul class="plist" id="soloList"></ul>
+        <div class="bar" style="margin-top:10px"><button class="pri" id="mkPair">Former la paire</button><button class="ghost" id="autoPair">Compléter au hasard</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="v-regles" hidden>
+  <h2 style="margin-bottom:16px">Règles du tournoi</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Déroulement</h3>
+      <div class="set"><label for="sName">Nom du tournoi</label><input id="sName"></div>
+      <div class="set"><label for="sCourts">Terrains disponibles</label><input id="sCourts" type="number" inputmode="numeric" min="1" max="30"></div>
+      <div class="set"><label for="sDur">Durée d'un match (min)</label><input id="sDur" type="number" inputmode="numeric" min="1" max="90"></div>
+      <div class="set"><label for="sBonus">Prime au gagnant (points)</label><input id="sBonus" type="number" inputmode="numeric" min="0" max="100"></div>
+      <div class="set"><label for="sFmt">Format</label><select id="sFmt"><option value="melee">Double en mêlée</option><option value="paires">Double à paires fixes</option><option value="simple">Simple</option></select></div>
+      <div class="set" id="fillRow"><label for="sFill">Compléter avec des simples et des 1 contre 2</label><select id="sFill"><option value="yes">Oui</option><option value="no">Doubles seuls</option></select></div>
+      <label style="display:block;margin-top:6px">Noms des terrains</label>
+      <div class="cnames" id="cNames"></div>
+      <div class="set"><label for="sTie">Égalité</label><select id="sTie"><option value="half">Demi-prime</option><option value="none">Pas de prime</option></select></div>
+      <p class="note" id="fmtHelp"></p>
+    </div>
+    <div>
+      <div class="card offbox" id="offCard" hidden><h3>Sans connexion internet</h3><div id="offBody"></div></div>
+  <div class="card edit" style="margin-top:20px" id="backupCard">
+    <h3>Données du tournoi</h3>
+    <p class="note" style="margin-top:0" id="saveNote"></p>
+    <div class="bar" style="margin-top:12px">
+      <button id="copyJ">Copier la sauvegarde</button>
+      <button id="loadJ">Charger une sauvegarde collée</button>
+      <input type="file" id="fileJ" accept=".json,application/json" aria-label="Importer un fichier de sauvegarde">
+      <button class="del" id="wipe">Tout effacer</button>
+    </div>
+    <textarea id="json" aria-label="Sauvegarde JSON" style="margin-top:12px"></textarea>
+  </div>
+    </div>
+  </div>
+</section>
+
+<section id="v-referentiel" hidden>
+  <div class="bar" style="justify-content:space-between;margin-bottom:14px">
+    <h2>Référentiel des joueurs <span class="note" id="regCount"></span></h2>
+    <button class="ghost" id="regCsv">Exporter (.csv)</button>
+  </div>
+  <div class="tgrid">
+    <div>
+      <div class="pk">
+        <input type="search" id="regQ" placeholder="Rechercher (nom, pseudo, catégorie)" aria-label="Rechercher un joueur">
+        <select id="regG" aria-label="Genre"></select><select id="regC" aria-label="Catégorie"></select>
+      </div>
+      <ul class="rlist" id="regList"></ul>
+    </div>
+    <div>
+      <form class="card newt" id="regF" autocomplete="off">
+        <h3 id="regFT">Nouveau joueur</h3>
+        <div class="grid2f">
+          <div><label for="rgFirst">Prénom</label><input id="rgFirst"></div>
+          <div><label for="rgLast">Nom</label><input id="rgLast"></div>
+          <div><label for="rgNick">Pseudo</label><input id="rgNick" autocapitalize="none" spellcheck="false" placeholder="Créé si vide"></div>
+          <div><label for="rgGender">Genre</label><select id="rgGender"><option value="">Non précisé</option><option>Femme</option><option>Homme</option><option>Autre</option></select></div>
+          <div><label for="rgCat">Catégorie</label><input id="rgCat" list="catList" placeholder="Ex. Senior, P10…"></div>
+          <div id="pinRow"><label for="rgPin">Code PIN</label><div class="bar" style="flex-wrap:nowrap;gap:6px"><input id="rgPin" inputmode="numeric" maxlength="4" placeholder="4 chiffres" autocomplete="off" style="flex:1;width:100%;letter-spacing:.2em"><button type="button" class="ghost" id="rgGen" style="padding:8px 10px">Générer</button></div></div>
+        </div>
+        <datalist id="catList"></datalist>
+        <div class="bar" style="margin-top:14px"><button class="pri" style="flex:1">Enregistrer</button><button type="button" class="ghost" id="rgCancel" hidden>Annuler</button></div>
+        <p class="note" id="regHelp"></p>
+      </form>
+      <details class="card" style="margin-top:20px">
+        <summary>Importer une liste de joueurs</summary>
+        <p class="note">Une ligne par joueur : <strong>Prénom ; Nom ; Genre ; Catégorie ; Pseudo ; PIN</strong> (point-virgule, virgule ou tabulation). Un copier-coller depuis Excel fonctionne. Le pseudo et le PIN sont créés s'ils manquent.</p>
+        <textarea id="regBulk" aria-label="Liste de joueurs à importer"></textarea>
+        <button id="regImport" style="margin-top:8px">Importer</button>
+      </details>
+    </div>
+  </div>
+</section>
+
+</div></main>
+
+<nav class="tabbar" aria-label="Le tournoi ouvert">
+  <a href="#tour"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>Tours</a>
+  <a href="#classement"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg>Classement</a>
+  <a href="#joueurs"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.9 2.6 2.6 3 5.2"/></svg>Inscrits</a>
+  <a href="#regles"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>Règles</a>
+</nav>
+
+<div class="modal" id="logM" hidden role="dialog" aria-modal="true" aria-labelledby="logT">
+  <form class="card" id="logF">
+    <h3 id="logT">Connexion</h3>
+    <div class="seg" role="group" aria-label="Type de compte" style="margin-bottom:6px"><button type="button" data-lt="player" aria-pressed="true">Joueur</button><button type="button" data-lt="admin" aria-pressed="false">Organisateur</button></div>
+    <div id="lgP">
+      <label for="lgN" style="display:block;margin-top:10px">Pseudo</label><input id="lgN" autocomplete="username" autocapitalize="none" spellcheck="false" style="width:100%">
+      <label for="lgC" style="display:block;margin-top:10px">Code PIN</label><input id="lgC" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="4 chiffres" style="width:100%;letter-spacing:.3em">
+    </div>
+    <div id="lgA" hidden>
+      <label for="lgPin" style="display:block;margin-top:10px">Code organisateur</label><input id="lgPin" type="password" autocomplete="current-password" style="width:100%">
+    </div>
+    <p class="note" id="lgMsg">Votre pseudo et votre code PIN vous sont donnés par l'organisateur.</p>
+    <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="lgX">Fermer</button><button class="pri">Se connecter</button></div>
+  </form>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const KEY='badminton-melee-v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pk=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+
+/* ---------- serveur ---------- */
+const API_REL=document.querySelector('meta[name=api]').content;
+const basePath=(()=>{const p=location.pathname;if(p.endsWith('/'))return p;if(/\.[a-z0-9]+$/i.test(p))return p.replace(/[^/]*$/,'');return p+'/'})();
+const API=API_REL?basePath+API_REL:null;
+let ver=0,off=0,canEdit=true,pinReq=false,online=true,dirty=false,saving=false,again=false,saveT=null;
+/* identité : {pin} pour l'organisateur, {nick,code} pour un joueur */
+let AUTH=(()=>{try{return JSON.parse(lsGet(KEY+'-auth'))||{}}catch(e){return {}}})();
+if(!AUTH.pin&&!AUTH.nick&&lsGet(KEY+'-pin'))AUTH={pin:lsGet(KEY+'-pin')};
+let role=API_REL?'anon':'admin',me=null,adminCodeSet=false,publicRead=false;
+canEdit=role==='admin';
+const now=()=>Date.now()+off;
+let TID=null;
+const validId=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9-]{0,47}$/.test(id);
+const slug=n=>(n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,30)||'tournoi')+'-'+Math.random().toString(36).slice(2,6);
+/* mode sans serveur : tous les tournois dans ce navigateur */
+const LALL=KEY+'-all';
+const lAll=()=>{try{return JSON.parse(lsGet(LALL))||{}}catch(e){return {}}};
+const lPut=(id,d)=>{const a=lAll();if(d)a[id]=d;else delete a[id];lsSet(LALL,JSON.stringify(a))};
+const cacheKey=id=>KEY+'-t-'+id;
+async function call(method,body,q){
+  const h={'Content-Type':'application/json'};
+  if(AUTH.pin)h['X-Pin']=AUTH.pin;
+  if(AUTH.nick&&AUTH.code){h['X-Player']=encodeURIComponent(AUTH.nick);h['X-Code']=AUTH.code}
+  const qs=new URLSearchParams(q||(TID?{t:TID}:{})).toString();
+  const r=await fetch(API+(qs?(API.includes('?')?'&':'?')+qs:''),{method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  const txt=await r.text();let j={};
+  try{j=JSON.parse(txt)||{}}catch(e){j={_raw:txt.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,240)}}
+  return {status:r.status,j};
+}
+function meta(j){if(!j)return;if(typeof j.now==='number')off=j.now-Date.now();
+  if('role' in j){role=j.role;me=j.me||null;adminCodeSet=!!j.adminCodeSet;publicRead=!!j.publicRead;canEdit=role==='admin';pinReq=adminCodeSet}}
+const isPlayer=()=>role==='player'&&!!me;
+const myIds=()=>S&&isPlayer()?S.players.filter(p=>p.rid===me.id).map(p=>p.id):[];
+const mine=m=>{const ids=myIds();return ids.length>0&&m.a.concat(m.b).some(x=>ids.includes(x))};
+function setOnline(v){online=v;showNet()}
+function showNet(){const n=$('#net');if(!API){n.hidden=true;return}n.hidden=false;
+  const loc=isLocalT(TID);n.classList.toggle('loc',loc);if(loc){n.classList.remove('off');n.querySelector('span').textContent='Géré sur cet appareil';return}
+  n.classList.toggle('off',!online);
+  n.querySelector('span').textContent=online?(dirty?'Enregistrement…':'Synchronisé'):'Hors ligne';}
+function commit(fast){
+  if(!S||!TID)return;
+  S.updated=now();
+  if(isLocalT(TID)){lsSet(cacheKey(TID),JSON.stringify(S));const m=offMap();m[TID].name=S.settings.name;lsSet(LOFF,JSON.stringify(m));showNet();return}
+  if(!API){lPut(TID,S);return}
+  lsSet(cacheKey(TID),JSON.stringify(S));
+  dirty=true;showNet();clearTimeout(saveT);saveT=setTimeout(push,fast?0:450);
+}
+async function push(){
+  if(saving){again=true;return}
+  saving=true;const tid=TID;
+  if(scoreBusy||Object.keys(scorePend).length){clearTimeout(scoreTimer);await sendScores(true)}
+  try{
+    const {status,j}=await call('POST',{base:ver,data:S},{t:tid});
+    meta(j);
+    if(tid!==TID){saving=false;return}
+    if(status===200){ver=j.version;dirty=false;setOnline(true)}
+    else if(status===409){S=norm(j.data);ver=j.version;dirty=false;setOnline(true);render();toast('Un autre appareil a modifié le tournoi : affichage mis à jour, refaites votre dernière action.')}
+    else if(status===401||status===403){dirty=false;render();await reload();openLogin('Connexion organisateur nécessaire : vos modifications n\'ont pas été enregistrées.','admin')}
+    else throw new Error(status);
+  }catch(e){setOnline(false);clearTimeout(saveT);saveT=setTimeout(push,5000)}
+  saving=false;showNet();
+  if(again){again=false;push()}
+}
+async function reload(){if(!API)return render();try{const {status,j}=await call('GET',null,TID?{t:TID}:{list:1});if(status===200){meta(j);if(TID&&j.data){S=norm(j.data);ver=j.version}render()}}catch(e){}}
+async function flush(){if(!API)return;clearTimeout(saveT);if(dirty&&!saving)await push();for(let i=0;i<40&&saving;i++)await new Promise(r=>setTimeout(r,100))}
+let lastInput=0;document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('main'))lastInput=Date.now()},true);
+/* scores du tour en cours : envoyés match par match (joueur sur son match, ou organisateur) */
+let scorePend={},scoreTimer=null,scoreBusy=false;
+function queueScore(i){if(!API||isLocalT(TID))return commit();scorePend[i]=1;dirty=true;showNet();clearTimeout(scoreTimer);scoreTimer=setTimeout(sendScores,400)}
+function mergeScores(d){
+  if(!S||!d||!Array.isArray(d.rounds))return;const ri=S.rounds.length-1,a=S.rounds[ri],b=d.rounds[ri];
+  if(!a||!b||!Array.isArray(b.matches)||a.matches.length!==b.matches.length)return;
+  b.matches.forEach((m,i)=>{if(scorePend[i])return;const x=a.matches[i];if(x.sa!==m.sa||x.sb!==m.sb){x.sa=m.sa;x.sb=m.sb;x.by=m.by;paintCourt(i)}});
+}
+async function sendScores(fromPush){
+  if(scoreBusy){if(!fromPush)scoreTimer=setTimeout(sendScores,200);else for(let k=0;k<50&&scoreBusy;k++)await new Promise(r=>setTimeout(r,100));return}
+  const idx=Object.keys(scorePend);scorePend={};
+  if(!idx.length){if(!fromPush){dirty=false;showNet()}return}
+  scoreBusy=true;const tid=TID,ri=S.rounds.length-1;
+  try{
+    for(const i of idx){
+      const m=S.rounds[ri]&&S.rounds[ri].matches[i];if(!m)continue;
+      const {status,j}=await call('POST',{round:ri,match:+i,sa:m.sa,sb:m.sb},{t:tid,action:'score'});meta(j);
+      if(tid!==TID)break;
+      if(status===200){ver=j.version;mergeScores(j.data)}
+      else if(status===409){S=norm(j.data);ver=j.version;render();toast(j.error||'Le tour a changé : affichage mis à jour.');break}
+      else if(status===401||status===403){toast(j.error||'Saisie refusée.');await reload();break}
+      else throw new Error(status);
+    }
+    setOnline(true);
+  }catch(e){setOnline(false);idx.forEach(i=>scorePend[i]=1);scoreBusy=false;scoreTimer=setTimeout(sendScores,4000);return}
+  scoreBusy=false;
+  if(!fromPush){dirty=Object.keys(scorePend).length>0||saving;showNet()}
+}
+async function poll(){
+  if(!API||saving||dirty||scoreBusy||document.hidden||role==='anon')return;
+  if(curView()==='tournois')renderList();
+  if(!TID||isLocalT(TID))return;
+  try{
+    const tid=TID,{status,j}=await call('GET',null,{t:tid,since:ver});if(status!==200)throw 0;
+    if(tid!==TID)return;
+    const ce=canEdit;meta(j);setOnline(true);
+    if(j.version===0&&!j.data&&ver>0){closeT();toast('Ce tournoi a été supprimé depuis un autre appareil.');return}
+    if(j.data&&j.version!==ver){
+      const a=document.activeElement;if(a&&a.matches('main input,main textarea,main select')&&Date.now()-lastInput<5000)return;
+      S=norm(j.data);ver=j.version;lsSet(cacheKey(TID),JSON.stringify(S));render();
+    }else if(ce!==canEdit)render();
+  }catch(e){setOnline(false)}
+}
+
+/* ---------- données ---------- */
+function empty(){return {settings:{name:'Tournoi de badminton',courts:2,duration:12,bonus:5,tie:'half',fill:'yes'},players:[],rounds:[],timer:{left:12*60000,endAt:null},sample:false}}
+function seed(){
+  const names=['Camille','Hugo','Léa','Nathan','Inès','Lucas','Chloé','Mathis','Manon','Théo'];
+  const s=empty();s.sample=true;s.players=names.map(n=>({id:uid(),name:n,active:true}));
+  const P=i=>s.players[i].id;
+  s.rounds=[{matches:[{a:[P(0),P(1)],b:[P(2),P(3)],sa:18,sb:14},{a:[P(4),P(5)],b:[P(6),P(7)],sa:12,sb:16},{a:[P(8)],b:[P(9)],sa:15,sb:11}],rest:[],done:true}];
+  s.settings.courts=3;return s;
+}
+function norm(o){const e=empty();if(!o||typeof o!=='object')return e;
+  o.pairs=Array.isArray(o.pairs)?o.pairs.filter(p=>Array.isArray(p)&&p.length===2):[];
+  o.settings={...e.settings,...(o.settings||{})};o.players=Array.isArray(o.players)?o.players:[];o.rounds=Array.isArray(o.rounds)?o.rounds:[];
+  o.timer=o.timer&&typeof o.timer==='object'?o.timer:e.timer;return o}
+let S=null;
+const name=id=>(S.players.find(p=>p.id===id)||{name:'?'}).name;
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)};
+const cur=()=>{const r=S.rounds[S.rounds.length-1];return r&&!r.done?r:null};
+const num=v=>v===''||v==null||isNaN(+v)?null:Math.max(0,Math.round(+v));
+const touch=()=>{S.sample=false};
+
+/* ---------- statistiques ---------- */
+function stats(T){
+  T=T||S;
+  const st={};T.players.forEach(p=>st[p.id]={id:p.id,games:0,wins:0,ties:0,scored:0,conceded:0,bonus:0,rests:0,solo:0});
+  const partners={},opps={};
+  const B=+T.settings.bonus||0,half=T.settings.tie==='half';
+  T.rounds.forEach(r=>{
+    r.rest.forEach(id=>st[id]&&st[id].rests++);
+    r.matches.forEach(m=>{
+      [m.a,m.b].forEach(t=>{if(t.length===2)partners[pk(...t)]=(partners[pk(...t)]||0)+1;else if(t.length===1&&st[t[0]])st[t[0]].solo++});
+      m.a.forEach(x=>m.b.forEach(y=>opps[pk(x,y)]=(opps[pk(x,y)]||0)+1));
+      if(!r.done)return;
+      const sa=m.sa??0,sb=m.sb??0;
+      [[m.a,sa,sb],[m.b,sb,sa]].forEach(([team,f,c])=>team.forEach(id=>{
+        const s=st[id];if(!s)return;s.games++;s.scored+=f;s.conceded+=c;
+        if(f>c){s.wins++;s.bonus+=B}else if(f===c){s.ties++;if(half)s.bonus+=B/2}
+      }));
+    });
+  });
+  Object.values(st).forEach(s=>{s.total=s.scored+s.bonus;s.avg=s.games?s.total/s.games:0});
+  return {st,partners,opps};
+}
+
+/* ---------- tirage ---------- */
+const nCourts=()=>Math.max(1,Math.floor(+S.settings.courts)||1);
+const fillOn=()=>S.settings.fill!=='no';
+const presN=()=>S.players.filter(p=>p.active).length;
+/* taille des groupes par terrain : 4 = double, 3 = 1 contre 2, 2 = simple */
+const courtLabel=(i,T)=>{const n=((T||S).settings.courtNames||[])[i];return n&&String(n).trim()?String(n).trim():'Terrain '+(i+1)};
+const fmtOf=se=>se&&se.format==='simple'?'simple':se&&se.format==='paires'?'paires':'melee';
+const isSingle=()=>fmtOf(S.settings)==='simple';
+const isPairs=()=>fmtOf(S.settings)==='paires';
+const FMT_SHORT={simple:'Simple',paires:'Double',melee:'Mêlée'};
+const completePairs=()=>(S.pairs||[]).filter(p=>p.length===2&&p.every(id=>{const x=S.players.find(q=>q.id===id);return x&&x.active}));
+const fmtLabel=se=>({simple:'en simple',paires:'en double',melee:'en mêlée'})[fmtOf(se)];
+function layout(P,C){
+  if(isPairs()){const k=Math.min(C,Math.floor(completePairs().length/2));return Array(k).fill(4)}
+  if(isSingle()){const k=Math.min(C,Math.floor(P/2));return Array(k).fill(2)}
+  if(!fillOn()){const k=Math.min(C,Math.floor(P/4));return Array(k).fill(4)}
+  const placed=Math.min(P,4*C),k=Math.min(C,Math.floor(placed/2));
+  const g=Array(k).fill(2);let rem=placed-2*k;
+  for(let i=0;i<k&&rem>0;i++){const add=Math.min(2,rem);g[i]+=add;rem-=add}
+  return g;
+}
+const SPLITS={
+  4:q=>[[[q[0],q[1]],[q[2],q[3]]],[[q[0],q[2]],[q[1],q[3]]],[[q[0],q[3]],[q[1],q[2]]]],
+  3:q=>[[[q[0]],[q[1],q[2]]],[[q[1]],[q[0],q[2]]],[[q[2]],[q[0],q[1]]]],
+  2:q=>[[[q[0]],[q[1]]]]
+};
+function newRound(silent){
+  if(cur())return toast('Validez ou annulez le tour en cours d\'abord.');
+  if(isPairs())return newPairsRound(silent);
+  const pres=S.players.filter(p=>p.active).map(p=>p.id);
+  const sizes=layout(pres.length,nCourts());
+  if(!sizes.length)return toast(isSingle()?'Il faut au moins 2 joueurs présents.':fillOn()?'Il faut au moins 2 joueurs présents.':'Il faut au moins 4 joueurs présents (ou activez les simples et 1 contre 2).');
+  const cap=sizes.reduce((a,b)=>a+b,0);
+  const {st,partners,opps}=stats();
+  const played=id=>S.rounds.reduce((n,r)=>n+(r.rest.includes(id)?0:1),0);
+  const order=shuffle(pres).sort((x,y)=>played(x)-played(y)||st[y].rests-st[x].rests);
+  const playing=order.slice(0,cap),rest=order.slice(cap);
+  const costG=q=>{let best=null;
+    SPLITS[q.length](q).forEach(([a,b])=>{
+      let c=0;
+      [a,b].forEach(t=>{if(t.length===2)c+=(partners[pk(...t)]||0)*10;else c+=st[t[0]].solo*(q.length>2?6:3)});
+      a.forEach(x=>b.forEach(y=>c+=(opps[pk(x,y)]||0)*2));
+      if(!best||c<best.c)best={c,a,b};
+    });return best};
+  let best=null;
+  for(let it=0;it<600;it++){
+    const s=shuffle(playing);let c=0,i=0;const ms=[];
+    for(const z of sizes){const g=costG(s.slice(i,i+z));i+=z;c+=g.c;ms.push({a:g.a,b:g.b,sa:null,sb:null})}
+    if(!best||c<best.c)best={c,ms};if(c===0)break;
+  }
+  best.ms.forEach(m=>{if(m.b.length<m.a.length)[m.a,m.b]=[m.b,m.a]});
+  S.rounds.push({matches:best.ms,rest,done:false});
+  S.timer={left:S.settings.duration*60000,endAt:null};
+  commit(true);render();if(silent!==true)toast('Tour '+S.rounds.length+' tiré au sort.');
+}
+function setCourts(n){
+  n=Math.min(30,Math.max(1,Math.floor(+n)||1));
+  if(n===S.settings.courts)return;
+  S.settings.courts=n;touch();redraw();
+}
+function redraw(){
+  const r=cur();
+  if(r&&r.matches.every(m=>m.sa==null&&m.sb==null)&&!running()){
+    S.rounds.pop();newRound(true);if(cur())toast(`Tour ${S.rounds.length} retiré au sort.`);else{commit();render()}return;
+  }
+  if(r)toast('Le tour a commencé : le changement s\'appliquera au prochain tour.');
+  commit();render();
+}
+
+/* double à paires fixes : paire contre paire, en évitant les rencontres déjà jouées */
+function newPairsRound(silent){
+  const teams=completePairs(),k=Math.min(nCourts(),Math.floor(teams.length/2));
+  if(k<1)return toast('Il faut au moins 2 paires complètes et présentes (onglet Inscrits).');
+  const played=id=>S.rounds.reduce((n,r)=>n+(r.matches.some(m=>m.a.includes(id)||m.b.includes(id))?1:0),0);
+  const order=shuffle(teams).sort((x,y)=>played(x[0])+played(x[1])-played(y[0])-played(y[1]));
+  const playing=order.slice(0,2*k);
+  const key=t=>t.slice().sort().join('+'),mk=(a,b)=>[key(a),key(b)].sort().join(' vs ');
+  const met={};S.rounds.forEach(r=>r.matches.forEach(m=>{if(m.a.length===2&&m.b.length===2){const q=mk(m.a,m.b);met[q]=(met[q]||0)+1}}));
+  let best=null;
+  for(let it=0;it<500;it++){const sh=shuffle(playing);let c=0;const ms=[];
+    for(let i=0;i<sh.length;i+=2){c+=met[mk(sh[i],sh[i+1])]||0;ms.push({a:sh[i].slice(),b:sh[i+1].slice(),sa:null,sb:null})}
+    if(!best||c<best.c)best={c,ms};if(!c)break}
+  const inPlay=new Set(playing.flat());
+  S.rounds.push({matches:best.ms,rest:S.players.filter(p=>p.active&&!inPlay.has(p.id)).map(p=>p.id),done:false});
+  S.timer={left:S.settings.duration*60000,endAt:null};
+  commit(true);render();if(silent!==true)toast('Tour '+S.rounds.length+' tiré au sort.');
+}
+const sorter=k=>(a,b)=>b[k]-a[k]||b.wins-a.wins||(b.scored-b.conceded)-(a.scored-a.conceded)||a.name.localeCompare(b.name);
+function pairRows(T){
+  const B=+T.settings.bonus||0,half=T.settings.tie==='half',pl=id=>T.players.find(p=>p.id===id)||{name:'?'};
+  const rows=(T.pairs||[]).map(p=>({key:p.slice().sort().join('+'),ids:p,name:p.map(id=>pl(id).name).join(' & '),games:0,wins:0,ties:0,scored:0,conceded:0,bonus:0,active:p.every(id=>pl(id).active)}));
+  const by={};rows.forEach(r=>by[r.key]=r);
+  T.rounds.forEach(r=>{if(!r.done)return;r.matches.forEach(m=>[[m.a,m.sa,m.sb],[m.b,m.sb,m.sa]].forEach(([t,f,c])=>{const x=by[t.slice().sort().join('+')];if(!x)return;f=f??0;c=c??0;
+    x.games++;x.scored+=f;x.conceded+=c;if(f>c){x.wins++;x.bonus+=B}else if(f===c){x.ties++;if(half)x.bonus+=B/2}}))});
+  rows.forEach(x=>{x.total=x.scored+x.bonus;x.avg=x.games?x.total/x.games:0});
+  return rows.sort(sorter(sortBy));
+}
+
+/* ---------- chrono (heure du serveur, partagé entre appareils) ---------- */
+let actx=null,lock=null,rangFor=null;
+function beep(){try{if(!actx)return;[0,.45,.9].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.3,actx.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d+.35);o.start(actx.currentTime+d);o.stop(actx.currentTime+d+.4)})}catch(e){}}
+const left=()=>S.timer.endAt?Math.max(0,S.timer.endAt-now()):Math.max(0,S.timer.left);
+const running=()=>!!S.timer.endAt&&left()>0;
+async function wake(on){try{if(on&&!lock&&navigator.wakeLock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}else if(!on&&lock){await lock.release();lock=null}}catch(e){}}
+function tick(){
+  if(!S)return;
+  const ms=left(),t=$('#time'),s=Math.ceil(ms/1000);
+  t.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  const ended=!!S.timer.endAt&&ms===0;
+  t.classList.toggle('end',ended||(!S.timer.endAt&&S.timer.left<=0));
+  $('#tStart').textContent=running()?'Pause':(ended||ms<=0?'Rejouer':(ms<S.settings.duration*60000?'Reprendre':'Démarrer'));
+  if(ended&&rangFor!==S.timer.endAt){rangFor=S.timer.endAt;if(Date.now()+off-S.timer.endAt<15000){beep();try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}toast('Temps écoulé : fin des matchs !')}}
+  wake(running());
+}
+setInterval(tick,250);
+
+/* ---------- rendu ---------- */
+function render(){
+  renderWho();applyRO();renderHeader();
+  if(!S){showNet();return}
+  const se=S.settings,ed=ED();
+  const lk=lockedElsewhere();$('#lockNote').hidden=!lk;
+  if(lk)$('#lockNote').textContent='Ce tournoi est géré hors connexion sur l\'appareil de l\'organisateur depuis le '+fmtDate(se.offline.since)+' : vous voyez le dernier état envoyé au serveur.';
+  const r=cur(),n=S.rounds.length;
+  $('#clockLbl').textContent=r?'Tour '+n+' en cours':(n?'Tour '+n+' terminé':'Aucun tour lancé');
+  $('#roundTitle').textContent=r?'Tour '+n:(n?'Tour '+n+' validé':'Premier tour');
+  const nc=nCourts(),pres=presN(),lay=layout(pres,nc),u=lay.length;
+  $('#cVal').textContent=nc;$('#cMinus').disabled=nc<=1;
+  const kinds=lay.reduce((o,z)=>(o[z]=(o[z]||0)+1,o),{});
+  const pl=(k,s,p)=>k+' '+(k>1?p:s);
+  const parts=[kinds[4]&&pl(kinds[4],'double','doubles'),kinds[3]&&pl(kinds[3],'1 contre 2','1 contre 2'),kinds[2]&&pl(kinds[2],'simple','simples')].filter(Boolean);
+  $('#cInfo').textContent=`${pres} présent${pres>1?'s':''} sur ${nc} terrain${nc>1?'s':''} : ${parts.length?parts.join(', '):'aucun match possible'}`+
+    (u<nc?` · ${pl(nc-u,'terrain reste vide','terrains restent vides')}`:'')+'. '+
+    (r&&ed&&r.matches.map(m=>m.a.length+m.b.length).join()!==lay.join()?'Le tour en cours a été tiré avant un changement : il s\'appliquera au prochain tour.':'');
+  if(isPairs()&&!isPlayer()){const cp=completePairs().length,np=(S.pairs||[]).length;$('#cInfo').textContent=`${cp} paire${cp>1?'s':''} prête${cp>1?'s':''} sur ${nc} terrain${nc>1?'s':''} : ${u?u+' match'+(u>1?'s':''):'aucun match possible'}`+(cp>2*u?` · ${cp-2*u} paire(s) au repos`:'')+(np>cp?` · ${np-cp} paire(s) avec un absent`:'')+'.'+(!np&&ed?' Formez les paires dans l\'onglet Inscrits.':'')}
+  $('#newRound').hidden=!!r;$('#closeRound').hidden=!r;$('#cancelRound').hidden=!r;
+  const shown=r||S.rounds[n-1];
+  const kind=m=>{const z=m.a.length+m.b.length;return z===4?'Double':z===3?'1 contre 2':'Simple'};
+  const liveM=m=>!!r&&(ed||(mine(m)&&!lk));
+  const side=(m,i,k)=>{const live=liveM(m);const v=m[k],o=m[k==='sa'?'sb':'sa'],w=(v!=null||o!=null)&&(v??0)>(o??0),t=k==='sa'?m.a:m.b;
+    return `<div class="side${w?' win':''}"><div class="names">${t.map(id=>`<span class="pl" data-pid="${esc(id)}">${esc(name(id))}</span>`).join('<br>')}</div><div class="score">${live?`<button data-step="-1" data-m="${i}" data-s="${k}" aria-label="Retirer un point">−</button>`:''}<input type="number" inputmode="numeric" min="0" data-m="${i}" data-s="${k}" value="${v??''}" placeholder="0" aria-label="Score ${k==='sa'?'côté haut':'côté bas'}, ${esc(courtLabel(i))}" ${live?'':'disabled'}>${live?`<button data-step="1" data-m="${i}" data-s="${k}" aria-label="Ajouter un point">+</button>`:''}</div></div>`};
+  const cards=shown?shown.matches.map((m,i)=>{const ok=m.sa!=null||m.sb!=null,my=mine(m);
+    return `<div class="court${my?' mine':''}" data-c="${i}"><div class="hd"><span>${esc(courtLabel(i))} · ${kind(m)}${my?' <span class="you">Votre match</span>':''}</span><span class="st">${ok?'Score saisi':'À jouer'}</span></div>${side(m,i,'sa')}<div class="net"></div>${side(m,i,'sb')}</div>`}):[];
+  for(let i=cards.length;i<nc;i++)cards.push(`<div class="court empty"><div class="hd"><span>${esc(courtLabel(i))}</span><span>Libre</span></div><div class="side"><div class="names">—</div></div><div class="net"></div><div class="side"><div class="names">${shown?'Pas assez de joueurs':'En attente du tirage'}</div></div></div>`);
+  $('#courts').innerHTML=cards.join('')+(shown?'':`<p class="note" style="grid-column:1/-1">${ed?'Ajoutez les inscrits, réglez le nombre de terrains, puis lancez un tour.':'Le premier tour n\'est pas encore lancé.'}</p>`);
+  const myRest=shown&&isPlayer()&&shown.rest.some(id=>myIds().includes(id));
+  if(isPlayer())$('#cInfo').textContent=r?(shown.matches.some(mine)?'Saisissez le score de votre match avec les boutons − et +, il est envoyé tout de suite.':myRest?'Vous êtes au repos pour ce tour.':''):'Le prochain tour n\'est pas encore lancé.';
+  const canSwap=!!r&&ed;
+  document.body.classList.toggle('swap',canSwap);
+  const waiting=r?[...r.rest,...S.players.filter(p=>p.active&&!inRound(r,p.id)).map(p=>p.id)]:(shown?shown.rest:[]);
+  $('#rest').innerHTML=(waiting.length?`<div class="rest"><strong>${r?'En attente':'Au repos'} :</strong> ${canSwap?'<br>'+waiting.map(id=>`<span class="pl" data-pid="${esc(id)}">${esc(name(id))}</span>`).join(''):waiting.map(id=>esc(name(id))).join(', ')} ${canSwap?'':'<span class="note">— prioritaires au prochain tirage</span>'}</div>`:'')+
+    (canSwap?'<p class="note">Remplacer un joueur : touchez son nom, puis celui de son remplaçant, sur un autre terrain ou en attente.</p>':'');
+  $('#saveNote').textContent=API?'Le tournoi est enregistré sur le serveur et partagé entre tous les appareils. Copiez une sauvegarde avant de tout effacer.':'Le tournoi est enregistré dans ce navigateur. Pour le transférer, copiez la sauvegarde puis collez-la de l\'autre côté.';
+  renderRank();renderPlayers();renderHist();tick();showNet();
+}
+let sortBy='total';
+function renderRank(){
+  const {st}=stats(),mineIds=myIds();
+  const P=isPairs();$('#rankTitle').textContent=P?'Classement des paires':'Classement individuel';
+  const rows=P?pairRows(S).map(r=>({...r,me:r.ids.some(id=>mineIds.includes(id))})):S.players.map(p=>({...st[p.id],name:p.name,active:p.active,me:mineIds.includes(p.id)})).sort(sorter(sortBy));
+  const f=x=>Number.isInteger(x)?x:x.toFixed(1);
+  $('#rank').innerHTML=`<thead><tr><th class="num">Rang</th><th>${P?'Paire':'Joueur'}</th><th class="num hm">Matchs</th><th class="num hm">Victoires</th><th class="num hm">Points</th><th class="num hm">Primes</th><th class="num${sortBy==='avg'?'':' hm'}">Moyenne</th><th class="num${sortBy==='total'?'':' hm'}">Total</th></tr></thead><tbody>`+
+   (rows.length?rows.map((s,i)=>`<tr class="${i===0&&s.games?'p1':''}${s.me?' me':''}"><td class="num rk">${i+1}</td><td><strong>${esc(s.name)}</strong>${s.me?' <span class="note">(vous)</span>':''}${s.active?'':' <span class="note">(absent)</span>'}<span class="mob">${s.games} match${s.games>1?'s':''} · ${s.wins} V${s.ties?' · '+s.ties+' nul':''} · ${s.scored} pts + ${f(s.bonus)} prime</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}${s.ties?' <span class="note">+'+s.ties+' nul</span>':''}</td><td class="num hm">${s.scored}</td><td class="num hm">+${f(s.bonus)}</td><td class="num${sortBy==='avg'?' tot':' hm'}">${f(s.avg)}</td><td class="num${sortBy==='total'?' tot':' hm'}">${f(s.total)}</td></tr>`).join(''):`<tr><td colspan="8">${P?'Aucune paire formée : onglet Inscrits.':'Aucun inscrit pour l\'instant.'}</td></tr>`)+'</tbody>';
+}
+function renderPlayers(){
+  const se=S.settings,ed=ED();
+  $('#count').textContent=`${presN()} présents / ${S.players.length}`;
+  $('#plist').innerHTML=S.players.length?S.players.map(p=>`<li class="${p.active?'':'off'}"><label><input type="checkbox" class="chk" data-act="${p.id}" ${p.active?'checked':''} ${ed?'':'disabled'}><span>${esc(p.name)}${p.category?' <span class="note">'+esc(p.category)+'</span>':''}${!p.rid&&ed?' <span class="note">(invité)</span>':''}</span></label>${ed?`${!p.rid?`<button class="del" style="color:var(--court)" data-fiche="${p.id}">Créer la fiche</button>`:''}${!p.rid?`<button class="del" data-ren="${p.id}">Renommer</button>`:''}<button class="del" data-del="${p.id}" aria-label="Supprimer ${esc(p.name)}">✕</button>`:''}</li>`).join(''):'<li><label>Aucun inscrit.</label></li>';
+  for(const [id,k] of [['#sName','name'],['#sCourts','courts'],['#sDur','duration'],['#sBonus','bonus'],['#sTie','tie']]){const el=$(id);if(document.activeElement!==el)el.value=se[k];el.disabled=!ed}
+  $('#sFill').value=fillOn()?'yes':'no';$('#sFill').disabled=!ed;renderCourtNames();
+  $('#sFmt').value=fmtOf(se);$('#sFmt').disabled=!ed;$('#fillRow').hidden=fmtOf(se)!=='melee';
+  $('#fmtHelp').textContent={melee:'Double en mêlée : les partenaires sont tirés au sort à chaque tour, en évitant de rejouer avec le même partenaire ou contre les mêmes adversaires. Classement individuel.',
+    paires:'Double à paires fixes : formez les paires dans l\'onglet Inscrits. Chaque tour oppose des paires qui ne se sont pas encore rencontrées. Classement par paire.',
+    simple:'Simple : 1 contre 1, en évitant les mêmes adversaires. Classement individuel.'}[fmtOf(se)]+' Ceux qui ont le moins joué passent en priorité.';
+  renderPairs();
+  if(ed&&curView()==='joueurs')renderPicker();
+}
+function renderHist(){
+  const ed=ED();$('#histTitle').hidden=!S.rounds.length;
+  $('#hist').innerHTML=S.rounds.length?S.rounds.map((r,ri)=>`<div class="card"><h3>Tour ${ri+1}${r.done?'':' <span class="note">(en cours)</span>'}</h3>`+
+    r.matches.map((m,mi)=>`<div class="r"><div class="b">${m.a.map(id=>esc(name(id))).join(' &amp; ')}</div><input type="number" inputmode="numeric" min="0" data-h="${ri}" data-m="${mi}" data-s="sa" value="${m.sa??''}" aria-label="Score tour ${ri+1} terrain ${mi+1} côté 1" ${ed?'':'disabled'}><span class="vs">–</span><input type="number" inputmode="numeric" min="0" data-h="${ri}" data-m="${mi}" data-s="sb" value="${m.sb??''}" aria-label="Score tour ${ri+1} terrain ${mi+1} côté 2" ${ed?'':'disabled'}><div>${m.b.map(id=>esc(name(id))).join(' &amp; ')}</div></div>`).join('')+
+    (r.rest.length?`<p class="note">Repos : ${r.rest.map(id=>esc(name(id))).join(', ')}</p>`:'')+`</div>`).reverse().join(''):'<p class="note">Aucun tour joué.</p>';
+}
+
+/* ---------- tournois ---------- */
+const summary=(id,d)=>{const r=d&&Array.isArray(d.rounds)?d.rounds:[],l=r[r.length-1];return {id,format:(d&&d.settings&&d.settings.format)||'double',name:(d&&d.settings&&d.settings.name)||'Tournoi',players:d&&Array.isArray(d.players)?d.players.length:0,rounds:r.filter(x=>x.done).length,live:!!(l&&!l.done),updated:(d&&d.updated)||0}};
+function srvError(e){
+  if(!e||!e.status)return 'Le serveur ne répond pas : vérifiez la connexion internet, ou que les fichiers sont bien en ligne à cette adresse.';
+  if(e.status===404)return 'Le fichier de l\'API est introuvable (erreur 404) : vérifiez que '+(API_REL==='api.php'?'api.php et api-core.php sont':'l\'application Node.js est')+' bien déposés à côté de la page.';
+  return 'Le serveur a répondu une erreur '+e.status+(e.detail?' : '+e.detail:'.')+(e.status>=500&&!e.detail?' Ouvrez le diagnostic ci-dessous.':'');
+}
+async function listT(){
+  if(!API)return Object.entries(lAll()).map(([id,d])=>summary(id,d)).sort((a,b)=>b.updated-a.updated);
+  let res;try{res=await call('GET',null,{list:1})}catch(err){const e=new Error('réseau');e.status=0;throw e}
+  const {status,j}=res;meta(j);
+  if(status!==200||!Array.isArray(j.list)){const e=new Error('list');e.status=status;e.detail=j.error||j._raw||'';throw e}
+  setOnline(true);return j.list;
+}
+async function fetchT(id){
+  if(!API){const d=lAll()[id];return d?{version:0,data:d}:null}
+  if(isLocalT(id)){let d=null;try{d=JSON.parse(lsGet(cacheKey(id)))}catch(e){}if(d)return {version:offMap()[id].base,data:d,local:true}}
+  try{const {status,j}=await call('GET',null,{t:id});meta(j);if(status===401||status===403){setOnline(true);return null}if(status!==200)throw 0;setOnline(true);return j.data?{version:j.version,data:j.data}:null}
+  catch(e){setOnline(false);let c=null;try{c=JSON.parse(lsGet(cacheKey(id)))}catch(err){}return c?{version:-1,data:c,offline:true}:null}
+}
+function setURL(){if(!API)return;try{const u=new URL(location.href);if(TID)u.searchParams.set('t',TID);else u.searchParams.delete('t');history.replaceState(null,'',u.pathname+u.search+u.hash)}catch(e){}}
+async function openT(id,view){
+  await flush();
+  const got=await fetchT(id);
+  if(!got){toast('Ce tournoi est introuvable.');closeT();return false}
+  TID=id;S=norm(got.data);ver=Math.max(0,got.version);dirty=false;scorePend={};lsSet(KEY+'-cur',id);setURL();
+  if(got.offline&&!got.local)toast('Serveur injoignable : dernière copie de ce téléphone.');offConflict=false;
+  if(view!==false){goView(view||'tour');route()}
+  render();syncFromReg();return true;
+}
+const goView=v=>{if(location.hash==='#'+v)return;try{history.replaceState(null,'',location.pathname+location.search+'#'+v);if(location.hash!=='#'+v)throw 0}catch(e){location.hash=v}};
+function closeT(){TID=null;S=null;ver=0;dirty=false;lsSet(KEY+'-cur','');setURL();goView('tournois');route();render()}
+async function createT(nm,from,fmt,imported,view){
+  await flush();
+  let d=empty();d.settings.name=nm;
+  if(imported){d=norm(imported);d.sample=false}
+  else if(from){const src=await fetchT(from);if(src){const o=norm(src.data);d.settings={...o.settings,name:nm,offline:null};d.players=o.players.map(p=>({...p,active:true}));d.pairs=(o.pairs||[]).map(p=>p.slice());d.timer.left=d.settings.duration*60000}}
+  if(fmt&&!imported)d.settings.format=fmt;
+  TID=slug(nm);S=d;ver=0;lsSet(KEY+'-cur',TID);setURL();
+  commit(true);goView(view||'joueurs');route();render();if(!imported)toast('Tournoi créé.');
+}
+async function deleteT(id){
+  if(!API){lPut(id,null)}
+  else{const {status,j}=await call('POST',{},{t:id,action:'delete'});meta(j);if(status===401||status===403){openLogin('Connexion organisateur nécessaire pour supprimer un tournoi.','admin');return}if(status!==200){toast('Suppression impossible.');return}}
+  {const m=offMap();if(m[id]){delete m[id];lsSet(LOFF,JSON.stringify(m))}}
+  if(id===TID)closeT();
+  toast('Tournoi supprimé.');renderList();
+}
+const fmtDate=t=>{if(!t)return '';const d=new Date(t);return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
+let listing=false;
+async function renderList(){
+  if(listing)return;listing=true;
+  const locals=()=>Object.entries(offMap()).map(([id,o])=>{let d=null;try{d=JSON.parse(lsGet(cacheKey(id)))}catch(e){}return d?{...summary(id,d),local:true}:null}).filter(Boolean);
+  let L;try{L=await listT();const lm=offMap();L=L.map(t=>lm[t.id]?{...t,...(locals().find(x=>x.id===t.id)||{}),local:true}:t)}catch(e){
+    if(e.status!==401&&locals().length){listing=false;setOnline(false);renderListItems(locals(),true);return}
+    listing=false;
+    if(e.status===401){setOnline(true);render();$('#tlist').innerHTML='<li><div class="nm">Connexion</div><p class="note">Connectez-vous avec votre pseudo et votre code PIN pour voir vos tournois.</p><div class="bar"><button class="pri" data-login="1">Se connecter</button></div></li>';return}
+    setOnline(false);$('#tlist').innerHTML=`<li><div class="nm">Liste des tournois indisponible</div><p class="note">${esc(srvError(e))}</p><p class="note">Diagnostic du serveur : <a href="${esc(API.replace(/[^/]*$/,''))}${API_REL==='api.php'?'api.php?diag=1':'api/state?diag=1'}" target="_blank" rel="noopener">ouvrir</a></p><div class="bar"><button class="ghost" data-retry="1">Réessayer</button></div></li>`;return}
+  listing=false;renderListItems(L,false);
+}
+function renderListItems(L,offlineOnly){
+  const ed=canEdit&&!offlineOnly;
+  $('#tTitle').textContent=isPlayer()?'Mes tournois':'Tournois';$('#navT').textContent=isPlayer()?'Mes tournois':'Tournois';
+  $('#tlist').innerHTML=L.length?L.map(t=>`<li class="${t.id===TID?'cur':''}"><div><div class="nm">${esc(t.name)}${t.local?'<span class="bd" style="background:var(--acc)">Sur cet appareil</span>':''}${t.live?'<span class="bd">Tour en cours</span>':''}${t.id===TID?'<span class="bd cur">Ouvert</span>':''}</div>
+    <div class="note" style="margin:4px 0 0">${FMT_SHORT[t.format]||'Mêlée'} · ${t.players} inscrit${t.players>1?'s':''} · ${t.rounds} tour${t.rounds>1?'s':''} joué${t.rounds>1?'s':''}${t.updated?' · modifié le '+esc(fmtDate(t.updated)):''}</div></div>
+    <div class="bar"><button class="pri" data-open="${esc(t.id)}">${t.id===TID?'Revenir au tournoi':'Ouvrir'}</button><button class="ghost" data-rank="${esc(t.id)}">Classement</button><button class="ghost" data-exp="${esc(t.id)}">Exporter</button>${API?`<button class="ghost" data-link="${esc(t.id)}">Copier le lien</button>`:''}${ed?`<button class="del" data-rm="${esc(t.id)}">Supprimer</button>`:''}</div></li>`).join(''):
+    `<li>${offlineOnly?'Hors connexion.':ed?'Aucun tournoi pour l\'instant : créez le premier avec le formulaire.':isPlayer()?'Vous n\'êtes inscrit à aucun tournoi pour l\'instant.':'Aucun tournoi pour l\'instant.'}</li>`;
+  if(offlineOnly){$('#tlist').insertAdjacentHTML('afterbegin','<li><p class="note" style="margin:0">Pas de connexion : seuls les tournois gérés sur cet appareil sont affichés.</p></li>');return}
+  const sig=JSON.stringify(L.map(t=>[t.id,t.name,t.updated]));if(sig!==renderList.sig){renderList.sig=sig;renderMultiSel(L)}
+  const sel=$('#ntFrom'),v=sel.value;
+  sel.innerHTML='<option value="">Aucun : tournoi vierge</option>'+L.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} (${t.players} inscrits)</option>`).join('');
+  sel.value=L.some(t=>t.id===v)?v:'';
+}
+$('#tlist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.login)openLogin();
+  if(d.retry)renderList();
+  if(d.exp){const g=d.exp===TID&&S?{data:S}:await fetchT(d.exp);if(!g||!g.data)return toast('Export impossible.');
+    const T=norm(JSON.parse(JSON.stringify(g.data)));download(fileBase(T.settings.name)+'-'+dateTag()+'.json',JSON.stringify(T,null,1),'application/json')}
+  if(d.open)openT(d.open);
+  if(d.rank)openT(d.rank,'classement');
+  if(d.link){const u=new URL(location.href);u.searchParams.set('t',d.link);u.hash='classement';const t=u.toString();try{navigator.clipboard.writeText(t).then(()=>toast('Lien copié : à partager avec les joueurs.'),()=>toast(t))}catch(err){toast(t)}}
+  if(d.rm){if(b.dataset.c){deleteT(d.rm)}else{b.dataset.c=1;b.textContent='Confirmer la suppression';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Supprimer'}},4000)}}});
+$('#newT').onsubmit=e=>{e.preventDefault();const n=$('#ntName').value.trim();if(!n)return;$('#ntName').value='';createT(n,$('#ntFrom').value,$('#ntFmt').value)};
+$('#ntFrom').addEventListener('change',async e=>{if(!e.target.value)return;const g=await fetchT(e.target.value);if(g&&g.data&&g.data.settings)$('#ntFmt').value=fmtOf(g.data.settings)});
+/* import : fichier exporté (tournoi seul) ou fichier du serveur ({version, data}) */
+function parseTournament(txt){
+  let o=JSON.parse(txt);
+  if(o&&typeof o==='object'&&o.data&&typeof o.data==='object'&&Array.isArray(o.data.players))o=o.data;
+  if(!o||typeof o!=='object'||!Array.isArray(o.players))throw new Error('format');
+  if(!Array.isArray(o.rounds))o.rounds=[];
+  o.rounds=o.rounds.filter(r=>r&&Array.isArray(r.matches)).map(r=>({...r,rest:Array.isArray(r.rest)?r.rest:[],matches:r.matches.filter(m=>m&&Array.isArray(m.a)&&Array.isArray(m.b))}));
+  o.players=o.players.filter(p=>p&&p.id).map(p=>({...p,name:String(p.name||'?'),active:p.active!==false}));
+  return o;
+}
+async function importFiles(files){
+  let names=[];try{names=(await listT()).map(t=>t.name)}catch(e){}
+  let ok=0,bad=[];
+  for(const f of files){
+    let o;try{o=parseTournament(await f.text())}catch(e){bad.push(f.name);continue}
+    let n=((o.settings&&o.settings.name)||f.name.replace(/\.json$/i,'')).trim()||'Tournoi importé';
+    if(names.includes(n)){let k=1,c=n+' (importé)';while(names.includes(c))c=n+' (importé '+(++k)+')';n=c}
+    names.push(n);o.settings={...(o.settings||{}),name:n};
+    await createT(n,'',null,o,'classement');ok++;
+  }
+  await flush();
+  toast(ok?(ok>1?ok+' tournois importés.':'Tournoi importé : '+names[names.length-1]+'.')+(bad.length?' Fichier(s) illisible(s) : '+bad.join(', '):''):'Fichier illisible : ce n\'est pas un tournoi exporté par cette application.');
+}
+$('#tFile').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)importFiles(f)};
+
+/* ---------- exports ---------- */
+const dateTag=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fileBase=n=>(n||'tournoi').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,' ').trim().replace(/ /g,'-').slice(0,40)||'tournoi';
+/* Dans l'aperçu Claude, les fichiers passent par la capacité « downloads » ; ailleurs, lien de téléchargement classique. */
+const dlCap=(window.claude&&typeof window.claude.use==='function')?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+async function download(name,text,type){
+  const cap=await dlCap;
+  if(cap){
+    try{await cap.save({filename:name,data:text});toast('Fichier exporté : '+name)}
+    catch(e){const c=e&&e.code;toast(c==='declined'?'Export annulé.':c==='rate_limited'?'Un export est déjà en attente, réessayez dans un instant.':c==='host_unavailable'?'Cette application ne peut pas enregistrer de fichier : ouvrez la page dans un navigateur.':'Export impossible ici.')}
+    return;
+  }
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Fichier exporté : '+name)}
+  catch(e){toast('Export impossible sur cet appareil.')}
+}
+const dec=x=>(Number.isInteger(x)?String(x):x.toFixed(2)).replace('.',',');
+const csvCell=v=>{v=String(v??'');return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const toCsv=rows=>'\ufeff'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n');
+function rankRows(T){
+  if(fmtOf(T.settings)==='paires')return pairRows(T);
+  const {st}=stats(T);
+  return T.players.map(p=>({...st[p.id],name:p.name})).sort((a,b)=>b[sortBy]-a[sortBy]||b.wins-a.wins||(b.scored-b.conceded)-(a.scored-a.conceded)||a.name.localeCompare(b.name));
+}
+function exportRank(){if(!S)return;
+  const rows=rankRows(S);
+  download(fileBase(S.settings.name)+'-classement-'+dateTag()+'.csv',toCsv([['Rang',fmtOf(S.settings)==='paires'?'Paire':'Joueur','Matchs','Victoires','Nuls','Points marqués','Points encaissés','Primes','Total','Moyenne par match'],...rows.map((s,i)=>[i+1,s.name,s.games,s.wins,s.ties,s.scored,s.conceded,dec(s.bonus),dec(s.total),dec(s.avg)])]),'text/csv;charset=utf-8')}
+function exportMatches(){if(!S)return;
+  const rows=[['Tour','Terrain','Type','Côté 1','Score 1','Score 2','Côté 2','Statut']];
+  S.rounds.forEach((r,ri)=>r.matches.forEach((m,mi)=>{const z=m.a.length+m.b.length;rows.push([ri+1,courtLabel(mi),z===4?'Double':z===3?'1 contre 2':'Simple',m.a.map(name).join(' & '),m.sa??'',m.sb??'',m.b.map(name).join(' & '),r.done?'Validé':'En cours'])}));
+  download(fileBase(S.settings.name)+'-matchs-'+dateTag()+'.csv',toCsv(rows),'text/csv;charset=utf-8')}
+function exportJson(){if(!S)return;download(fileBase(S.settings.name)+'-'+dateTag()+'.json',JSON.stringify(S,null,1),'application/json')}
+$('#rCsv').onclick=exportRank;$('#xRank').onclick=exportRank;$('#xMatch').onclick=exportMatches;$('#xJson').onclick=exportJson;
+
+/* ---------- Hall of Fame : classement sur plusieurs tournois ---------- */
+async function renderHof(){
+  try{const L=await listT();renderList.sig=JSON.stringify(L.map(t=>[t.id,t.name,t.updated]));renderMultiSel(L)}
+  catch(e){$('#mSel').innerHTML='<span class="note">'+(e.status===401?'Connectez-vous pour voir le Hall of Fame.':'Serveur injoignable.')+'</span>';$('#mRank').innerHTML=''}
+}
+const nameKey=n=>String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
+let mSort='total',mRows=[],mNames=[];
+const mGet=()=>{try{return JSON.parse(lsGet(KEY+'-msel'))||[]}catch(e){return []}};
+function renderMultiSel(L){
+  let sel=mGet().filter(id=>L.some(t=>t.id===id));
+  if(!sel.length&&!lsGet(KEY+'-msel'))sel=L.map(t=>t.id);
+  $('#mSel').innerHTML=L.length?L.map(t=>`<label><input type="checkbox" value="${esc(t.id)}" ${sel.includes(t.id)?'checked':''}>${esc(t.name)}</label>`).join(''):'<span class="note">Aucun tournoi.</span>';
+  renderMulti();
+}
+let mSeq=0;
+async function renderMulti(){
+  const ids=[...document.querySelectorAll('#mSel input:checked')].map(i=>i.value),seq=++mSeq;
+  if(!ids.length){mRows=[];$('#mRank').innerHTML='<tbody><tr><td>Cochez au moins un tournoi.</td></tr></tbody>';return}
+  const got=await Promise.all(ids.map(id=>id===TID&&S?{data:S}:fetchT(id)));
+  if(seq!==mSeq)return;
+  const agg={};mNames=[];
+  got.forEach(g=>{if(!g||!g.data)return;const T=norm(JSON.parse(JSON.stringify(g.data)));mNames.push(T.settings.name);const {st}=stats(T);
+    T.players.forEach(p=>{const s=st[p.id];if(!s)return;const k=p.rid?'r:'+p.rid:'n:'+nameKey(p.name);
+      const a=agg[k]||(agg[k]={name:p.name.trim(),tours:0,games:0,wins:0,ties:0,scored:0,conceded:0,bonus:0});
+      if(s.games)a.tours++;['games','wins','ties','scored','conceded','bonus'].forEach(f=>a[f]+=s[f])})});
+  mRows=Object.values(agg).map(a=>({...a,total:a.scored+a.bonus,avg:a.games?(a.scored+a.bonus)/a.games:0}))
+    .sort((a,b)=>b[mSort]-a[mSort]||b.wins-a.wins||(b.scored-b.conceded)-(a.scored-a.conceded)||a.name.localeCompare(b.name));
+  const f=x=>Number.isInteger(x)?x:x.toFixed(1);
+  $('#mRank').innerHTML=`<thead><tr><th class="num">Rang</th><th>Joueur</th><th class="num hm">Tournois</th><th class="num hm">Matchs</th><th class="num hm">Victoires</th><th class="num hm">Points</th><th class="num hm">Primes</th><th class="num${mSort==='avg'?'':' hm'}">Moyenne</th><th class="num${mSort==='total'?'':' hm'}">Total</th></tr></thead><tbody>`+
+    (mRows.length?mRows.map((s,i)=>`<tr class="${i===0&&s.games?'p1':''}"><td class="num rk">${i+1}</td><td><strong>${esc(s.name)}</strong><span class="mob">${s.tours} tournoi${s.tours>1?'s':''} · ${s.games} match${s.games>1?'s':''} · ${s.wins} V · ${s.scored} pts + ${f(s.bonus)} prime</span></td><td class="num hm">${s.tours}</td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num hm">${s.scored}</td><td class="num hm">+${f(s.bonus)}</td><td class="num${mSort==='avg'?' tot':' hm'}">${f(s.avg)}</td><td class="num${mSort==='total'?' tot':' hm'}">${f(s.total)}</td></tr>`).join(''):'<tr><td colspan="9">Aucun joueur dans ces tournois.</td></tr>')+'</tbody>';
+}
+$('#mSel').addEventListener('change',()=>{lsSet(KEY+'-msel',JSON.stringify([...document.querySelectorAll('#mSel input:checked')].map(i=>i.value)));renderMulti()});
+document.querySelectorAll('[data-msort]').forEach(b=>b.onclick=()=>{mSort=b.dataset.msort;document.querySelectorAll('[data-msort]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderMulti()});
+$('#mCsv').onclick=()=>{if(!mRows.length)return toast('Rien à exporter.');
+  download('classement-'+mNames.length+'-tournois-'+dateTag()+'.csv',toCsv([['Tournois : '+mNames.join(', ')],['Rang','Joueur','Tournois joués','Matchs','Victoires','Nuls','Points marqués','Points encaissés','Primes','Total','Moyenne par match'],...mRows.map((s,i)=>[i+1,s.name,s.tours,s.games,s.wins,s.ties,s.scored,s.conceded,dec(s.bonus),dec(s.total),dec(s.avg)])]),'text/csv;charset=utf-8')};
+
+/* ---------- navigation ---------- */
+const views=['tournois','referentiel','hof','tour','classement','joueurs','regles'];
+const TVIEWS=['tour','classement','joueurs','regles'];
+const curView=()=>{let h=location.hash.slice(1);if(h==='historique')h='tour';if(h==='hof')return 'hof';if(h==='referentiel')return canEdit?'referentiel':'tournois';if(h==='tournois'||!S)return 'tournois';return views.includes(h)?h:'tour'};
+/* droits sur le tournoi ouvert : organisateur (sauf s'il est géré hors connexion ailleurs) ou tournoi en gestion locale sur cet appareil */
+const LOFF=KEY+'-offline';
+const offMap=()=>{try{return JSON.parse(lsGet(LOFF))||{}}catch(e){return {}}};
+const isLocalT=id=>!!API&&!!id&&!!offMap()[id];
+const lockedElsewhere=()=>!!(S&&S.settings&&S.settings.offline&&S.settings.offline.since&&!isLocalT(TID));
+const ED=()=>!!S&&(isLocalT(TID)||(canEdit&&!lockedElsewhere()));
+function applyRO(){const v=curView();document.body.classList.toggle('ro',TVIEWS.includes(v)?!ED():!canEdit);document.body.classList.toggle('noadm',!canEdit)}
+function renderHeader(){
+  const v=curView(),tv=TVIEWS.includes(v);
+  document.body.classList.toggle('hasT',!!S);$('#tnav').hidden=!S;
+  $('#navT').textContent=isPlayer()?'Mes tournois':'Tournois';
+  if(S&&tv){const se=S.settings;
+    $('#title').innerHTML=esc(se.name)+' <span>'+fmtLabel(se)+'</span>';document.title=se.name;
+    $('#rules').textContent=`${se.courts} terrain${se.courts>1?'s':''} · ${se.duration} min · prime +${se.bonus} pts`+(isLocalT(TID)?' · géré sur cet appareil':'')+(S.sample?' · exemple à remplacer':'');
+    $('#backT').hidden=true;
+  }else{
+    $('#title').textContent='Tournois de badminton';document.title='Tournois de badminton';
+    $('#rules').textContent=S?'':'Choisissez ou créez un tournoi.';
+    $('#backT').hidden=!S;if(S)$('#backT').textContent='← Revenir au tournoi « '+S.settings.name+' »';
+  }
+}
+function route(){const v=curView();if(v==='tournois')renderList();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
+  views.forEach(x=>{$('#v-'+x).hidden=x!==v;document.querySelectorAll(`a[href="#${x}"]`).forEach(a=>{if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})});
+  scrollTo(0,0)}
+addEventListener('hashchange',route);
+
+/* ---------- connexion ---------- */
+let lgType='player';
+function setLgType(t){lgType=t;document.querySelectorAll('[data-lt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lt===t));$('#lgP').hidden=t!=='player';$('#lgA').hidden=t!=='admin'}
+function openLogin(msg,t){if(!API)return;setLgType(t||(AUTH.pin?'admin':'player'));$('#lgMsg').textContent=msg||'Votre pseudo et votre code PIN vous sont donnés par l\'organisateur.';$('#lgN').value=AUTH.nick||'';$('#lgC').value='';$('#lgPin').value='';$('#logM').hidden=false;setTimeout(()=>(lgType==='admin'?$('#lgPin'):($('#lgN').value?$('#lgC'):$('#lgN'))).focus(),50)}
+document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>setLgType(b.dataset.lt));
+$('#lgX').onclick=()=>$('#logM').hidden=true;
+$('#logF').onsubmit=async e=>{e.preventDefault();
+  const cand=lgType==='admin'?{pin:$('#lgPin').value.trim()}:{nick:$('#lgN').value.trim().toLowerCase(),code:$('#lgC').value.trim()};
+  if(lgType==='admin'?!cand.pin:(!cand.nick||!cand.code)){$('#lgMsg').textContent='Renseignez tous les champs.';return}
+  const prev=AUTH;AUTH=cand;$('#lgMsg').textContent='Vérification…';
+  try{const {j}=await call('GET',null,{list:1});
+    if(j&&j.role===(lgType==='admin'?'admin':'player')){lsSet(KEY+'-auth',JSON.stringify(cand));lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload();return}
+    AUTH=prev;$('#lgMsg').textContent=j&&j.locked?j.error:lgType==='admin'?'Code organisateur incorrect.':'Pseudo ou code PIN incorrect.';
+  }catch(err){AUTH=prev;$('#lgMsg').textContent='Serveur injoignable, réessayez.'}};
+$('#pinBtn').onclick=()=>{if(isPlayer()||(role==='admin'&&adminCodeSet&&AUTH.pin)){lsSet(KEY+'-auth','{}');lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload()}else openLogin()};
+function renderWho(){const b=$('#pinBtn');
+  if(!API){b.hidden=true;return}
+  if(isPlayer()){b.hidden=false;b.textContent=cap(me.nick||me.first)+' · Se déconnecter'}
+  else if(role==='admin'){b.hidden=!(adminCodeSet&&AUTH.pin);b.textContent='Organisateur · Se déconnecter'}
+  else{b.hidden=false;b.textContent='Se connecter'}
+}
+
+/* ---------- référentiel des joueurs ---------- */
+let REG={version:0,players:[]},regLoaded=false,regEdit=null;
+const LREG=KEY+'-reg';
+function regCache(){if(API&&regLoaded)lsSet(KEY+'-regcache',JSON.stringify(REG))}
+const fullName=r=>[r.first,r.last].filter(Boolean).join(' ')||r.nick||'?';
+const cap=t=>{t=String(t||'');return t.charAt(0).toUpperCase()+t.slice(1)};
+const dispName=r=>r.nick?cap(r.nick):[r.first,r.last?r.last[0]+'.':''].filter(Boolean).join(' ')||'?';
+const plain=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const CATS=['Poussin','Benjamin','Minime','Cadet','Junior','Senior','Vétéran'];
+function uniqueNick(base,taken){let b=plain(base).replace(/[^a-z0-9]+/g,'')||'joueur';b=b.slice(0,20);let n=b,k=2;while(taken.has(n))n=b+(k++);taken.add(n);return n}
+const stripReg=r=>({id:r.id,first:r.first||'',last:r.last||'',nick:(r.nick||'').toLowerCase(),gender:r.gender||'',category:r.category||'',pin:r.pin||''});
+const codesOn=()=>!!API&&adminCodeSet;
+const randPin=()=>{let n;try{n=crypto.getRandomValues(new Uint16Array(1))[0]%10000}catch(e){n=Math.floor(Math.random()*10000)}return String(n).padStart(4,'0')};
+function copyAccess(r){const t=`Bonjour ${r.first||cap(r.nick)}, voici ton accès aux tournois de badminton : ${location.origin+basePath}\nPseudo : ${r.nick}\nCode PIN : ${r.pin}`;
+  try{navigator.clipboard.writeText(t).then(()=>toast('Accès de '+cap(r.nick)+' copié : collez-le dans un SMS ou un e-mail.'),()=>toast(t))}catch(e){toast(t)}}
+async function loadReg(){
+  if(!API){try{const o=JSON.parse(lsGet(LREG));if(o&&Array.isArray(o.players))REG=o}catch(e){}regLoaded=true;return}
+  const fromCache=()=>{try{const o=JSON.parse(lsGet(KEY+'-regcache'));if(o&&Array.isArray(o.players)){REG=o;regLoaded=true}}catch(e){}};
+  if(role!=='admin'){if(TID&&isLocalT(TID))fromCache();return}
+  try{const {status,j}=await call('GET',null,{reg:1});meta(j);if(status===200){REG={version:j.version,players:j.players||[]};regLoaded=true;regCache()}else fromCache()}catch(e){fromCache()}
+}
+async function saveReg(players){
+  if(!API){REG={version:REG.version+1,players:players.map(stripReg)};lsSet(LREG,JSON.stringify(REG));return true}
+  try{const {status,j}=await call('POST',{base:REG.version,players:players.map(stripReg)},{reg:1});meta(j);
+    if(status===200){REG={version:j.version,players:j.players};return true}
+    if(status===409){REG={version:j.version,players:j.players};renderReg();toast('Le référentiel a été modifié sur un autre appareil : rechargé, refaites votre modification.');return false}
+    toast(j.error||'Enregistrement impossible.');return false;
+  }catch(e){toast('Serveur injoignable : référentiel non enregistré.');return false}
+}
+/* garde les noms des inscrits du tournoi ouvert alignés sur le référentiel */
+function syncFromReg(){
+  if(!S||!regLoaded||!canEdit)return;let ch=false;
+  S.players.forEach(p=>{if(!p.rid)return;const r=REG.players.find(x=>x.id===p.rid);if(!r)return;const n=dispName(r);
+    if(p.name!==n||(p.gender||'')!==(r.gender||'')||(p.category||'')!==(r.category||'')){p.name=n;p.gender=r.gender||'';p.category=r.category||'';ch=true}});
+  if(ch){commit();render()}
+}
+function fillFilters(gSel,cSel){
+  const gs=[...new Set(REG.players.map(r=>r.gender).filter(Boolean))].sort(),cs=[...new Set(REG.players.map(r=>r.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  for(const [el,list,all] of [[gSel,gs,'Tous genres'],[cSel,cs,'Toutes catégories']]){const v=el.value;el.innerHTML=`<option value="">${all}</option>`+list.map(x=>`<option>${esc(x)}</option>`).join('');el.value=list.includes(v)?v:''}
+  $('#catList').innerHTML=[...new Set([...CATS,...cs])].map(x=>`<option value="${esc(x)}">`).join('');
+}
+const regMatch=(r,q,g,c)=>(!g||r.gender===g)&&(!c||r.category===c)&&(!q||plain([r.first,r.last,r.nick,r.category].join(' ')).includes(plain(q)));
+function renderReg(){
+  if(!regLoaded){$('#regList').innerHTML='<li>Chargement…</li>';loadReg().then(()=>regLoaded&&renderReg());return}
+  fillFilters($('#regG'),$('#regC'));
+  const q=$('#regQ').value.trim(),g=$('#regG').value,c=$('#regC').value;
+  const L=REG.players.filter(r=>regMatch(r,q,g,c)).sort((a,b)=>fullName(a).localeCompare(fullName(b),'fr'));
+  const codes=codesOn();$('#pinRow').hidden=!codes;
+  $('#regCount').textContent=REG.players.length+' joueur'+(REG.players.length>1?'s':'');
+  $('#regHelp').textContent=codes?'Le joueur se connecte avec son pseudo (en minuscules, unique) et son code PIN à 4 chiffres : il voit ses tournois et saisit ses scores. Un PIN est créé automatiquement si vous le laissez vide.':API?'Définissez un code organisateur sur le serveur pour activer les comptes joueurs.':'Les comptes joueurs (pseudo + code) fonctionnent sur la version hébergée.';
+  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li><div class="who"><strong>${esc(fullName(r))}</strong> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category].filter(Boolean).map(esc).join(' · ')||'—'}${codes?(r.pin?' · PIN <strong style="color:var(--ink);letter-spacing:.1em">'+esc(r.pin)+'</strong>':' · pas de PIN'):''}</small></div>
+    <div class="bar"><button class="ghost" data-redit="${esc(r.id)}">Modifier</button>${codes&&r.pin?`<button class="ghost" data-racc="${esc(r.id)}">Copier l'accès</button>`:''}<button class="del" data-rdel="${esc(r.id)}">Supprimer</button></div></li>`).join(''):
+    `<li>${REG.players.length?'Aucun joueur ne correspond.':'Aucun joueur : ajoutez-en avec le formulaire ou importez une liste.'}</li>`;
+}
+function regFormFill(r){regEdit=r?r.id:null;$('#regFT').textContent=r?'Modifier '+fullName(r):'Nouveau joueur';$('#rgCancel').hidden=!r;
+  $('#rgFirst').value=r?r.first:'';$('#rgLast').value=r?r.last:'';$('#rgNick').value=r?r.nick:'';$('#rgGender').value=r?r.gender||'':'';$('#rgCat').value=r?r.category||'':'';$('#rgPin').value=r?r.pin||'':''}
+$('#rgGen').onclick=()=>{$('#rgPin').value=randPin()};
+$('#rgPin').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4)});
+$('#rgNick').addEventListener('input',e=>{const el=e.target,p=el.selectionStart;el.value=el.value.toLowerCase().replace(/\s/g,'');try{el.setSelectionRange(p,p)}catch(err){}});
+$('#rgCancel').onclick=()=>regFormFill(null);
+['#regQ','#regG','#regC'].forEach(id=>$(id).addEventListener('input',renderReg));
+$('#regF').onsubmit=async e=>{e.preventDefault();
+  const f={first:$('#rgFirst').value.trim(),last:$('#rgLast').value.trim(),nick:$('#rgNick').value.trim().toLowerCase(),gender:$('#rgGender').value,category:$('#rgCat').value.trim(),pin:$('#rgPin').value.trim()};
+  if(f.pin&&!/^\d{4}$/.test(f.pin))return toast('Le code PIN doit faire 4 chiffres.');
+  if(!f.pin&&codesOn())f.pin=randPin();
+  if(!f.first&&!f.last&&!f.nick)return toast('Indiquez au moins un prénom ou un nom.');
+  const others=REG.players.filter(r=>r.id!==regEdit);
+  if(f.nick&&others.some(r=>plain(r.nick)===plain(f.nick)))return toast('Ce pseudo est déjà pris.');
+  if(!f.nick)f.nick=uniqueNick(f.first+(f.last?f.last[0]:''),new Set(others.map(r=>plain(r.nick))));
+  const list=regEdit?REG.players.map(r=>r.id===regEdit?{...r,...f}:r):[...REG.players,{id:uid(),...f}];
+  if(await saveReg(list)){toast(regEdit?'Fiche mise à jour.':'Joueur ajouté au référentiel'+(f.pin&&codesOn()?' (PIN '+f.pin+').':'.'));regFormFill(null);renderReg();syncFromReg();renderPicker()}};
+$('#regList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.redit){regFormFill(REG.players.find(r=>r.id===d.redit));$('#rgFirst').focus();$('#regF').scrollIntoView({block:'nearest'})}
+  if(d.rdel){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Supprimer'}},4000);return}
+    if(await saveReg(REG.players.filter(r=>r.id!==d.rdel))){toast('Joueur retiré du référentiel (ses résultats restent dans les tournois).');renderReg();renderPicker()}}
+  if(d.racc)copyAccess(REG.players.find(r=>r.id===d.racc));});
+const normGender=g=>{const x=plain(g);return !x?'':/^(f|femme|feminin|fille|dame)/.test(x)?'Femme':/^(h|m|homme|masculin|garcon|monsieur)/.test(x)?'Homme':g.trim()};
+$('#regImport').onclick=async()=>{
+  const lines=$('#regBulk').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const taken=new Set(REG.players.map(r=>plain(r.nick)));const add=[];let skip=0;
+  lines.forEach((l,i)=>{const c=l.split(/\t|;|,/).map(x=>x.trim());if(i===0&&/pr[ée]nom/i.test(c[0]||''))return;
+    const [first='',last='',gender='',category='',nick='',pin='']=c;if(!first&&!last){skip++;return}
+    let n=nick&&!taken.has(plain(nick))?nick.toLowerCase().replace(/\s/g,''):'';if(n)taken.add(plain(n));else n=uniqueNick(first+(last?last[0]:''),taken);
+    add.push({id:uid(),first,last,gender:normGender(gender),category,nick:n,pin:/^\d{4}$/.test(pin)?pin:(codesOn()?randPin():'')})});
+  if(!add.length)return toast('Aucune ligne lisible.');
+  if(await saveReg([...REG.players,...add])){$('#regBulk').value='';toast(add.length+' joueur(s) importé(s)'+(skip?', '+skip+' ligne(s) ignorée(s)':'')+'.');renderReg();renderPicker()}};
+$('#regCsv').onclick=()=>download('referentiel-joueurs-'+dateTag()+'.csv',toCsv([['Prénom','Nom','Genre','Catégorie','Pseudo',...(codesOn()?['PIN']:[])],...REG.players.map(r=>[r.first,r.last,r.gender,r.category,r.nick,...(codesOn()?[r.pin||'']:[])])]),'text/csv;charset=utf-8');
+
+/* ---------- gestion locale (sans connexion internet) ---------- */
+let offConflict=false;
+function setOff(id,o){const m=offMap();if(o)m[id]=o;else delete m[id];lsSet(LOFF,JSON.stringify(m))}
+function renderOff(){
+  const c=$('#offCard'),b=$('#offBody');
+  if(!API||!S){c.hidden=true;return}
+  const loc=isLocalT(TID),lk=lockedElsewhere();
+  if(!loc&&!canEdit){c.hidden=true;return}
+  c.hidden=false;
+  if(loc){const o=offMap()[TID];
+    b.innerHTML=`<p>Ce tournoi est géré <strong>sur cet appareil</strong> depuis le ${esc(fmtDate(o.since))}. Tout fonctionne sans internet : tours, scores, chrono, inscrits. Les autres appareils voient le dernier état envoyé, en lecture seule.</p>`+
+      (offConflict?`<p class="lock" style="margin:0 0 10px">Le tournoi a été modifié sur le serveur entre-temps. Quelle version garder ?</p><div class="bar"><button class="pri" data-off="force">Garder ma version</button><button class="ghost" data-off="drop">Garder celle du serveur</button></div>`:
+      `<div class="bar"><button class="pri" data-off="send">Renvoyer au serveur</button><button class="del" data-off="drop">Abandonner la version locale</button></div><p class="note">Renvoyez le tournoi dès que vous retrouvez internet : tous les appareils seront mis à jour.</p>`);
+  }else if(lk){
+    b.innerHTML=`<p>Ce tournoi est géré hors connexion sur un autre appareil depuis le ${esc(fmtDate(S.settings.offline.since))} : il est en lecture seule ici.</p><div class="bar"><button class="del" data-off="take">Reprendre la main ici</button></div><p class="note">À n'utiliser que si l'autre appareil est perdu ou hors service : ses modifications non renvoyées ne pourront plus être envoyées sans écraser les vôtres.</p>`;
+  }else{
+    b.innerHTML=`<p>Pas de réseau dans le gymnase ? Passez ce tournoi en gestion locale avant de partir : il fonctionnera entièrement sur cet appareil, même sans internet, puis vous le renverrez au serveur.</p><div class="bar"><button class="pri" data-off="go">Gérer sur cet appareil</button></div><p class="note">Pendant ce temps, les autres appareils et les joueurs le voient en lecture seule.</p>`;
+  }
+}
+async function goLocal(){
+  if(!S||!TID||!canEdit||!API)return;
+  await flush();
+  const since=now();let sent=false;
+  S.settings.offline={since};
+  try{const {status,j}=await call('POST',{base:ver,data:S},{t:TID});meta(j);
+    if(status===200){ver=j.version;sent=true}
+    else if(status===409){S=norm(j.data);ver=j.version;render();renderOff();return toast('Le tournoi venait d\'être modifié : affichage mis à jour, recommencez.')}
+    else if(status===401||status===403){S.settings.offline=null;return openLogin('Connexion organisateur nécessaire.','admin')}
+  }catch(e){}
+  setOff(TID,{name:S.settings.name,base:ver,since});lsSet(cacheKey(TID),JSON.stringify(S));
+  regCache();offConflict=false;render();renderOff();
+  toast(sent?'Tournoi géré sur cet appareil : vous pouvez couper internet.':'Tournoi géré sur cet appareil (serveur injoignable : les autres appareils ne sont pas prévenus).');
+}
+async function sendBack(force){
+  const o=offMap()[TID];if(!o)return;
+  let srv;
+  try{const r=await call('GET',null,{t:TID});meta(r.j);if(r.status===401||r.status===403)return openLogin('Connexion organisateur nécessaire pour renvoyer le tournoi.','admin');if(r.status!==200)throw 0;srv=r.j}
+  catch(e){return toast('Pas de connexion au serveur : réessayez quand vous aurez internet.')}
+  if(!force&&srv.data&&srv.version!==o.base){offConflict=true;renderOff();return}
+  const data=JSON.parse(JSON.stringify(S));data.settings.offline=null;data.updated=now();
+  try{const r=await call('POST',{base:srv.version,data},{t:TID});meta(r.j);
+    if(r.status===200){setOff(TID,null);S=norm(data);ver=r.j.version;offConflict=false;setOnline(true);render();renderOff();toast('Tournoi renvoyé au serveur : tous les appareils sont à jour.')}
+    else if(r.status===401||r.status===403)openLogin('Connexion organisateur nécessaire pour renvoyer le tournoi.','admin');
+    else if(r.status===409){offConflict=true;renderOff()}
+    else toast('Envoi impossible : '+(r.j.error||r.status));
+  }catch(e){toast('Pas de connexion au serveur : réessayez quand vous aurez internet.')}
+}
+async function dropLocal(){
+  let srv=null;
+  try{const r=await call('GET',null,{t:TID});meta(r.j);if(r.status===200)srv=r.j}catch(e){}
+  if(!srv)return toast('Pas de connexion : impossible de récupérer la version du serveur pour l\'instant.');
+  setOff(TID,null);offConflict=false;setOnline(true);
+  S=srv.data?norm(srv.data):S;ver=srv.version;
+  if(S.settings.offline&&canEdit){S.settings.offline=null;commit(true)}
+  render();renderOff();toast('Version locale abandonnée : vous voyez celle du serveur.');
+}
+function takeBack(){S.settings.offline=null;touch();commit(true);render();renderOff();toast('Vous avez repris la main sur ce tournoi.')}
+$('#offBody').addEventListener('click',e=>{const b=e.target.closest('[data-off]');if(!b)return;const a=b.dataset.off;
+  if(a==='go')goLocal();if(a==='send')sendBack(false);if(a==='force')sendBack(true);
+  if(a==='drop'||a==='take'){if(!b.dataset.c){b.dataset.c=1;const t=b.textContent;b.textContent='Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent=t}},4000);return}a==='drop'?dropLocal():takeBack()}});
+
+/* ---------- paires fixes ---------- */
+function renderPairs(){
+  const card=$('#pairsCard');card.hidden=!isPairs();if(!isPairs())return;
+  const ed=ED(),cp=completePairs(),np=(S.pairs||[]).length;
+  const inPair=new Set((S.pairs||[]).flat());
+  $('#pairCount').textContent=np+' paire'+(np>1?'s':'')+' · '+cp.length+' prête'+(cp.length>1?'s':'');
+  $('#pairList').innerHTML=np?S.pairs.map((p,i)=>{const ok=cp.includes(p);return `<li class="${ok?'':'off'}"><label><span>${p.map(id=>esc(name(id))).join(' &amp; ')}${ok?'':' <span class="note">(un joueur absent)</span>'}</span></label>${ed?`<button class="del" data-split="${i}">Séparer</button>`:''}</li>`}).join(''):'<li><label>Aucune paire pour l\'instant.</label></li>';
+  const solo=S.players.filter(p=>!inPair.has(p.id));
+  $('#soloNote').textContent=solo.length?'Sans partenaire : cochez deux joueurs puis « Former la paire », ou complétez au hasard.':'Tous les inscrits ont un partenaire.';
+  $('#soloList').innerHTML=solo.map(p=>`<li class="${p.active?'':'off'}"><label><input type="checkbox" class="chk" value="${esc(p.id)}"><span>${esc(p.name)}${p.category?' <span class="note">'+esc(p.category)+'</span>':''}</span></label></li>`).join('');
+  $('#mkPair').disabled=solo.length<2;$('#autoPair').disabled=solo.filter(p=>p.active).length<2;
+}
+$('#soloList').addEventListener('change',()=>{const c=[...document.querySelectorAll('#soloList input:checked')];if(c.length>2)c[0].checked=false});
+$('#mkPair').onclick=()=>{const c=[...document.querySelectorAll('#soloList input:checked')].map(i=>i.value);if(c.length!==2)return toast('Cochez exactement deux joueurs.');
+  S.pairs=[...(S.pairs||[]),c];touch();commit();render();toast('Paire formée : '+c.map(name).join(' & ')+'.')};
+$('#autoPair').onclick=()=>{const inPair=new Set((S.pairs||[]).flat());const solo=shuffle(S.players.filter(p=>p.active&&!inPair.has(p.id)).map(p=>p.id));const add=[];
+  for(let i=0;i+1<solo.length;i+=2)add.push([solo[i],solo[i+1]]);S.pairs=[...(S.pairs||[]),...add];touch();commit();render();
+  toast(add.length+' paire(s) formée(s)'+(solo.length%2?' · un joueur reste sans partenaire.':'.'))};
+$('#pairList').addEventListener('click',e=>{const b=e.target.closest('[data-split]');if(!b)return;S.pairs.splice(+b.dataset.split,1);touch();commit();render()});
+
+/* ---------- inscription depuis le référentiel ---------- */
+function renderPicker(){
+  if(!S||!ED())return;
+  if(!regLoaded){$('#pkList').innerHTML='<li><label>Chargement du référentiel…</label></li>';loadReg().then(()=>regLoaded&&renderPicker());return}
+  fillFilters($('#pkG'),$('#pkC'));
+  const inT=new Set(S.players.map(p=>p.rid).filter(Boolean));
+  const q=$('#pkQ').value.trim(),g=$('#pkG').value,c=$('#pkC').value;
+  const L=REG.players.filter(r=>!inT.has(r.id)&&regMatch(r,q,g,c)).sort((a,b)=>fullName(a).localeCompare(fullName(b),'fr'));
+  renderPicker.list=L;
+  $('#pkList').innerHTML=L.length?L.slice(0,300).map(r=>`<li><label><input type="checkbox" class="chk" value="${esc(r.id)}"><span>${esc(fullName(r))} <span class="note">@${esc(r.nick||'')}${r.category?' · '+esc(r.category):''}</span></span></label></li>`).join(''):
+    `<li><label>${REG.players.length?(inT.size&&!q&&!g&&!c?'Tout le référentiel est inscrit.':'Aucun joueur ne correspond.'):'Le référentiel est vide : ajoutez des joueurs dans « Référentiel des joueurs ».'}</label></li>`;
+}
+function addFromReg(ids){
+  const add=REG.players.filter(r=>ids.includes(r.id)&&!S.players.some(p=>p.rid===r.id));
+  add.forEach(r=>S.players.push({id:uid(),rid:r.id,name:dispName(r),gender:r.gender||'',category:r.category||'',active:true}));
+  if(add.length){touch();commit();render();toast(add.length+' joueur(s) inscrit(s).')}
+}
+['#pkQ','#pkG','#pkC'].forEach(id=>$(id).addEventListener('input',renderPicker));
+$('#pkAdd').onclick=()=>addFromReg([...document.querySelectorAll('#pkList input:checked')].map(i=>i.value));
+$('#pkAll').onclick=()=>addFromReg((renderPicker.list||[]).map(r=>r.id));
+
+/* ---------- permutation de joueurs pendant un tour ---------- */
+const inRound=(r,id)=>r.rest.includes(id)||r.matches.some(m=>m.a.includes(id)||m.b.includes(id));
+function where(r,id){
+  for(let i=0;i<r.matches.length;i++)for(const k of ['a','b']){const j=r.matches[i][k].indexOf(id);if(j>=0)return {arr:r.matches[i][k],j,i}}
+  const j=r.rest.indexOf(id);return j>=0?{arr:r.rest,j,rest:true}:{wait:true};
+}
+let swapSel=null;
+function swapPlayers(x,y){
+  const r=cur();if(!r||x===y)return;
+  const a=where(r,x),b=where(r,y);
+  if((a.rest||a.wait)&&(b.rest||b.wait))return toast('Ces deux joueurs sont déjà en attente.');
+  if(a.wait){b.arr[b.j]=x;r.rest.push(y)}
+  else if(b.wait){a.arr[a.j]=y;r.rest.push(x)}
+  else{a.arr[a.j]=y;b.arr[b.j]=x}
+  r.rest=r.rest.filter((id,k,l)=>l.indexOf(id)===k&&!r.matches.some(m=>m.a.includes(id)||m.b.includes(id)));
+  touch();commit(true);render();
+  toast(`${name(x)} ⇄ ${name(y)}`+((a.i!=null&&(r.matches[a.i].sa!=null||r.matches[a.i].sb!=null))||(b.i!=null&&(r.matches[b.i].sa!=null||r.matches[b.i].sb!=null))?' — vérifiez le score déjà saisi.':''));
+}
+function onPick(e){
+  const el=e.target.closest('.pl[data-pid]');if(!el||!cur()||!ED())return;
+  e.preventDefault();const id=el.dataset.pid;
+  if(!swapSel){swapSel=id;document.querySelectorAll(`.pl[data-pid="${CSS.escape(id)}"]`).forEach(x=>x.classList.add('sel'));toast(`Touchez le joueur à échanger avec ${name(id)}.`);return}
+  const x=swapSel;swapSel=null;document.querySelectorAll('.pl.sel').forEach(x=>x.classList.remove('sel'));
+  if(x===id)return;swapPlayers(x,id);
+}
+$('#courts').addEventListener('click',onPick);$('#rest').addEventListener('click',onPick);
+
+/* ---------- noms des terrains ---------- */
+function renderCourtNames(){
+  const box=$('#cNames');if(box.contains(document.activeElement))return;
+  const n=nCourts(),cn=S.settings.courtNames||[];
+  box.innerHTML=Array.from({length:n},(_,i)=>`<input data-cn="${i}" value="${esc(cn[i]||'')}" placeholder="Terrain ${i+1}" aria-label="Nom du terrain ${i+1}" maxlength="30" ${ED()?'':'disabled'}>`).join('');
+}
+$('#cNames').addEventListener('change',e=>{const i=+e.target.dataset.cn;if(isNaN(i))return;const cn=(S.settings.courtNames||[]).slice();cn[i]=e.target.value.trim();
+  while(cn.length&&!cn[cn.length-1])cn.pop();S.settings.courtNames=cn;touch();commit();render()});
+
+/* ---------- événements ---------- */
+function paintCourt(i,skip){const r=S&&S.rounds[S.rounds.length-1];if(!r)return;const m=r.matches[i],c=document.querySelector(`.court[data-c="${i}"]`);if(!m||!c)return;
+  ['sa','sb'].forEach(k=>{const el=c.querySelector(`input[data-s="${k}"]`);if(el&&el!==skip&&document.activeElement!==el)el.value=m[k]??''});
+  const ok=m.sa!=null||m.sb!=null;c.querySelector('.st').textContent=ok?'Score saisi':'À jouer';
+  const sd=c.querySelectorAll('.side');sd[0].classList.toggle('win',ok&&(m.sa??0)>(m.sb??0));sd[1].classList.toggle('win',ok&&(m.sb??0)>(m.sa??0));renderRank()}
+const setScore=(i,k,v,inp)=>{const r=cur();if(!r)return;const m=r.matches[i];if(!m||!(ED()||(mine(m)&&!lockedElsewhere())))return;m[k]=v;touch();queueScore(i);renderRank();
+  const c=document.querySelector(`.court[data-c="${i}"]`);if(!c)return;if(!inp)c.querySelector(`input[data-s="${k}"]`).value=v??'';
+  const ok=m.sa!=null||m.sb!=null;c.querySelector('.st').textContent=ok?'Score saisi':'À jouer';
+  const sd=c.querySelectorAll('.side');sd[0].classList.toggle('win',ok&&(m.sa??0)>(m.sb??0));sd[1].classList.toggle('win',ok&&(m.sb??0)>(m.sa??0))};
+$('#courts').addEventListener('input',e=>{const d=e.target.dataset;if(d.m==null||!d.s)return;setScore(+d.m,d.s,num(e.target.value),true)});
+$('#courts').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(!b)return;const r=cur();if(!r)return;const d=b.dataset,v=r.matches[+d.m][d.s]??0;setScore(+d.m,d.s,Math.max(0,v+ +d.step));try{navigator.vibrate&&navigator.vibrate(8)}catch(err){}});
+$('#hist').addEventListener('change',e=>{const d=e.target.dataset;if(d.h==null)return;S.rounds[d.h].matches[d.m][d.s]=num(e.target.value)??(S.rounds[d.h].done?0:null);touch();commit();render()});
+$('#newRound').onclick=()=>newRound();
+$('#cancelRound').onclick=()=>{const b=$('#cancelRound');if(b.dataset.c){S.rounds.pop();S.timer={left:S.settings.duration*60000,endAt:null};delete b.dataset.c;b.textContent='Annuler ce tour';commit(true);render();toast('Tour annulé.')}else{b.dataset.c=1;b.textContent='Confirmer l\'annulation';setTimeout(()=>{delete b.dataset.c;b.textContent='Annuler ce tour'},4000)}};
+$('#closeRound').onclick=()=>{const r=cur();if(!r)return;
+  /* une case vide compte 0 : 5 à 0, ou 0 à 0 si rien n'a été saisi */
+  const blank=r.matches.map((m,i)=>m.sa==null&&m.sb==null?i+1:0).filter(Boolean);
+  r.matches.forEach(m=>{m.sa=m.sa??0;m.sb=m.sb??0});
+  r.done=true;S.timer={left:S.settings.duration*60000,endAt:null};commit(true);render();toast(blank.length?`Scores validés. Terrain${blank.length>1?'s':''} ${blank.join(', ')} compté${blank.length>1?'s':''} 0 à 0 (corrigeable dans l'historique).`:'Scores validés, classement mis à jour.')};
+$('#tStart').onclick=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+  if(running())S.timer={left:left(),endAt:null};
+  else{const l=left()>0?left():S.settings.duration*60000;S.timer={left:l,endAt:now()+l}}
+  commit(true);tick()};
+$('#tReset').onclick=()=>{S.timer={left:S.settings.duration*60000,endAt:null};commit(true);tick()};
+$('#tFull').onclick=()=>{const c=$('#clock');try{const p=document.fullscreenElement?document.exitFullscreen():c.requestFullscreen();p&&p.catch&&p.catch(()=>toast('Plein écran indisponible ici.'))}catch(e){toast('Plein écran indisponible ici.')}};
+$('#addF').onsubmit=e=>{e.preventDefault();const v=$('#addN').value.trim();if(!v)return;S.players.push({id:uid(),name:v,active:true});$('#addN').value='';touch();commit();render();$('#addN').focus()};
+$('#bulkAdd').onclick=()=>{const l=$('#bulk').value.split(/\n|;|,/).map(s=>s.trim()).filter(Boolean);l.forEach(n=>S.players.push({id:uid(),name:n,active:true}));$('#bulk').value='';touch();commit();render();toast(l.length+' joueur(s) ajouté(s).')};
+$('#plist').addEventListener('click',async e=>{const d=e.target.dataset;
+  if(d.fiche){const p=S.players.find(x=>x.id===d.fiche);if(!p)return;if(!regLoaded)await loadReg();
+    const parts=p.name.trim().split(/\s+/),r={id:uid(),first:parts[0]||p.name,last:parts.slice(1).join(' '),gender:'',category:'',nick:uniqueNick(p.name,new Set(REG.players.map(x=>plain(x.nick)))),pin:codesOn()?randPin():''};
+    if(await saveReg([...REG.players,r])){p.rid=r.id;p.name=dispName(r);touch();commit();render();toast('Fiche créée dans le référentiel : complétez-la si besoin.')}}
+  if(d.del){const used=S.rounds.some(r=>r.rest.includes(d.del)||r.matches.some(m=>m.a.includes(d.del)||m.b.includes(d.del)));
+    if(used){S.players.find(p=>p.id===d.del).active=false;toast('Ce joueur a déjà joué : il est marqué absent pour garder ses scores.')}else{S.players=S.players.filter(p=>p.id!==d.del);S.pairs=(S.pairs||[]).filter(p=>!p.includes(d.del))}touch();commit();render()}
+  if(d.ren){const li=e.target.closest('li'),sp=li.querySelector('label span'),p=S.players.find(x=>x.id===d.ren);
+    sp.innerHTML=`<input value="${esc(p.name)}" style="width:100%" aria-label="Nouveau nom" enterkeyhint="done">`;const i=sp.firstChild;i.onclick=k=>k.preventDefault();i.focus();i.select();
+    const done=()=>{const v=i.value.trim();if(v)p.name=v;touch();commit();render()};i.onblur=done;i.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();i.blur()}}}});
+$('#plist').addEventListener('change',e=>{const id=e.target.dataset.act;if(!id)return;S.players.find(p=>p.id===id).active=e.target.checked;commit();render()});
+[['#sName','name',v=>v.trim()||'Tournoi de badminton'],['#sDur','duration',v=>Math.max(1,+v||1)],['#sBonus','bonus',v=>Math.max(0,+v||0)],['#sTie','tie',v=>v]].forEach(([id,k,f])=>
+  $(id).addEventListener('change',e=>{S.settings[k]=f(e.target.value);if(k==='duration'&&!S.timer.endAt)S.timer.left=S.settings.duration*60000;touch();commit();render()}));
+$('#sFill').onchange=e=>{S.settings.fill=e.target.value;touch();redraw()};
+$('#sFmt').onchange=e=>{S.settings.format=e.target.value;touch();redraw()};
+$('#cMinus').onclick=()=>setCourts(nCourts()-1);
+$('#cPlus').onclick=()=>setCourts(nCourts()+1);
+$('#sCourts').addEventListener('change',e=>setCourts(e.target.value));
+document.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{sortBy=b.dataset.sort;document.querySelectorAll('[data-sort]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderRank()});
+$('#copyJ').onclick=()=>{const j=JSON.stringify(S);$('#json').value=j;try{navigator.clipboard.writeText(j).then(()=>toast('Sauvegarde copiée.'),()=>toast('Copie refusée : sélectionnez le texte ci-dessous.'))}catch(e){toast('Sélectionnez le texte ci-dessous pour le copier.')}};
+const load=t=>{try{const o=JSON.parse(t);if(!o.players||!o.rounds)throw 0;S=norm(o);commit(true);render();toast('Sauvegarde chargée.')}catch(e){toast('Sauvegarde illisible.')}};
+$('#loadJ').onclick=()=>load($('#json').value);
+$('#fileJ').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(load)};
+$('#wipe').onclick=()=>{const b=$('#wipe');if(b.dataset.c){const s=empty();s.settings={...S.settings,name:'Tournoi de badminton'};s.timer.left=S.settings.duration*60000;S=s;commit(true);render();delete b.dataset.c;b.textContent='Tout effacer';toast('Tournoi remis à zéro.')}else{b.dataset.c=1;b.textContent='Confirmer : tout effacer';setTimeout(()=>{delete b.dataset.c;b.textContent='Tout effacer'},4000)}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+
+/* ---------- démarrage ---------- */
+async function boot(){
+  if(API){
+    if(!location.pathname.endsWith('/')&&!/\.[a-z0-9]+$/i.test(location.pathname)){location.replace(location.pathname+'/'+location.search+location.hash);return}
+    if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register(basePath+'sw.js',{scope:basePath}).catch(()=>{});
+  }
+  const q=new URLSearchParams(location.search).get('t');
+  if(!API){
+    await loadReg();
+    if(!Object.keys(lAll()).length){let old=null;try{old=JSON.parse(lsGet(KEY))}catch(e){}
+      const t=old&&old.players?norm(old):seed();
+      if(!REG.players.length){const taken=new Set();const G=['Femme','Homme'];
+        t.players.forEach((p,i)=>{const r={id:uid(),first:p.name,last:'',gender:old?'':G[i%2],category:old?'':'Senior',nick:uniqueNick(p.name,taken)};REG.players.push(r);p.rid=r.id;p.gender=r.gender;p.category=r.category});
+        lsSet(LREG,JSON.stringify(REG))}
+      lPut(old&&old.players?'principal':'exemple',t)}
+    let id=lsGet(KEY+'-cur');const all=lAll();
+    if(id===null&&Object.keys(all).length===1)id=Object.keys(all)[0];
+    if(id&&all[id])await openT(id,false);
+    route();render();return;
+  }
+  let id=validId(q)?q:lsGet(KEY+'-cur');
+  let needLogin=false;
+  try{
+    const L=await listT();
+    if(role==='admin')await loadReg();
+    if(id&&!L.some(t=>t.id===id)){if(q)toast('Ce tournoi est introuvable.');id=null}
+    if(!id){const live=L.filter(t=>t.live);if(L.length===1&&(isPlayer()||lsGet(KEY+'-cur')===null))id=L[0].id;else if(isPlayer()&&live.length===1)id=live[0].id}
+  }catch(e){if(e.status===401&&!isLocalT(id)){needLogin=true;id=null;setOnline(true)}else if(e.status!==401){setOnline(false);if(!isLocalT(id))toast(srvError(e))}}
+  if(id)await openT(id,false);
+  route();render();setInterval(poll,3000);
+  if(needLogin)openLogin();
+}
+boot();
+}
+</script>
+</body>
+</html>

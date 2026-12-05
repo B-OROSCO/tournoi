@@ -1,0 +1,307 @@
+'use strict';
+/*
+ * Tournois de badminton — serveur Node.js sans dépendance.
+ * Sert la page (dossier public/) et enregistre :
+ *   data/tournois/<id>.json   un fichier par tournoi
+ *   data/joueurs.json         le référentiel des joueurs (codes personnels hachés)
+ *   data/corbeille/           les tournois supprimés
+ * Rôles : admin (code organisateur), joueur (pseudo + code personnel), public (lecture seule, si autorisé).
+ * Compatible « Setup Node.js App » (Passenger) de cPanel chez LWS : fichier de démarrage app.js.
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 3000;
+const PUB = path.join(__dirname, 'public');
+const DIR = path.join(__dirname, 'data');
+const TDIR = path.join(DIR, 'tournois');
+const TRASH = path.join(DIR, 'corbeille');
+const REG = path.join(DIR, 'joueurs.json');
+const FAILS = path.join(DIR, 'echecs.json');
+const MAXF = 8, LOCK = 15 * 60 * 1000; /* 8 essais ratés = pseudo bloqué 15 minutes */
+
+function readConfig() {
+  let c = {};
+  try { c = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')) || {}; } catch (e) {}
+  const pin = process.env.ADMIN_PIN !== undefined ? process.env.ADMIN_PIN : (c.adminPin || '');
+  const pub = process.env.PUBLIC_READ !== undefined ? /^(1|true|oui|yes)$/i.test(process.env.PUBLIC_READ) : !!c.publicRead;
+  return { pin: String(pin).trim(), publicRead: pub };
+}
+const CFG = readConfig();
+
+fs.mkdirSync(TDIR, { recursive: true });
+try {
+  const legacy = path.join(DIR, 'tournoi.json');
+  if (fs.existsSync(legacy) && !fs.readdirSync(TDIR).some(f => f.endsWith('.json'))) fs.renameSync(legacy, path.join(TDIR, 'principal.json'));
+} catch (e) {}
+
+const validId = id => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,47}$/.test(id);
+const fileOf = id => path.join(TDIR, id + '.json');
+const lower = s => String(s || '').trim().toLowerCase();
+const clip = (s, n) => String(s == null ? '' : s).trim().slice(0, n || 60);
+
+/* ---------- fichiers (relus à chaque requête : justes même avec plusieurs processus) ---------- */
+function readJson(file, def) {
+  try { const s = JSON.parse(fs.readFileSync(file, 'utf8')); if (s && typeof s.version === 'number') return s; } catch (e) {}
+  return def;
+}
+function writeJson(file, obj) {
+  const tmp = file + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj));
+  fs.renameSync(tmp, file);
+}
+const loadT = id => readJson(fileOf(id), { version: 0, data: null });
+const loadReg = () => readJson(REG, { version: 0, players: [] });
+
+/* ---------- codes PIN ---------- */
+const hash = (salt, code) => crypto.createHash('sha256').update(salt + ':' + lower(code)).digest('hex'); /* anciens codes */
+const newPin = () => String(crypto.randomInt(0, 10000)).padStart(4, '0');
+const validPin = v => typeof v === 'string' && /^\d{4}$/.test(v);
+function loadFails() { try { return JSON.parse(fs.readFileSync(FAILS, 'utf8')) || {}; } catch (e) { return {}; } }
+function saveFails(f) { try { writeJson2(FAILS, f); } catch (e) {} }
+function writeJson2(file, obj) { const tmp = file + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj)); fs.renameSync(tmp, file); }
+function safeEq(a, b) {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+/* ---------- identité ---------- */
+function auth(req) {
+  const pin = String(req.headers['x-pin'] || '');
+  if (CFG.pin && pin && safeEq(pin, CFG.pin)) return { role: 'admin', me: null };
+  let nick = '';
+  try { nick = decodeURIComponent(String(req.headers['x-player'] || '')); } catch (e) {}
+  const code = String(req.headers['x-code'] || '');
+  if (nick && code) {
+    const k = lower(nick), F = loadFails(), f = F[k], fallback = CFG.pin ? (CFG.publicRead ? 'public' : 'anon') : 'admin';
+    if (f && f.n >= MAXF && Date.now() - f.t < LOCK) return { role: fallback, me: null, failed: true, locked: true };
+    const p = loadReg().players.find(x => x.nick && lower(x.nick) === k);
+    const ok = p && ((p.pin && safeEq(String(code).trim(), p.pin)) || (p.salt && p.hash && safeEq(hash(p.salt, code), p.hash)));
+    if (ok) { if (f) { delete F[k]; saveFails(F); } return { role: 'player', me: p }; }
+    if (p) { F[k] = { n: (f && Date.now() - f.t < LOCK ? f.n : 0) + 1, t: Date.now() }; saveFails(F); }
+    return { role: fallback, me: null, failed: true };
+  }
+  if (!CFG.pin) return { role: 'admin', me: null };
+  if (pin) return { role: CFG.publicRead ? 'public' : 'anon', me: null, failed: true };
+  return { role: CFG.publicRead ? 'public' : 'anon', me: null };
+}
+const pubMe = p => p ? { id: p.id, nick: p.nick, first: p.first, last: p.last, gender: p.gender, category: p.category } : null;
+const isIn = (d, me) => !!(d && me && Array.isArray(d.players) && d.players.some(p => p && p.rid === me.id));
+
+function summary(id, d) {
+  const r = d && Array.isArray(d.rounds) ? d.rounds : [], last = r[r.length - 1];
+  return {
+    id, name: (d && d.settings && d.settings.name) || 'Tournoi',
+    format: (d && d.settings && ['simple', 'paires'].includes(d.settings.format)) ? d.settings.format : 'melee',
+    players: d && Array.isArray(d.players) ? d.players.length : 0,
+    rounds: r.filter(x => x && x.done).length, live: !!(last && !last.done),
+    updated: (d && d.updated) || 0
+  };
+}
+function sanitizeReg(players, withCode) {
+  return players.map(p => {
+    const o = { id: p.id, first: p.first, last: p.last, nick: p.nick, gender: p.gender, category: p.category };
+    if (withCode) { o.pin = p.pin || ''; o.hasCode = !!(p.pin || p.hash); }
+    return o;
+  });
+}
+
+/* ---------- réponses ---------- */
+function send(res, code, obj, a) {
+  if (a.locked) obj = Object.assign({}, obj, { locked: true, error: 'Trop d\'essais : ce pseudo est bloqué 15 minutes.' });
+  const body = Object.assign({}, obj, { now: Date.now(), role: a.role, me: pubMe(a.me), adminCodeSet: !!CFG.pin, publicRead: CFG.publicRead });
+  const go = () => {
+    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(body));
+  };
+  if (a.failed) setTimeout(go, 400); else go(); /* ralentit les essais de code */
+}
+function readBody(req, res, a, cb) {
+  let body = '', size = 0, aborted = false;
+  req.on('data', c => {
+    size += c.length;
+    if (size > 2 * 1024 * 1024) { aborted = true; send(res, 413, { error: 'trop gros' }, a); req.destroy(); }
+    else body += c;
+  });
+  req.on('end', () => {
+    if (aborted) return;
+    let j = null;
+    try { j = body ? JSON.parse(body) : {}; } catch (e) { return send(res, 400, { error: 'json' }, a); }
+    cb(j || {});
+  });
+}
+
+/* ---------- API ---------- */
+function api(req, res, url) {
+  if (url.searchParams.has('diag')) {
+    let w = false;
+    try { fs.mkdirSync(TDIR, { recursive: true }); const f = path.join(TDIR, '.test-' + process.pid); fs.writeFileSync(f, 'ok'); fs.unlinkSync(f); w = true; } catch (e) {}
+    const L = [
+      ['Version de Node.js (14 ou plus)', parseInt(process.versions.node, 10) >= 14, process.versions.node],
+      ['Dossier data accessible en écriture', w, DIR],
+      ['Dossier public présent', fs.existsSync(path.join(PUB, 'index.html')), PUB],
+      ['Code organisateur défini', true, CFG.pin ? 'oui' : 'non : tout le monde est administrateur']
+    ];
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end('Diagnostic du serveur — Tournois de badminton\n\n' + L.map(x => (x[1] ? 'OK      ' : 'PROBLÈME') + '  ' + x[0] + (x[2] ? ' — ' + x[2] : '')).join('\n') + '\n\n' + (L.every(x => x[1]) ? 'Tout est en ordre.' : 'Corrigez les lignes PROBLÈME.') + '\n');
+  }
+  fs.mkdirSync(TDIR, { recursive: true }); /* recrée le dossier s'il a été supprimé à la main */
+  const a = auth(req);
+  const q = url.searchParams;
+  const admin = a.role === 'admin', player = a.role === 'player';
+  const canRead = admin || player || a.role === 'public';
+
+  /* référentiel des joueurs */
+  if (q.has('reg')) {
+    if (req.method === 'GET') {
+      if (admin) { const r = loadReg(); return send(res, 200, { version: r.version, players: sanitizeReg(r.players, true) }, a); }
+      if (player) return send(res, 200, { version: 0, players: sanitizeReg([a.me], false) }, a);
+      return send(res, 401, { error: 'connexion' }, a);
+    }
+    if (req.method !== 'POST') return send(res, 405, { error: 'méthode' }, a);
+    if (!admin) return send(res, a.role === 'anon' || a.failed ? 401 : 403, { error: 'admin' }, a);
+    return readBody(req, res, a, j => {
+      const r = loadReg();
+      const action = q.get('action');
+      if (action === 'code' || action === 'nocode') {
+        const p = r.players.find(x => x.id === j.id);
+        if (!p) return send(res, 404, { error: 'joueur' }, a);
+        if (action === 'code' && !p.nick) return send(res, 400, { error: 'Un pseudo est nécessaire pour se connecter.' }, a);
+        let code = null;
+        if (action === 'code') { code = newPin(); p.pin = code; delete p.salt; delete p.hash; }
+        else { delete p.pin; delete p.salt; delete p.hash; }
+        r.version++;
+        try { writeJson(REG, r); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
+        return send(res, 200, { version: r.version, code, players: sanitizeReg(r.players, true) }, a);
+      }
+      if (Number(j.base) !== r.version) return send(res, 409, { version: r.version, players: sanitizeReg(r.players, true) }, a);
+      if (!Array.isArray(j.players)) return send(res, 400, { error: 'données' }, a);
+      const old = new Map(r.players.map(p => [p.id, p]));
+      const seen = new Set(), nicks = new Set(), out = [];
+      for (const p of j.players) {
+        if (!p || !validId(String(p.id || '')) || seen.has(p.id)) return send(res, 400, { error: 'identifiant de joueur invalide' }, a);
+        seen.add(p.id);
+        const o = { id: p.id, first: clip(p.first), last: clip(p.last), nick: clip(p.nick, 40).toLowerCase(), gender: clip(p.gender, 20), category: clip(p.category, 40) };
+        if (p.pin !== undefined && p.pin !== '' && !validPin(String(p.pin))) return send(res, 400, { error: 'Le code PIN doit faire 4 chiffres.' }, a);
+        if (validPin(String(p.pin || ''))) o.pin = String(p.pin);
+        if (!o.first && !o.last && !o.nick) return send(res, 400, { error: 'joueur sans nom' }, a);
+        if (o.nick) { const k = lower(o.nick); if (nicks.has(k)) return send(res, 400, { error: 'Pseudo en double : ' + o.nick }, a); nicks.add(k); }
+        const prev = old.get(p.id);
+        if (!o.pin && p.pin === undefined && prev && prev.pin) o.pin = prev.pin;
+        if (!o.pin && prev && prev.hash && o.nick && lower(prev.nick) === lower(o.nick)) { o.salt = prev.salt; o.hash = prev.hash; }
+        out.push(o);
+      }
+      const next = { version: r.version + 1, players: out };
+      try { writeJson(REG, next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
+      send(res, 200, { version: next.version, players: sanitizeReg(out, true) }, a);
+    });
+  }
+
+  /* liste des tournois */
+  if (req.method === 'GET' && q.has('list')) {
+    if (!canRead) return send(res, 401, { error: 'connexion' }, a);
+    const list = fs.readdirSync(TDIR).filter(f => /^[a-z0-9][a-z0-9-]{0,47}\.json$/.test(f))
+      .map(f => { const id = f.slice(0, -5); return { id, d: loadT(id).data }; })
+      .filter(x => !player || isIn(x.d, a.me))
+      .map(x => summary(x.id, x.d))
+      .sort((x, y) => y.updated - x.updated);
+    return send(res, 200, { list }, a);
+  }
+
+  const id = q.get('t');
+  if (!validId(id)) return send(res, 400, { error: 'tournoi' }, a);
+  if (!canRead) return send(res, 401, { error: 'connexion' }, a);
+
+  if (req.method === 'GET') {
+    const s = loadT(id);
+    if (player && s.data && !isIn(s.data, a.me)) return send(res, 403, { error: 'pas votre tournoi' }, a);
+    const since = q.get('since');
+    const same = since !== null && Number(since) === s.version;
+    return send(res, 200, { version: s.version, data: same ? null : s.data }, a);
+  }
+  if (req.method !== 'POST') return send(res, 405, { error: 'méthode' }, a);
+  const action = q.get('action');
+
+  /* saisie d'un score : joueur (sur son match) ou admin */
+  if (action === 'score') {
+    if (!admin && !player) return send(res, 401, { error: 'connexion' }, a);
+    return readBody(req, res, a, j => {
+      const s = loadT(id);
+      const d = s.data;
+      if (!d || !Array.isArray(d.rounds)) return send(res, 404, { error: 'tournoi' }, a);
+      const ri = d.rounds.length - 1, r = d.rounds[ri];
+      if (d.settings && d.settings.offline && d.settings.offline.since) return send(res, 409, { error: 'Le tournoi est géré hors connexion par l\'organisateur : saisie impossible pour l\'instant.', version: s.version, data: d }, a);
+      if (!r || r.done || Number(j.round) !== ri) return send(res, 409, { error: 'Ce tour est terminé.', version: s.version, data: d }, a);
+      const m = Array.isArray(r.matches) ? r.matches[Number(j.match)] : null;
+      if (!m) return send(res, 400, { error: 'match' }, a);
+      if (player) {
+        const mine = d.players.filter(p => p && p.rid === a.me.id).map(p => p.id);
+        if (![].concat(m.a || [], m.b || []).some(x => mine.includes(x))) return send(res, 403, { error: 'Ce n\'est pas votre match.' }, a);
+      }
+      const val = v => (v === null || v === '' || v === undefined) ? null : Math.max(0, Math.min(999, Math.round(Number(v)) || 0));
+      if ('sa' in j) m.sa = val(j.sa);
+      if ('sb' in j) m.sb = val(j.sb);
+      if (player) m.by = a.me.nick;
+      d.updated = Date.now();
+      const next = { version: s.version + 1, data: d };
+      try { writeJson(fileOf(id), next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
+      send(res, 200, { version: next.version, data: d }, a);
+    });
+  }
+
+  if (!admin) return send(res, a.role === 'anon' || a.failed ? 401 : 403, { error: 'admin' }, a);
+
+  if (action === 'delete') {
+    req.resume();
+    try {
+      if (fs.existsSync(fileOf(id))) { fs.mkdirSync(TRASH, { recursive: true }); fs.renameSync(fileOf(id), path.join(TRASH, id + '-' + Date.now() + '.json')); }
+    } catch (e) { return send(res, 500, { error: 'suppression impossible' }, a); }
+    return send(res, 200, { ok: true }, a);
+  }
+  readBody(req, res, a, j => {
+    if (typeof j.data !== 'object' || j.data === null || !Array.isArray(j.data.players)) return send(res, 400, { error: 'données' }, a);
+    const s = loadT(id);
+    if (Number(j.base) !== s.version) return send(res, 409, { version: s.version, data: s.data }, a);
+    const next = { version: s.version + 1, data: j.data };
+    try { writeJson(fileOf(id), next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
+    send(res, 200, { version: next.version }, a);
+  });
+}
+
+/* ---------- fichiers statiques ---------- */
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon'
+};
+function staticFile(res, pathname) {
+  let name = path.basename(pathname);
+  if (!TYPES[path.extname(name)] || !fs.existsSync(path.join(PUB, name))) name = 'index.html';
+  fs.readFile(path.join(PUB, name), (err, buf) => {
+    if (err) { res.writeHead(500); return res.end('Fichier introuvable'); }
+    res.writeHead(200, {
+      'Content-Type': TYPES[path.extname(name)],
+      'Cache-Control': (name === 'index.html' || name === 'sw.js') ? 'no-cache' : 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    res.end(buf);
+  });
+}
+
+http.createServer((req, res) => {
+  let url;
+  try { url = new URL(req.url, 'http://localhost'); } catch (e) { res.writeHead(400); return res.end(); }
+  let p = url.pathname;
+  try { p = decodeURIComponent(p); } catch (e) {}
+  /* Fonctionne à la racine du domaine comme dans un sous-dossier (ex. /tournoi/). */
+  if (p.endsWith('/api/state')) {
+    try { return api(req, res, url); }
+    catch (e) { res.writeHead(500, { 'Content-Type': 'application/json' }); return res.end('{"error":"serveur"}'); }
+  }
+  return staticFile(res, p);
+}).listen(PORT, () => console.log('Tournois de badminton prêts sur le port ' + PORT + (CFG.pin ? ' (code organisateur actif)' : ' (sans code organisateur : tout le monde est admin)')));

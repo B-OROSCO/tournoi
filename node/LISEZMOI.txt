@@ -1,0 +1,125 @@
+TOURNOI DE BADMINTON — VERSION NODE.JS (LWS cPanel L, XL, 2XL, 3XL ou CloudCP)
+==============================================================================
+
+Le gestionnaire Node.js de LWS n'existe que sur ces formules cPanel.
+Sur une formule domaine ou sans « Setup Node.js App », utilisez la version PHP.
+
+Contenu
+  app.js           le serveur (aucune dépendance : pas besoin de « npm install »)
+  package.json
+  config.json      code organisateur (facultatif)
+  public/          la page, le manifeste et l'icône
+  data/            créé au premier lancement ; un fichier par tournoi dans data/tournois/,
+                   les tournois supprimés vont dans data/corbeille/
+
+Installation
+  1. Dans cPanel, Gestionnaire de fichiers : créez un dossier hors de public_html,
+     par exemple /home/VOTRE_COMPTE/tournoi, et déposez-y tout le contenu de ce dossier.
+  2. cPanel > « Setup Node.js App » > « Create Application » :
+       Node.js version         : la plus récente proposée (14 ou plus)
+       Application mode        : Production
+       Application root        : tournoi
+       Application URL         : votre domaine, éventuellement suivi d'un chemin (ex. /tournoi)
+       Application startup file: app.js
+     Puis « Create ». Aucune dépendance à installer.
+  3. Ouvrez l'adresse : le bandeau doit afficher « Synchronisé ».
+
+Code organisateur et lecture publique
+  Copiez config.example.json en config.json, puis dans config.json : { "adminPin": "4821", "publicRead": false }
+  ou dans « Setup Node.js App » > Environment variables : ADMIN_PIN = 4821, PUBLIC_READ = 1
+  puis « Restart ».
+    adminPin   : code de l'organisateur (obligatoire pour activer les comptes joueurs)
+    publicRead : true = les spectateurs voient tous les tournois sans se connecter
+
+Menu
+  En haut : Tournois (liste, création, import), Joueurs (référentiel, organisateur) et Hall of Fame.
+  Dans un tournoi ouvert : Tours (tour en cours, chrono, tours précédents), Classement (+ exports),
+  Inscrits (inscriptions, paires) et Règles (format, terrains, prime, données, hors connexion).
+
+Formats
+  Double en mêlée : partenaires tirés au sort à chaque tour, classement individuel.
+  Double à paires fixes : formez les paires dans Inscrits (à la main ou « Compléter au hasard »),
+    chaque tour oppose des paires qui ne se sont pas encore rencontrées, classement par paire.
+  Simple : 1 contre 1.
+
+Sans connexion internet (gymnase sans réseau)
+  Règles > « Gérer sur cet appareil » AVANT de perdre le réseau : le tournoi fonctionne ensuite
+  entièrement sur ce téléphone ou cet ordinateur, même si la page est rechargée sans internet
+  (fichier sw.js). Les autres appareils le voient en lecture seule et les joueurs ne peuvent pas
+  saisir de score pendant ce temps. De retour sur internet : Règles > « Renvoyer au serveur ».
+  Si le tournoi a changé sur le serveur entre-temps, l'application demande quelle version garder.
+  « Reprendre la main ici » (sur un autre appareil organisateur) sert si l'appareil local est perdu.
+  Nécessite une adresse en https (fournie par LWS).
+
+Référentiel des joueurs et rôles
+  Rôle organisateur (administrateur) : bouton « Se connecter » > Organisateur > code organisateur.
+    Gère le référentiel, les tournois, les tours, les scores et les codes des joueurs.
+  Rôle joueur : bouton « Se connecter » > Joueur > pseudo + code PIN à 4 chiffres.
+    Ne voit que les tournois où il est inscrit et ne peut saisir que le score de son propre match
+    (le serveur le vérifie). Le classement indique sa ligne « (vous) ».
+  Référentiel (onglet Tournois > « Référentiel des joueurs ») : prénom, nom, genre, catégorie, pseudo.
+    Ajout un par un ou import d'une liste copiée depuis Excel (Prénom;Nom;Genre;Catégorie;Pseudo;PIN).
+    Les pseudos sont enregistrés en minuscules et affichés dans les tournois avec une majuscule
+    (« evam » -> « Evam »). Le code PIN (4 chiffres) est visible et modifiable par l'organisateur
+    (« Modifier » > Code PIN, bouton « Générer ») ; il est créé automatiquement s'il est laissé vide.
+    « Copier l'accès » prépare un message (adresse, pseudo, PIN) à envoyer au joueur.
+    Sécurité : après 8 essais ratés, le pseudo est bloqué 15 minutes.
+  Inscriptions : onglet Inscrits > « Ajouter depuis le référentiel » (recherche, filtres genre et
+    catégorie, « Ajouter tous les résultats »). Un invité hors référentiel reste possible ;
+    « Créer la fiche » le rattache au référentiel.
+  Les PIN sont enregistrés dans data/joueurs.json (dossier protégé, jamais servi au navigateur).
+  Les anciens codes à 6 caractères restent valides tant qu'aucun PIN n'est défini.
+
+  IMPORTANT : sans code organisateur, tout le monde est administrateur. Définissez-le avant la mise
+  en ligne. Par défaut, il faut se connecter pour voir les tournois ; pour laisser les spectateurs
+  les consulter sans compte, activez la lecture publique (voir ci-dessous).
+
+Mise à jour
+  Remplacez app.js et public/ (dont sw.js), sans toucher au dossier data/ (tournois et référentiel),
+  puis « Restart ».
+
+Plusieurs tournois
+  Onglet « Tournois » : créer (en reprenant éventuellement les inscrits et les règles d'un autre),
+  ouvrir, copier le lien à partager aux joueurs, supprimer. Un tournoi supprimé peut être
+  récupéré : remettez son fichier de data/corbeille/ dans data/tournois/ en retirant la date du nom.
+  Le tournoi de l'ancienne version est repris automatiquement sous le nom « principal ».
+
+Tournois en simple
+  À la création (ou dans « Inscrits & règles ») choisissez le format « Simple » : chaque terrain
+  accueille un match 1 contre 1 ; s'il y a un nombre impair de présents, un joueur est au repos.
+
+Pendant un tour (organisateur)
+  Remplacer un joueur : touchez son nom sur un terrain, puis celui de son remplaçant, sur un autre
+  terrain (échange) ou dans la liste « En attente » (joueurs au repos et inscrits arrivés après le
+  tirage). Le joueur remplacé passe en attente.
+  Noms des terrains : Inscrits & règles > « Noms des terrains » (propres à chaque tournoi), repris
+  sur les terrains et dans l'export des matchs.
+
+Exports en fichier
+  Onglet Historique > « Exporter en fichier » : classement et matchs en .csv (Excel, LibreOffice,
+  Google Sheets) et tournoi complet en .json.
+  Import : onglet Tournois > « Importer un tournoi (.json) » (plusieurs fichiers possibles). Accepte
+  les fichiers exportés et ceux du dossier data/tournois/ du serveur ; un nom déjà pris reçoit
+  « (importé) ».
+  Onglet Tournois > bouton « Exporter » sur chaque tournoi : fichier .json du tournoi complet.
+  Onglet « Hall of Fame » : classement cumulé des tournois cochés, « Exporter (.csv) ».
+  Les joueurs du référentiel sont reconnus d'un tournoi à l'autre.
+
+Essai sur votre ordinateur
+  node app.js   puis ouvrez http://localhost:3000
+
+En cas de problème (« Liste des tournois indisponible »)
+  1. Ouvrez  https://votre-domaine.fr/chemin/api/state?diag=1  : chaque ligne doit être « OK ».
+  2. Si l'adresse ne répond pas : vérifiez dans « Setup Node.js App » que l'application est
+     démarrée (« Start » / « Restart ») et que l'Application URL est bien celle que vous ouvrez.
+  La page affiche maintenant le message exact renvoyé par le serveur.
+
+Déploiement automatique depuis GitHub (dépôt B-OROSCO/tournoi, dossier node/)
+  1. Une fois : créez l'application dans cPanel > « Setup Node.js App » (voir Installation),
+     avec comme dossier racine par exemple tournoi-node, et déposez-y config.json.
+  2. Une fois : GitHub > Settings > Secrets and variables > Actions > Variables :
+     FTP_NODE_DIR = chemin FTP de ce dossier, terminé par / (ex. /tournoi-node/).
+     Les secrets FTP_SERVER, FTP_USERNAME et FTP_PASSWORD de la version PHP sont réutilisés.
+  3. Ensuite, chaque modification du dossier node/ sur la branche main est envoyée par FTP et
+     l'application redémarre seule (fichier tmp/restart.txt). config.json et data/ ne sont
+     jamais envoyés ni écrasés. Lancement manuel : onglet Actions > « Déploiement LWS (Node.js) ».
