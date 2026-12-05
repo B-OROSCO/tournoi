@@ -80,7 +80,7 @@ label{font-weight:600}
 .clock:fullscreen{display:grid;place-content:center;border-radius:0}
 .clock:fullscreen .t{font-size:30vw}
 .head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:26px}
-.stepc{display:flex;align-items:center;gap:6px}
+.stepc{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .stepc output{font:800 26px "Barlow Condensed",sans-serif;min-width:2ch;text-align:center}
 .stepc button{padding:0;width:44px;font-size:22px}
 /* terrains */
@@ -251,7 +251,7 @@ pre,.scroll{overflow-x:auto}
       <label for="ntFrom">Reprendre les inscrits et les règles de</label>
       <select id="ntFrom"><option value="">Aucun : tournoi vierge</option></select>
       <label for="ntFmt">Format</label>
-      <select id="ntFmt"><option value="melee">Double en mêlée (partenaires tirés au sort à chaque tour)</option><option value="paires">Double à paires fixes</option><option value="simple">Simple (1 contre 1)</option></select>
+      <select id="ntFmt"><option value="melee">Mêlée (matchs tirés au sort à chaque tour)</option><option value="paires">Double à paires fixes</option><option value="simple">Simple (1 contre 1)</option></select>
       <button class="pri" style="width:100%;margin-top:14px">Créer et ouvrir</button>
     </form>
   </div>
@@ -286,7 +286,8 @@ pre,.scroll{overflow-x:auto}
   <div class="head">
     <h2 id="roundTitle">Tour en cours</h2>
     <div class="stepc edit" role="group" aria-label="Nombre de terrains"><span style="font-weight:600">Terrains</span>
-      <button class="ghost" id="cMinus" aria-label="Un terrain de moins">−</button><output id="cVal">2</output><button class="ghost" id="cPlus" aria-label="Un terrain de plus">+</button></div>
+      <button class="ghost" id="cMinus" aria-label="Un terrain de moins">−</button><output id="cVal">2</output><button class="ghost" id="cPlus" aria-label="Un terrain de plus">+</button>
+      <select id="qFill" aria-label="Matchs de la mêlée" style="width:auto;margin-left:8px"><option value="mix">Simples et doubles</option><option value="no">Doubles seulement</option><option value="single">Simples seulement</option><option value="yes">Simples, doubles et 1 contre 2</option></select></div>
   </div>
   <p class="note" id="cInfo"></p>
   <div id="courts" class="courts"></div>
@@ -368,8 +369,8 @@ pre,.scroll{overflow-x:auto}
       <div class="set"><label for="sCourts">Terrains disponibles</label><input id="sCourts" type="number" inputmode="numeric" min="1" max="30"></div>
       <div class="set"><label for="sDur">Durée d'un match (min)</label><input id="sDur" type="number" inputmode="numeric" min="1" max="90"></div>
       <div class="set"><label for="sBonus">Prime au gagnant (points)</label><input id="sBonus" type="number" inputmode="numeric" min="0" max="100"></div>
-      <div class="set"><label for="sFmt">Format</label><select id="sFmt"><option value="melee">Double en mêlée</option><option value="paires">Double à paires fixes</option><option value="simple">Simple</option></select></div>
-      <div class="set" id="fillRow"><label for="sFill">Compléter avec des simples et des 1 contre 2</label><select id="sFill"><option value="yes">Oui</option><option value="no">Doubles seuls</option></select></div>
+      <div class="set"><label for="sFmt">Format</label><select id="sFmt"><option value="melee">Mêlée</option><option value="paires">Double à paires fixes</option><option value="simple">Simple</option></select></div>
+      <div class="set" id="fillRow"><label for="sFill">Matchs de la mêlée</label><select id="sFill"><option value="mix">Simples et doubles</option><option value="no">Doubles seulement</option><option value="single">Simples seulement</option><option value="yes">Simples, doubles et 1 contre 2</option></select></div>
       <label style="display:block;margin-top:6px">Noms des terrains</label>
       <div class="cnames" id="cNames"></div>
       <div class="set"><label for="sTie">Égalité</label><select id="sTie"><option value="half">Demi-prime</option><option value="none">Pas de prime</option></select></div>
@@ -578,7 +579,7 @@ async function poll(){
 }
 
 /* ---------- données ---------- */
-function empty(){return {settings:{name:'Tournoi de badminton',courts:2,duration:12,bonus:5,tie:'half',fill:'yes'},players:[],rounds:[],timer:{left:12*60000,endAt:null},sample:false}}
+function empty(){return {settings:{name:'Tournoi de badminton',courts:2,duration:12,bonus:5,tie:'half',fill:'mix'},players:[],rounds:[],timer:{left:12*60000,endAt:null},sample:false}}
 function seed(){
   const names=['Camille','Hugo','Léa','Nathan','Inès','Lucas','Chloé','Mathis','Manon','Théo'];
   const s=empty();s.sample=true;s.players=names.map(n=>({id:uid(),name:n,active:true}));
@@ -622,7 +623,9 @@ function stats(T){
 
 /* ---------- tirage ---------- */
 const nCourts=()=>Math.max(1,Math.floor(+S.settings.courts)||1);
-const fillOn=()=>S.settings.fill!=='no';
+/* matchs de la mêlée : no = doubles seulement, single = simples seulement, mix = simples et doubles, yes = simples, doubles et 1 contre 2 */
+const mixOf=se=>['no','single','mix'].includes(se&&se.fill)?se.fill:'yes';
+const fillOn=()=>mixOf(S.settings)!=='no';
 const presN=()=>S.players.filter(p=>p.active).length;
 /* taille des groupes par terrain : 4 = double, 3 = 1 contre 2, 2 = simple */
 const courtLabel=(i,T)=>{const n=((T||S).settings.courtNames||[])[i];return n&&String(n).trim()?String(n).trim():'Terrain '+(i+1)};
@@ -635,8 +638,12 @@ const fmtLabel=se=>({simple:'en simple',paires:'en double',melee:'en mêlée'})[
 function layout(P,C){
   if(isPairs()){const k=Math.min(C,Math.floor(completePairs().length/2));return Array(k).fill(4)}
   if(isSingle()){const k=Math.min(C,Math.floor(P/2));return Array(k).fill(2)}
-  if(!fillOn()){const k=Math.min(C,Math.floor(P/4));return Array(k).fill(4)}
-  const placed=Math.min(P,4*C),k=Math.min(C,Math.floor(placed/2));
+  const mx=mixOf(S.settings);
+  if(mx==='no'){const k=Math.min(C,Math.floor(P/4));return Array(k).fill(4)}
+  if(mx==='single'){const k=Math.min(C,Math.floor(P/2));return Array(k).fill(2)}
+  /* simples et doubles : un match par terrain tant qu'il y a des joueurs, puis les simples deviennent des doubles ;
+     sans 1 contre 2, un nombre impair laisse un joueur au repos */
+  const placed=mx==='mix'?Math.min(P-P%2,4*C):Math.min(P,4*C),k=Math.min(C,Math.floor(placed/2));
   const g=Array(k).fill(2);let rem=placed-2*k;
   for(let i=0;i<k&&rem>0;i++){const add=Math.min(2,rem);g[i]+=add;rem-=add}
   return g;
@@ -651,7 +658,7 @@ function newRound(silent){
   if(isPairs())return newPairsRound(silent);
   const pres=S.players.filter(p=>p.active).map(p=>p.id);
   const sizes=layout(pres.length,nCourts());
-  if(!sizes.length)return toast(isSingle()?'Il faut au moins 2 joueurs présents.':fillOn()?'Il faut au moins 2 joueurs présents.':'Il faut au moins 4 joueurs présents (ou activez les simples et 1 contre 2).');
+  if(!sizes.length)return toast(fillOn()||isSingle()?'Il faut au moins 2 joueurs présents.':'Il faut au moins 4 joueurs présents (ou autorisez les simples dans les règles).');
   const cap=sizes.reduce((a,b)=>a+b,0);
   const {st,partners,opps}=stats();
   const played=id=>S.rounds.reduce((n,r)=>n+(r.rest.includes(id)?0:1),0);
@@ -789,9 +796,9 @@ function renderPlayers(){
   $('#count').textContent=`${presN()} présents / ${S.players.length}`;
   $('#plist').innerHTML=S.players.length?S.players.map(p=>`<li class="${p.active?'':'off'}"><label><input type="checkbox" class="chk" data-act="${p.id}" ${p.active?'checked':''} ${ed?'':'disabled'}><span>${esc(p.name)}${p.category?' <span class="note">'+esc(p.category)+'</span>':''}${!p.rid&&ed?' <span class="note">(invité)</span>':''}</span></label>${ed?`${!p.rid?`<button class="del" style="color:var(--court)" data-fiche="${p.id}">Créer la fiche</button>`:''}${!p.rid?`<button class="del" data-ren="${p.id}">Renommer</button>`:''}<button class="del" data-del="${p.id}" aria-label="Supprimer ${esc(p.name)}">✕</button>`:''}</li>`).join(''):'<li><label>Aucun inscrit.</label></li>';
   for(const [id,k] of [['#sName','name'],['#sCourts','courts'],['#sDur','duration'],['#sBonus','bonus'],['#sTie','tie']]){const el=$(id);if(document.activeElement!==el)el.value=se[k];el.disabled=!ed}
-  $('#sFill').value=fillOn()?'yes':'no';$('#sFill').disabled=!ed;renderCourtNames();
+  $('#sFill').value=mixOf(se);$('#qFill').value=mixOf(se);$('#qFill').hidden=fmtOf(se)!=='melee';$('#sFill').disabled=!ed;renderCourtNames();
   $('#sFmt').value=fmtOf(se);$('#sFmt').disabled=!ed;$('#fillRow').hidden=fmtOf(se)!=='melee';
-  $('#fmtHelp').textContent={melee:'Double en mêlée : les partenaires sont tirés au sort à chaque tour, en évitant de rejouer avec le même partenaire ou contre les mêmes adversaires. Classement individuel.',
+  $('#fmtHelp').textContent={melee:'Mêlée : les matchs sont tirés au sort à chaque tour, en évitant de rejouer avec le même partenaire ou contre les mêmes adversaires. '+({no:'Doubles seulement : il faut 4 joueurs par terrain, les autres attendent.',single:'Simples seulement : 2 joueurs par terrain.',mix:'Simples et doubles : chaque terrain est occupé par un double, ou par un simple s\'il manque des joueurs, pour faire jouer le plus de monde ; les simples tournent entre les joueurs.',yes:'Simples, doubles et 1 contre 2 : comme « simples et doubles », avec un 1 contre 2 si le nombre de joueurs est impair, pour que personne n\'attende tant qu\'il y a de la place.'})[mixOf(se)]+' Classement individuel.',
     paires:'Double à paires fixes : formez les paires dans l\'onglet Inscrits. Chaque tour oppose des paires qui ne se sont pas encore rencontrées. Classement par paire.',
     simple:'Simple : 1 contre 1, en évitant les mêmes adversaires. Classement individuel.'}[fmtOf(se)]+' Ceux qui ont le moins joué passent en priorité.';
   renderPairs();
@@ -1300,7 +1307,7 @@ $('#plist').addEventListener('click',async e=>{const d=e.target.dataset;
 $('#plist').addEventListener('change',e=>{const id=e.target.dataset.act;if(!id)return;S.players.find(p=>p.id===id).active=e.target.checked;commit();render()});
 [['#sName','name',v=>v.trim()||'Tournoi de badminton'],['#sDur','duration',v=>Math.max(1,+v||1)],['#sBonus','bonus',v=>Math.max(0,+v||0)],['#sTie','tie',v=>v]].forEach(([id,k,f])=>
   $(id).addEventListener('change',e=>{S.settings[k]=f(e.target.value);if(k==='duration'&&!S.timer.endAt)S.timer.left=S.settings.duration*60000;touch();commit();render()}));
-$('#sFill').onchange=e=>{S.settings.fill=e.target.value;touch();redraw()};
+$('#sFill').onchange=$('#qFill').onchange=e=>{S.settings.fill=e.target.value;touch();redraw()};
 $('#sFmt').onchange=e=>{S.settings.format=e.target.value;touch();redraw()};
 $('#cMinus').onclick=()=>setCourts(nCourts()-1);
 $('#cPlus').onclick=()=>setCourts(nCourts()+1);
