@@ -92,13 +92,33 @@ const isIn = (d, me) => !!(d && me && Array.isArray(d.players) && d.players.some
 
 function summary(id, d) {
   const r = d && Array.isArray(d.rounds) ? d.rounds : [], last = r[r.length - 1];
+  const df = d && Array.isArray(d.defis) ? d.defis.filter(x => x && typeof x === 'object') : [];
   return {
     id, name: (d && d.settings && d.settings.name) || 'Tournoi',
-    format: (d && d.settings && ['simple', 'paires'].includes(d.settings.format)) ? d.settings.format : 'melee',
+    format: (d && d.settings && ['simple', 'paires', 'defi'].includes(d.settings.format)) ? d.settings.format : 'melee',
     players: d && Array.isArray(d.players) ? d.players.length : 0,
-    rounds: r.filter(x => x && x.done).length, live: !!(last && !last.done),
+    rounds: r.filter(x => x && x.done).length + df.filter(x => x.done).length, live: !!(last && !last.done) || df.some(x => !x.done),
     updated: (d && d.updated) || 0
   };
+}
+/* ---------- mode défi (même logique que applyDefi dans public/index.html et api-core.php) ---------- */
+function ladderOf(d) {
+  const ids = d.players.filter(p => p && p.id).map(p => p.id);
+  const l = (Array.isArray(d.ladder) ? d.ladder : []).filter((x, i, a) => ids.includes(x) && a.indexOf(x) === i);
+  ids.forEach(x => { if (!l.includes(x)) l.push(x); });
+  return l;
+}
+const defiRange = d => { const n = Math.floor(Number(d.settings && d.settings.defiRange)); return n >= 1 ? Math.min(50, n) : 3; };
+const defiBusy = (d, id) => d.defis.some(x => !x.done && (x.a === id || x.b === id));
+function defiErr(d, a, b) {
+  const L = ladderOf(d), ra = L.indexOf(a), rb = L.indexOf(b);
+  const pa = d.players.find(p => p && p.id === a), pb = d.players.find(p => p && p.id === b), n = defiRange(d);
+  if (!pa || !pb || a === b) return 'Joueur inconnu.';
+  if (!pa.active || !pb.active) return 'Un des deux joueurs est absent.';
+  if (rb >= ra) return 'On ne peut défier qu\'un joueur mieux classé.';
+  if (ra - rb > n) return 'On peut défier au plus ' + n + ' rang' + (n > 1 ? 's' : '') + ' au-dessus.';
+  if (defiBusy(d, a) || defiBusy(d, b)) return 'Un des deux joueurs a déjà un défi en cours.';
+  return '';
 }
 function sanitizeReg(players, withCode) {
   return players.map(p => {
@@ -245,6 +265,50 @@ function api(req, res, url) {
       if ('sb' in j) m.sb = val(j.sb);
       if (player) m.by = a.me.nick;
       d.updated = Date.now();
+      const next = { version: s.version + 1, data: d };
+      try { writeJson(fileOf(id), next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
+      send(res, 200, { version: next.version, data: d }, a);
+    });
+  }
+
+  /* mode défi : lancer, saisir le résultat ou annuler un défi (admin, ou joueur concerné) */
+  if (action === 'defi') {
+    if (!admin && !player) return send(res, 401, { error: 'connexion' }, a);
+    return readBody(req, res, a, j => {
+      const s = loadT(id);
+      const d = s.data;
+      if (!d || !Array.isArray(d.players)) return send(res, 404, { error: 'tournoi' }, a);
+      const fail = (c, msg) => send(res, c, { error: msg, version: s.version, data: d }, a);
+      if (!d.settings || d.settings.format !== 'defi') return fail(409, 'Ce tournoi n\'est pas en mode défi.');
+      if (d.settings.offline && d.settings.offline.since) return fail(409, 'Le tournoi est géré hors connexion par l\'organisateur : défis impossibles pour l\'instant.');
+      d.defis = Array.isArray(d.defis) ? d.defis.filter(x => x && typeof x === 'object') : [];
+      d.ladder = ladderOf(d);
+      const mine = player ? d.players.filter(p => p && p.rid === a.me.id).map(p => p.id) : [];
+      const t = Date.now();
+      if (j.op === 'create') {
+        const ca = String(j.a || ''), cb = String(j.b || '');
+        if (player && !mine.includes(ca)) return fail(403, 'Vous ne pouvez lancer un défi que pour vous-même.');
+        const e = defiErr(d, ca, cb); if (e) return fail(409, e);
+        d.defis.push({ id: crypto.randomBytes(5).toString('hex').slice(0, 9), a: ca, b: cb, sa: null, sb: null, at: t, done: false, by: player ? a.me.nick : '' });
+      } else {
+        const x = d.defis.find(z => z.id === j.d && !z.done);
+        if (!x) return fail(409, 'Ce défi n\'existe plus.');
+        if (j.op === 'cancel') {
+          if (player && !mine.includes(x.a)) return fail(403, 'Seul le joueur qui a lancé le défi peut l\'annuler.');
+          d.defis = d.defis.filter(z => z !== x);
+        } else if (j.op === 'result') {
+          if (player && !mine.includes(x.a) && !mine.includes(x.b)) return fail(403, 'Ce n\'est pas votre défi.');
+          const v = n => (n === null || n === '' || n === undefined || isNaN(Number(n))) ? null : Math.max(0, Math.min(999, Math.round(Number(n))));
+          const sa = v(j.sa), sb = v(j.sb);
+          if (sa === null || sb === null) return fail(400, 'Saisissez les deux scores.');
+          if (sa === sb) return fail(400, 'Il faut un vainqueur : les deux scores ne peuvent pas être égaux.');
+          const L = d.ladder, ra = L.indexOf(x.a), rb = L.indexOf(x.b);
+          Object.assign(x, { sa, sb, done: true, doneAt: t, ra: ra + 1, rb: rb + 1, up: sa > sb && ra >= 0 && rb >= 0 && ra > rb });
+          if (player) x.vby = a.me.nick;
+          if (x.up) { L.splice(ra, 1); L.splice(rb, 0, x.a); }
+        } else return fail(400, 'Action inconnue.');
+      }
+      d.updated = t;
       const next = { version: s.version + 1, data: d };
       try { writeJson(fileOf(id), next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
       send(res, 200, { version: next.version, data: d }, a);

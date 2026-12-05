@@ -175,6 +175,18 @@ tr.me td{background:light-dark(#fff6cc,#3a3205)}
 .toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:60;text-align:center}
 .toast.on{opacity:1}
 pre,.scroll{overflow-x:auto}
+/* mode défi */
+body.defi .nodefi,body:not(.defi) .defionly{display:none!important}
+.court.defi{grid-template-rows:auto 1fr 6px 1fr auto}
+.court .dact{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:2px solid rgba(255,255,255,.6)}
+.court .dact button{border-color:#fff;background:transparent;color:#fff;min-height:40px;padding:6px 12px}
+.court .dact button.acc{background:var(--acc);border-color:var(--acc);color:#1d1a05}
+.court .rkb{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;background:rgba(0,0,0,.25);font-size:15px}
+.dnew .bar select{flex:1 1 200px}
+.dtg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.dhl{padding:10px 0;border-bottom:1px solid var(--bd)}
+.dhl:last-child{border-bottom:0}
+td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 /* téléphone */
 @media(max-width:700px){
   h2{font-size:26px}
@@ -229,7 +241,7 @@ pre,.scroll{overflow-x:auto}
     <a class="back" id="backT" href="#tour" hidden></a>
   </div>
   <nav class="tabs" id="tnav" aria-label="Le tournoi ouvert" hidden>
-    <a href="#tour">Tours</a><a href="#classement">Classement</a><a href="#joueurs">Inscrits</a><a href="#regles">Règles</a>
+    <a href="#tour" class="tourTab">Tours</a><a href="#classement">Classement</a><a href="#joueurs">Inscrits</a><a href="#regles">Règles</a>
   </nav>
 </div></header>
 
@@ -251,7 +263,7 @@ pre,.scroll{overflow-x:auto}
       <label for="ntFrom">Reprendre les inscrits et les règles de</label>
       <select id="ntFrom"><option value="">Aucun : tournoi vierge</option></select>
       <label for="ntFmt">Format</label>
-      <select id="ntFmt"><option value="melee">Double en mêlée (partenaires tirés au sort à chaque tour)</option><option value="paires">Double à paires fixes</option><option value="simple">Simple (1 contre 1)</option></select>
+      <select id="ntFmt"><option value="melee">Double en mêlée (partenaires tirés au sort à chaque tour)</option><option value="paires">Double à paires fixes</option><option value="simple">Simple (1 contre 1)</option><option value="defi">Défis : classement à échelle (simple, 1 contre 1)</option></select>
       <button class="pri" style="width:100%;margin-top:14px">Créer et ouvrir</button>
     </form>
   </div>
@@ -275,7 +287,7 @@ pre,.scroll{overflow-x:auto}
 </section>
 
 <section id="v-tour" hidden>
-  <div class="clock" id="clock">
+  <div class="clock nodefi" id="clock">
     <div><div class="lbl" id="clockLbl">Tour 1</div><div class="t" id="time">12:00</div></div>
     <div class="bar edit">
       <button class="acc" id="tStart">Démarrer</button>
@@ -283,34 +295,44 @@ pre,.scroll{overflow-x:auto}
       <button id="tFull">Plein écran</button>
     </div>
   </div>
-  <div class="head">
+  <div class="head nodefi">
     <h2 id="roundTitle">Tour en cours</h2>
     <div class="stepc edit" role="group" aria-label="Nombre de terrains"><span style="font-weight:600">Terrains</span>
       <button class="ghost" id="cMinus" aria-label="Un terrain de moins">−</button><output id="cVal">2</output><button class="ghost" id="cPlus" aria-label="Un terrain de plus">+</button></div>
   </div>
-  <p class="note" id="cInfo"></p>
-  <div id="courts" class="courts"></div>
-  <div id="rest"></div>
+  <p class="note nodefi" id="cInfo"></p>
+  <div id="courts" class="courts nodefi"></div>
+  <div id="rest" class="nodefi"></div>
+  <div class="defionly" id="defiBox">
+    <h2>Défis en cours</h2>
+    <p class="note" id="dInfo"></p>
+    <div class="card dnew" id="dNew" style="margin-top:14px"></div>
+    <div id="dOpen" class="courts"></div>
+    <h2 style="margin:40px 0 14px">Défis joués</h2>
+    <div class="card" id="dHist"></div>
+  </div>
   <div class="lock" id="lockNote" hidden></div>
-  <div class="actions edit">
+  <div class="actions edit nodefi">
     <button class="pri" id="closeRound">Valider les scores</button>
     <button class="pri" id="newRound">Lancer un nouveau tour</button>
     <button class="ghost" id="cancelRound">Annuler ce tour</button>
   </div>
-  <h2 style="margin:40px 0 14px" id="histTitle">Tours précédents</h2>
-  <div id="hist" class="hist"></div>
+  <h2 style="margin:40px 0 14px" id="histTitle" class="nodefi">Tours précédents</h2>
+  <div id="hist" class="hist nodefi"></div>
 </section>
 
 <section id="v-classement" hidden>
   <div class="bar" style="justify-content:space-between;margin-bottom:16px">
     <h2 id="rankTitle">Classement individuel</h2>
-    <div class="seg" role="group" aria-label="Trier par">
+    <div class="seg nodefi" role="group" aria-label="Trier par">
       <button data-sort="total" aria-pressed="true">Total</button><button data-sort="avg" aria-pressed="false">Moyenne / match</button>
     </div>
     <button class="ghost" id="rCsv">Exporter (.csv)</button>
   </div>
   <div class="scroll"><table id="rank"></table></div>
-  <p class="note">Chaque joueur marque les points de son côté du filet (ceux de sa paire en double), plus la prime s'il gagne (la moitié en cas d'égalité). Égalité au classement : départagée par victoires, puis par différence de points.</p>
+  <div class="bar edit defionly" style="margin-top:12px"><button class="ghost" id="dShuffle">Mélanger le classement au hasard</button></div>
+  <p class="note defionly">Classement par défis : chaque inscrit peut défier un joueur classé jusqu'à <span class="dRangeTxt">3</span> rangs au-dessus de lui. S'il gagne, il prend sa place et les joueurs entre les deux reculent d'un rang ; s'il perd, rien ne change. Un joueur ne peut avoir qu'un défi en cours à la fois. Les nouveaux inscrits arrivent en bas du classement.</p>
+  <p class="note nodefi">Chaque joueur marque les points de son côté du filet (ceux de sa paire en double), plus la prime s'il gagne (la moitié en cas d'égalité). Égalité au classement : départagée par victoires, puis par différence de points.</p>
   <div class="card" style="margin-top:28px">
     <h3>Exporter en fichier</h3>
     <div class="bar">
@@ -365,13 +387,14 @@ pre,.scroll{overflow-x:auto}
     <div class="card">
       <h3>Déroulement</h3>
       <div class="set"><label for="sName">Nom du tournoi</label><input id="sName"></div>
-      <div class="set"><label for="sCourts">Terrains disponibles</label><input id="sCourts" type="number" inputmode="numeric" min="1" max="30"></div>
-      <div class="set"><label for="sDur">Durée d'un match (min)</label><input id="sDur" type="number" inputmode="numeric" min="1" max="90"></div>
+      <div class="set nodefi"><label for="sCourts">Terrains disponibles</label><input id="sCourts" type="number" inputmode="numeric" min="1" max="30"></div>
+      <div class="set nodefi"><label for="sDur">Durée d'un match (min)</label><input id="sDur" type="number" inputmode="numeric" min="1" max="90"></div>
       <div class="set"><label for="sBonus">Prime au gagnant (points)</label><input id="sBonus" type="number" inputmode="numeric" min="0" max="100"></div>
-      <div class="set"><label for="sFmt">Format</label><select id="sFmt"><option value="melee">Double en mêlée</option><option value="paires">Double à paires fixes</option><option value="simple">Simple</option></select></div>
+      <div class="set"><label for="sFmt">Format</label><select id="sFmt"><option value="melee">Double en mêlée</option><option value="paires">Double à paires fixes</option><option value="simple">Simple</option><option value="defi">Défis (classement à échelle)</option></select></div>
+      <div class="set defionly"><label for="sRange">Défi possible jusqu'à combien de rangs au-dessus</label><input id="sRange" type="number" inputmode="numeric" min="1" max="50"></div>
       <div class="set" id="fillRow"><label for="sFill">Compléter avec des simples et des 1 contre 2</label><select id="sFill"><option value="yes">Oui</option><option value="no">Doubles seuls</option></select></div>
-      <label style="display:block;margin-top:6px">Noms des terrains</label>
-      <div class="cnames" id="cNames"></div>
+      <label style="display:block;margin-top:6px" class="nodefi">Noms des terrains</label>
+      <div class="cnames nodefi" id="cNames"></div>
       <div class="set"><label for="sTie">Égalité</label><select id="sTie"><option value="half">Demi-prime</option><option value="none">Pas de prime</option></select></div>
       <p class="note" id="fmtHelp"></p>
     </div>
@@ -433,7 +456,7 @@ pre,.scroll{overflow-x:auto}
 </div></main>
 
 <nav class="tabbar" aria-label="Le tournoi ouvert">
-  <a href="#tour"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>Tours</a>
+  <a href="#tour"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span class="tourTab">Tours</span></a>
   <a href="#classement"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg>Classement</a>
   <a href="#joueurs"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.9 2.6 2.6 3 5.2"/></svg>Inscrits</a>
   <a href="#regles"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>Règles</a>
@@ -589,7 +612,10 @@ function seed(){
 function norm(o){const e=empty();if(!o||typeof o!=='object')return e;
   o.pairs=Array.isArray(o.pairs)?o.pairs.filter(p=>Array.isArray(p)&&p.length===2):[];
   o.settings={...e.settings,...(o.settings||{})};o.players=Array.isArray(o.players)?o.players:[];o.rounds=Array.isArray(o.rounds)?o.rounds:[];
-  o.timer=o.timer&&typeof o.timer==='object'?o.timer:e.timer;return o}
+  o.timer=o.timer&&typeof o.timer==='object'?o.timer:e.timer;
+  o.defis=Array.isArray(o.defis)?o.defis.filter(d=>d&&d.id&&d.a&&d.b):[];
+  if(o.settings.format==='defi')o.ladder=ladder(o);
+  return o}
 let S=null;
 const name=id=>(S.players.find(p=>p.id===id)||{name:'?'}).name;
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)};
@@ -603,7 +629,9 @@ function stats(T){
   const st={};T.players.forEach(p=>st[p.id]={id:p.id,games:0,wins:0,ties:0,scored:0,conceded:0,bonus:0,rests:0,solo:0});
   const partners={},opps={};
   const B=+T.settings.bonus||0,half=T.settings.tie==='half';
-  T.rounds.forEach(r=>{
+  /* les défis joués comptent comme des matchs (Hall of Fame, statistiques) */
+  const R=T.rounds.concat((T.defis||[]).filter(d=>d.done).map(d=>({done:true,rest:[],matches:[{a:[d.a],b:[d.b],sa:d.sa,sb:d.sb}]})));
+  R.forEach(r=>{
     r.rest.forEach(id=>st[id]&&st[id].rests++);
     r.matches.forEach(m=>{
       [m.a,m.b].forEach(t=>{if(t.length===2)partners[pk(...t)]=(partners[pk(...t)]||0)+1;else if(t.length===1&&st[t[0]])st[t[0]].solo++});
@@ -626,12 +654,13 @@ const fillOn=()=>S.settings.fill!=='no';
 const presN=()=>S.players.filter(p=>p.active).length;
 /* taille des groupes par terrain : 4 = double, 3 = 1 contre 2, 2 = simple */
 const courtLabel=(i,T)=>{const n=((T||S).settings.courtNames||[])[i];return n&&String(n).trim()?String(n).trim():'Terrain '+(i+1)};
-const fmtOf=se=>se&&se.format==='simple'?'simple':se&&se.format==='paires'?'paires':'melee';
+const fmtOf=se=>se&&se.format==='simple'?'simple':se&&se.format==='paires'?'paires':se&&se.format==='defi'?'defi':'melee';
+const isDefi=()=>!!S&&fmtOf(S.settings)==='defi';
 const isSingle=()=>fmtOf(S.settings)==='simple';
 const isPairs=()=>fmtOf(S.settings)==='paires';
-const FMT_SHORT={simple:'Simple',paires:'Double',melee:'Mêlée'};
+const FMT_SHORT={simple:'Simple',paires:'Double',melee:'Mêlée',defi:'Défis'};
 const completePairs=()=>(S.pairs||[]).filter(p=>p.length===2&&p.every(id=>{const x=S.players.find(q=>q.id===id);return x&&x.active}));
-const fmtLabel=se=>({simple:'en simple',paires:'en double',melee:'en mêlée'})[fmtOf(se)];
+const fmtLabel=se=>({simple:'en simple',paires:'en double',melee:'en mêlée',defi:'en défis'})[fmtOf(se)];
 function layout(P,C){
   if(isPairs()){const k=Math.min(C,Math.floor(completePairs().length/2));return Array(k).fill(4)}
   if(isSingle()){const k=Math.min(C,Math.floor(P/2));return Array(k).fill(2)}
@@ -648,6 +677,7 @@ const SPLITS={
 };
 function newRound(silent){
   if(cur())return toast('Validez ou annulez le tour en cours d\'abord.');
+  if(isDefi())return;
   if(isPairs())return newPairsRound(silent);
   const pres=S.players.filter(p=>p.active).map(p=>p.id);
   const sizes=layout(pres.length,nCourts());
@@ -718,6 +748,106 @@ function pairRows(T){
   return rows.sort(sorter(sortBy));
 }
 
+/* ---------- défis (classement à échelle) ---------- */
+/* Chaque inscrit peut défier, en simple, un joueur classé jusqu'à N rangs au-dessus de lui (réglable, 3 par défaut).
+   S'il gagne, il prend la place du joueur défié et ceux qui étaient entre les deux reculent d'un rang. */
+const dRange=T=>Math.min(50,Math.max(1,Math.floor(+((T||S).settings.defiRange))||3));
+function ladder(T){T=T||S;const ids=T.players.map(p=>p.id);
+  const l=(Array.isArray(T.ladder)?T.ladder:[]).filter((x,i,a)=>ids.includes(x)&&a.indexOf(x)===i);
+  ids.forEach(x=>{if(!l.includes(x))l.push(x)});return l}
+const openDefis=T=>{T=T||S;return T&&Array.isArray(T.defis)?T.defis.filter(d=>!d.done):[]};
+const busy=(T,id)=>openDefis(T).some(d=>d.a===id||d.b===id);
+const ord=n=>n===1?'1re':n+'e';/* place */
+const rkTxt=n=>n===1?'1er':n+'e';/* rang */
+function defiErr(T,a,b){
+  const L=ladder(T),ra=L.indexOf(a),rb=L.indexOf(b),pa=T.players.find(p=>p.id===a),pb=T.players.find(p=>p.id===b),n=dRange(T);
+  if(!pa||!pb||a===b)return 'Joueur inconnu.';
+  if(!pa.active||!pb.active)return 'Un des deux joueurs est absent.';
+  if(rb>=ra)return 'On ne peut défier qu\'un joueur mieux classé.';
+  if(ra-rb>n)return 'On peut défier au plus '+n+' rang'+(n>1?'s':'')+' au-dessus.';
+  if(busy(T,a)||busy(T,b))return 'Un des deux joueurs a déjà un défi en cours.';
+  return '';
+}
+const defiTargets=(T,a)=>ladder(T).filter(b=>!defiErr(T,a,b));
+/* même logique que le serveur (api-core.php et node/app.js) : renvoie un message d'erreur, ou '' si tout va bien */
+function applyDefi(T,op,b,by){
+  T.defis=Array.isArray(T.defis)?T.defis:[];T.ladder=ladder(T);
+  if(op==='create'){const e=defiErr(T,b.a,b.b);if(e)return e;T.defis.push({id:uid(),a:b.a,b:b.b,sa:null,sb:null,at:now(),done:false,by:by||''});return ''}
+  const d=T.defis.find(x=>x.id===b.d&&!x.done);if(!d)return 'Ce défi n\'existe plus.';
+  if(op==='cancel'){T.defis=T.defis.filter(x=>x!==d);return ''}
+  if(op==='result'){
+    const sa=num(b.sa),sb=num(b.sb);
+    if(sa==null||sb==null)return 'Saisissez les deux scores.';
+    if(sa===sb)return 'Il faut un vainqueur : les deux scores ne peuvent pas être égaux.';
+    const L=T.ladder,ra=L.indexOf(d.a),rb=L.indexOf(d.b);
+    Object.assign(d,{sa:Math.min(999,sa),sb:Math.min(999,sb),done:true,doneAt:now(),ra:ra+1,rb:rb+1,up:sa>sb&&ra>rb});if(by)d.vby=by;
+    if(d.up){L.splice(ra,1);L.splice(rb,0,d.a)}
+    return '';
+  }
+  return 'Action inconnue.';
+}
+function defiToast(op,b){
+  if(op==='create')return toast(`Défi lancé : ${name(b.a)} contre ${name(b.b)}.`);
+  if(op==='cancel')return toast('Défi annulé.');
+  const d=S.defis.find(x=>x.id===b.d);if(!d)return;
+  toast(d.up?`${name(d.a)} gagne et prend la ${ord(d.rb)} place !`:d.sa>d.sb?`${name(d.a)} gagne.`:`${name(d.b)} gagne et garde sa place.`);
+}
+/* organisateur (ou tournoi géré sur cet appareil) : modifié ici puis enregistré ; joueur : demandé au serveur */
+async function defiOp(op,b){
+  if(!S)return false;
+  if(ED()){const e=applyDefi(S,op,b,'');if(e){toast(e);return false}touch();commit(true);render();defiToast(op,b);return true}
+  if(!API||!isPlayer())return toast('Connectez-vous pour lancer ou saisir un défi.'),false;
+  if(lockedElsewhere())return toast('Le tournoi est géré hors connexion par l\'organisateur : défis impossibles pour l\'instant.'),false;
+  try{
+    const {status,j}=await call('POST',{op,...b},{t:TID,action:'defi'});meta(j);
+    if(j.data){S=norm(j.data);ver=j.version;lsSet(cacheKey(TID),JSON.stringify(S))}
+    render();setOnline(true);
+    if(status===200){defiToast(op,b);return true}
+    toast(j.error||'Action refusée.');return false;
+  }catch(e){setOnline(false);toast('Serveur injoignable : réessayez.');return false}
+}
+const myLadderId=()=>{const L=ladder();return myIds().find(id=>L.includes(id))};
+const dDraft={};
+function renderDefis(){
+  if(!isDefi())return;
+  const L=ladder(),ed=ED(),mineIds=myIds(),me1=myLadderId(),lk=lockedElsewhere(),rk=id=>L.indexOf(id)+1,od=openDefis();
+  $('#dInfo').textContent=ed?'Choisissez le joueur qui lance le défi et celui qu\'il défie. Le score est ensuite saisi par l\'organisateur ou par l\'un des deux joueurs.':
+    isPlayer()?'Lancez un défi contre un joueur mieux classé. Après le match, l\'un des deux joueurs saisit le score et valide.':'';
+  let h='';
+  if(ed){
+    const chal=L.filter(id=>defiTargets(S,id).length);
+    const a=chal.includes(renderDefis.a)?renderDefis.a:chal[0];
+    h='<h3>Lancer un défi</h3>'+(chal.length?`<div class="bar"><select id="dA" aria-label="Joueur qui lance le défi">${chal.map(id=>`<option value="${esc(id)}"${id===a?' selected':''}>${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select><span>défie</span><select id="dB" aria-label="Joueur défié">${defiTargets(S,a).map(id=>`<option value="${esc(id)}">${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select><button class="pri" id="dGo">Lancer le défi</button></div>`:
+      '<p class="note">Aucun défi possible pour l\'instant : il faut au moins 2 joueurs présents et sans défi en cours.</p>');
+  }else if(isPlayer()&&me1&&!lk){
+    const t=defiTargets(S,me1);
+    h=`<h3>Vous êtes au ${rkTxt(rk(me1))} rang</h3>`+(busy(S,me1)?'<p class="note">Vous avez un défi en cours : jouez-le avant d\'en lancer un autre.</p>':
+      t.length?`<p class="note" style="margin-top:0">Choisissez le joueur à défier :</p><div class="dtg">${t.map(id=>`<button class="pri" data-dch="${esc(id)}">Défier ${esc(name(id))} (${rkTxt(rk(id))})</button>`).join('')}</div>`:
+      rk(me1)===1?'<p class="note">Vous êtes en tête : à vous de défendre votre place !</p>':'<p class="note">Personne n\'est disponible à défier pour l\'instant (joueurs déjà en défi ou absents).</p>');
+  }
+  $('#dNew').hidden=!h;$('#dNew').innerHTML=h;
+  Object.keys(dDraft).forEach(k=>{if(!od.some(d=>k.startsWith(d.id)))delete dDraft[k]});
+  $('#dOpen').innerHTML=od.length?od.map(d=>{const my=mineIds.includes(d.a)||mineIds.includes(d.b),can=ed||(my&&!lk);
+    const side=(id,k)=>`<div class="side"><div class="names"><span class="rkb">${rkTxt(rk(id))}</span>${esc(name(id))}</div><div class="score"><input type="number" inputmode="numeric" min="0" data-dd="${esc(d.id)}" data-s="${k}" value="${esc(dDraft[d.id+k]??d[k]??'')}" placeholder="0" aria-label="Score de ${esc(name(id))}" ${can?'':'disabled'}></div></div>`;
+    return `<div class="court defi${my?' mine':''}"><div class="hd"><span>Défi${my?' <span class="you">Votre défi</span>':''}</span><span class="st">lancé le ${esc(fmtDate(d.at))}</span></div>${side(d.a,'sa')}<div class="net"></div>${side(d.b,'sb')}`+
+      (can?`<div class="dact"><button class="acc" data-dres="${esc(d.id)}">Valider le résultat</button>${ed||mineIds.includes(d.a)?`<button data-dcan="${esc(d.id)}">Annuler le défi</button>`:''}</div>`:'')+'</div>'}).join(''):'<p class="note" style="grid-column:1/-1">Aucun défi en cours.</p>';
+  const done=S.defis.filter(d=>d.done).sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
+  $('#dHist').innerHTML=done.length?done.map(d=>{const w=d.sa>d.sb;
+    return `<div class="dhl"><strong>${esc(name(w?d.a:d.b))}</strong> bat ${esc(name(w?d.b:d.a))} ${w?d.sa:d.sb} à ${w?d.sb:d.sa}<br><span class="note">${d.up?`${esc(name(d.a))} passe de la ${ord(d.ra)} à la ${ord(d.rb)} place`:w?'Classement inchangé':`${esc(name(d.b))} garde sa ${ord(d.rb)} place`} · ${esc(fmtDate(d.doneAt))}</span></div>`}).join(''):'<p class="note" style="margin:0">Aucun défi joué pour l\'instant.</p>';
+}
+function renderLadder(){
+  const L=ladder(),{st}=stats(),mineIds=myIds(),ed=ED(),me1=myLadderId();
+  const tg=isPlayer()&&me1&&!lockedElsewhere()?defiTargets(S,me1):[];
+  $('#rankTitle').textContent='Classement par défis';
+  document.querySelectorAll('.dRangeTxt').forEach(x=>x.textContent=dRange());
+  $('#rank').innerHTML=`<thead><tr><th class="num">Rang</th><th>Joueur</th><th class="num hm">Défis joués</th><th class="num hm">Victoires</th><th class="num"><span class="hm">${ed?'Ordre':''}</span></th></tr></thead><tbody>`+
+    (L.length?L.map((id,i)=>{const p=S.players.find(x=>x.id===id),s=st[id],me=mineIds.includes(id);
+      return `<tr class="${i===0?'p1':''}${me?' me':''}"><td class="num rk">${i+1}</td><td><strong>${esc(p.name)}</strong>${me?' <span class="note">(vous)</span>':''}${p.active?'':' <span class="note">(absent)</span>'}${busy(S,id)?' <span class="note">· défi en cours</span>':''}<span class="mob">${s.games} défi${s.games>1?'s':''} · ${s.wins} V</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num">`+
+        (tg.includes(id)?`<button class="pri" data-dch="${esc(id)}" style="min-height:36px;padding:4px 12px">Défier</button>`:'')+
+        (ed?`<button class="ghost mv" data-mv="${i}" data-dir="-1" aria-label="Monter ${esc(p.name)}" ${i?'':'disabled'}>↑</button> <button class="ghost mv" data-mv="${i}" data-dir="1" aria-label="Descendre ${esc(p.name)}" ${i<L.length-1?'':'disabled'}>↓</button>`:'')+'</td></tr>'}).join(''):
+      '<tr><td colspan="5">Aucun inscrit pour l\'instant.</td></tr>')+'</tbody>';
+}
+
 /* ---------- chrono (heure du serveur, partagé entre appareils) ---------- */
 let actx=null,lock=null,rangFor=null;
 function beep(){try{if(!actx)return;[0,.45,.9].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.3,actx.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d+.35);o.start(actx.currentTime+d);o.stop(actx.currentTime+d+.4)})}catch(e){}}
@@ -739,6 +869,7 @@ setInterval(tick,250);
 /* ---------- rendu ---------- */
 function render(){
   renderWho();applyRO();renderHeader();
+  document.body.classList.toggle('defi',isDefi());
   if(!S){showNet();return}
   const se=S.settings,ed=ED();
   const lk=lockedElsewhere();$('#lockNote').hidden=!lk;
@@ -773,10 +904,11 @@ function render(){
   $('#rest').innerHTML=(waiting.length?`<div class="rest"><strong>${r?'En attente':'Au repos'} :</strong> ${canSwap?'<br>'+waiting.map(id=>`<span class="pl" data-pid="${esc(id)}">${esc(name(id))}</span>`).join(''):waiting.map(id=>esc(name(id))).join(', ')} ${canSwap?'':'<span class="note">— prioritaires au prochain tirage</span>'}</div>`:'')+
     (canSwap?'<p class="note">Remplacer un joueur : touchez son nom, puis celui de son remplaçant, sur un autre terrain ou en attente.</p>':'');
   $('#saveNote').textContent=API?'Le tournoi est enregistré sur le serveur et partagé entre tous les appareils. Copiez une sauvegarde avant de tout effacer.':'Le tournoi est enregistré dans ce navigateur. Pour le transférer, copiez la sauvegarde puis collez-la de l\'autre côté.';
-  renderRank();renderPlayers();renderHist();tick();showNet();
+  renderRank();renderPlayers();renderHist();renderDefis();tick();showNet();
 }
 let sortBy='total';
 function renderRank(){
+  if(isDefi())return renderLadder();
   const {st}=stats(),mineIds=myIds();
   const P=isPairs();$('#rankTitle').textContent=P?'Classement des paires':'Classement individuel';
   const rows=P?pairRows(S).map(r=>({...r,me:r.ids.some(id=>mineIds.includes(id))})):S.players.map(p=>({...st[p.id],name:p.name,active:p.active,me:mineIds.includes(p.id)})).sort(sorter(sortBy));
@@ -790,10 +922,12 @@ function renderPlayers(){
   $('#plist').innerHTML=S.players.length?S.players.map(p=>`<li class="${p.active?'':'off'}"><label><input type="checkbox" class="chk" data-act="${p.id}" ${p.active?'checked':''} ${ed?'':'disabled'}><span>${esc(p.name)}${p.category?' <span class="note">'+esc(p.category)+'</span>':''}${!p.rid&&ed?' <span class="note">(invité)</span>':''}</span></label>${ed?`${!p.rid?`<button class="del" style="color:var(--court)" data-fiche="${p.id}">Créer la fiche</button>`:''}${!p.rid?`<button class="del" data-ren="${p.id}">Renommer</button>`:''}<button class="del" data-del="${p.id}" aria-label="Supprimer ${esc(p.name)}">✕</button>`:''}</li>`).join(''):'<li><label>Aucun inscrit.</label></li>';
   for(const [id,k] of [['#sName','name'],['#sCourts','courts'],['#sDur','duration'],['#sBonus','bonus'],['#sTie','tie']]){const el=$(id);if(document.activeElement!==el)el.value=se[k];el.disabled=!ed}
   $('#sFill').value=fillOn()?'yes':'no';$('#sFill').disabled=!ed;renderCourtNames();
-  $('#sFmt').value=fmtOf(se);$('#sFmt').disabled=!ed;$('#fillRow').hidden=fmtOf(se)!=='melee';
+  $('#sFmt').value=fmtOf(se);$('#sFmt').disabled=!ed;
+  {const el=$('#sRange');if(document.activeElement!==el)el.value=dRange();el.disabled=!ed}$('#fillRow').hidden=fmtOf(se)!=='melee';
   $('#fmtHelp').textContent={melee:'Double en mêlée : les partenaires sont tirés au sort à chaque tour, en évitant de rejouer avec le même partenaire ou contre les mêmes adversaires. Classement individuel.',
     paires:'Double à paires fixes : formez les paires dans l\'onglet Inscrits. Chaque tour oppose des paires qui ne se sont pas encore rencontrées. Classement par paire.',
-    simple:'Simple : 1 contre 1, en évitant les mêmes adversaires. Classement individuel.'}[fmtOf(se)]+' Ceux qui ont le moins joué passent en priorité.';
+    simple:'Simple : 1 contre 1, en évitant les mêmes adversaires. Classement individuel.',
+    defi:'Défis : pas de tours. Chaque inscrit défie en simple un joueur mieux classé (jusqu\'à '+dRange()+' rang'+(dRange()>1?'s':'')+' au-dessus) et prend sa place s\'il gagne. Le classement de départ suit l\'ordre des inscriptions ; réglez-le dans l\'onglet Classement.'}[fmtOf(se)]+(fmtOf(se)==='defi'?'':' Ceux qui ont le moins joué passent en priorité.');
   renderPairs();
   if(ed&&curView()==='joueurs')renderPicker();
 }
@@ -805,7 +939,7 @@ function renderHist(){
 }
 
 /* ---------- tournois ---------- */
-const summary=(id,d)=>{const r=d&&Array.isArray(d.rounds)?d.rounds:[],l=r[r.length-1];return {id,format:(d&&d.settings&&d.settings.format)||'double',name:(d&&d.settings&&d.settings.name)||'Tournoi',players:d&&Array.isArray(d.players)?d.players.length:0,rounds:r.filter(x=>x.done).length,live:!!(l&&!l.done),updated:(d&&d.updated)||0}};
+const summary=(id,d)=>{const r=d&&Array.isArray(d.rounds)?d.rounds:[],l=r[r.length-1],df=d&&Array.isArray(d.defis)?d.defis:[];return {id,format:(d&&d.settings&&d.settings.format)||'double',name:(d&&d.settings&&d.settings.name)||'Tournoi',players:d&&Array.isArray(d.players)?d.players.length:0,rounds:r.filter(x=>x.done).length+df.filter(x=>x&&x.done).length,live:!!(l&&!l.done)||df.some(x=>x&&!x.done),updated:(d&&d.updated)||0}};
 function srvError(e){
   if(!e||!e.status)return 'Le serveur ne répond pas : vérifiez la connexion internet, ou que les fichiers sont bien en ligne à cette adresse.';
   if(e.status===404)return 'Le fichier de l\'API est introuvable (erreur 404) : vérifiez que '+(API_REL==='api.php'?'api.php et api-core.php sont':'l\'application Node.js est')+' bien déposés à côté de la page.';
@@ -867,8 +1001,8 @@ async function renderList(){
 function renderListItems(L,offlineOnly){
   const ed=canEdit&&!offlineOnly;
   $('#tTitle').textContent=isPlayer()?'Mes tournois':'Tournois';$('#navT').textContent=isPlayer()?'Mes tournois':'Tournois';
-  $('#tlist').innerHTML=L.length?L.map(t=>`<li class="${t.id===TID?'cur':''}"><div><div class="nm">${esc(t.name)}${t.local?'<span class="bd" style="background:var(--acc)">Sur cet appareil</span>':''}${t.live?'<span class="bd">Tour en cours</span>':''}${t.id===TID?'<span class="bd cur">Ouvert</span>':''}</div>
-    <div class="note" style="margin:4px 0 0">${FMT_SHORT[t.format]||'Mêlée'} · ${t.players} inscrit${t.players>1?'s':''} · ${t.rounds} tour${t.rounds>1?'s':''} joué${t.rounds>1?'s':''}${t.updated?' · modifié le '+esc(fmtDate(t.updated)):''}</div></div>
+  $('#tlist').innerHTML=L.length?L.map(t=>`<li class="${t.id===TID?'cur':''}"><div><div class="nm">${esc(t.name)}${t.local?'<span class="bd" style="background:var(--acc)">Sur cet appareil</span>':''}${t.live?'<span class="bd">'+(t.format==='defi'?'Défi en cours':'Tour en cours')+'</span>':''}${t.id===TID?'<span class="bd cur">Ouvert</span>':''}</div>
+    <div class="note" style="margin:4px 0 0">${FMT_SHORT[t.format]||'Mêlée'} · ${t.players} inscrit${t.players>1?'s':''} · ${t.rounds} ${t.format==='defi'?'défi':'tour'}${t.rounds>1?'s':''} joué${t.rounds>1?'s':''}${t.updated?' · modifié le '+esc(fmtDate(t.updated)):''}</div></div>
     <div class="bar"><button class="pri" data-open="${esc(t.id)}">${t.id===TID?'Revenir au tournoi':'Ouvrir'}</button><button class="ghost" data-rank="${esc(t.id)}">Classement</button><button class="ghost" data-exp="${esc(t.id)}">Exporter</button>${API?`<button class="ghost" data-link="${esc(t.id)}">Copier le lien</button>`:''}${ed?`<button class="del" data-rm="${esc(t.id)}">Supprimer</button>`:''}</div></li>`).join(''):
     `<li>${offlineOnly?'Hors connexion.':ed?'Aucun tournoi pour l\'instant : créez le premier avec le formulaire.':isPlayer()?'Vous n\'êtes inscrit à aucun tournoi pour l\'instant.':'Aucun tournoi pour l\'instant.'}</li>`;
   if(offlineOnly){$('#tlist').insertAdjacentHTML('afterbegin','<li><p class="note" style="margin:0">Pas de connexion : seuls les tournois gérés sur cet appareil sont affichés.</p></li>');return}
@@ -934,6 +1068,7 @@ const csvCell=v=>{v=String(v??'');return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'
 const toCsv=rows=>'\ufeff'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n');
 function rankRows(T){
   if(fmtOf(T.settings)==='paires')return pairRows(T);
+  if(fmtOf(T.settings)==='defi'){const {st}=stats(T);return ladder(T).map(id=>({...st[id],name:(T.players.find(p=>p.id===id)||{name:'?'}).name}))}
   const {st}=stats(T);
   return T.players.map(p=>({...st[p.id],name:p.name})).sort((a,b)=>b[sortBy]-a[sortBy]||b.wins-a.wins||(b.scored-b.conceded)-(a.scored-a.conceded)||a.name.localeCompare(b.name));
 }
@@ -943,6 +1078,7 @@ function exportRank(){if(!S)return;
 function exportMatches(){if(!S)return;
   const rows=[['Tour','Terrain','Type','Côté 1','Score 1','Score 2','Côté 2','Statut']];
   S.rounds.forEach((r,ri)=>r.matches.forEach((m,mi)=>{const z=m.a.length+m.b.length;rows.push([ri+1,courtLabel(mi),z===4?'Double':z===3?'1 contre 2':'Simple',m.a.map(name).join(' & '),m.sa??'',m.sb??'',m.b.map(name).join(' & '),r.done?'Validé':'En cours'])}));
+  S.defis.forEach(d=>rows.push(['Défi',fmtDate(d.doneAt||d.at),'Simple',name(d.a),d.sa??'',d.sb??'',name(d.b),d.done?'Validé':'En cours']));
   download(fileBase(S.settings.name)+'-matchs-'+dateTag()+'.csv',toCsv(rows),'text/csv;charset=utf-8')}
 function exportJson(){if(!S)return;download(fileBase(S.settings.name)+'-'+dateTag()+'.json',JSON.stringify(S,null,1),'application/json')}
 $('#rCsv').onclick=exportRank;$('#xRank').onclick=exportRank;$('#xMatch').onclick=exportMatches;$('#xJson').onclick=exportJson;
@@ -996,11 +1132,12 @@ const ED=()=>!!S&&(isLocalT(TID)||(canEdit&&!lockedElsewhere()));
 function applyRO(){const v=curView();document.body.classList.toggle('ro',TVIEWS.includes(v)?!ED():!canEdit);document.body.classList.toggle('noadm',!canEdit)}
 function renderHeader(){
   const v=curView(),tv=TVIEWS.includes(v);
+  document.querySelectorAll('.tourTab').forEach(a=>a.textContent=isDefi()?'Défis':'Tours');
   document.body.classList.toggle('hasT',!!S);$('#tnav').hidden=!S;
   $('#navT').textContent=isPlayer()?'Mes tournois':'Tournois';
   if(S&&tv){const se=S.settings;
     $('#title').innerHTML=esc(se.name)+' <span>'+fmtLabel(se)+'</span>';document.title=se.name;
-    $('#rules').textContent=`${se.courts} terrain${se.courts>1?'s':''} · ${se.duration} min · prime +${se.bonus} pts`+(isLocalT(TID)?' · géré sur cet appareil':'')+(S.sample?' · exemple à remplacer':'');
+    $('#rules').textContent=(isDefi()?`Défi jusqu'à ${dRange()} rang${dRange()>1?'s':''} au-dessus · ${openDefis().length} défi${openDefis().length>1?'s':''} en cours`:`${se.courts} terrain${se.courts>1?'s':''} · ${se.duration} min · prime +${se.bonus} pts`)+(isLocalT(TID)?' · géré sur cet appareil':'')+(S.sample?' · exemple à remplacer':'');
     $('#backT').hidden=true;
   }else{
     $('#title').textContent='Tournois de badminton';document.title='Tournois de badminton';
@@ -1292,7 +1429,7 @@ $('#plist').addEventListener('click',async e=>{const d=e.target.dataset;
   if(d.fiche){const p=S.players.find(x=>x.id===d.fiche);if(!p)return;if(!regLoaded)await loadReg();
     const parts=p.name.trim().split(/\s+/),r={id:uid(),first:parts[0]||p.name,last:parts.slice(1).join(' '),gender:'',category:'',nick:uniqueNick(p.name,new Set(REG.players.map(x=>plain(x.nick)))),pin:codesOn()?randPin():''};
     if(await saveReg([...REG.players,r])){p.rid=r.id;p.name=dispName(r);touch();commit();render();toast('Fiche créée dans le référentiel : complétez-la si besoin.')}}
-  if(d.del){const used=S.rounds.some(r=>r.rest.includes(d.del)||r.matches.some(m=>m.a.includes(d.del)||m.b.includes(d.del)));
+  if(d.del){const used=S.rounds.some(r=>r.rest.includes(d.del)||r.matches.some(m=>m.a.includes(d.del)||m.b.includes(d.del)))||(S.defis||[]).some(x=>x.a===d.del||x.b===d.del);
     if(used){S.players.find(p=>p.id===d.del).active=false;toast('Ce joueur a déjà joué : il est marqué absent pour garder ses scores.')}else{S.players=S.players.filter(p=>p.id!==d.del);S.pairs=(S.pairs||[]).filter(p=>!p.includes(d.del))}touch();commit();render()}
   if(d.ren){const li=e.target.closest('li'),sp=li.querySelector('label span'),p=S.players.find(x=>x.id===d.ren);
     sp.innerHTML=`<input value="${esc(p.name)}" style="width:100%" aria-label="Nouveau nom" enterkeyhint="done">`;const i=sp.firstChild;i.onclick=k=>k.preventDefault();i.focus();i.select();
@@ -1301,7 +1438,8 @@ $('#plist').addEventListener('change',e=>{const id=e.target.dataset.act;if(!id)r
 [['#sName','name',v=>v.trim()||'Tournoi de badminton'],['#sDur','duration',v=>Math.max(1,+v||1)],['#sBonus','bonus',v=>Math.max(0,+v||0)],['#sTie','tie',v=>v]].forEach(([id,k,f])=>
   $(id).addEventListener('change',e=>{S.settings[k]=f(e.target.value);if(k==='duration'&&!S.timer.endAt)S.timer.left=S.settings.duration*60000;touch();commit();render()}));
 $('#sFill').onchange=e=>{S.settings.fill=e.target.value;touch();redraw()};
-$('#sFmt').onchange=e=>{S.settings.format=e.target.value;touch();redraw()};
+$('#sFmt').onchange=e=>{S.settings.format=e.target.value;if(isDefi())S.ladder=ladder();touch();redraw()};
+$('#sRange').addEventListener('change',e=>{S.settings.defiRange=Math.min(50,Math.max(1,Math.floor(+e.target.value)||3));touch();commit();render()});
 $('#cMinus').onclick=()=>setCourts(nCourts()-1);
 $('#cPlus').onclick=()=>setCourts(nCourts()+1);
 $('#sCourts').addEventListener('change',e=>setCourts(e.target.value));
@@ -1311,6 +1449,21 @@ const load=t=>{try{const o=JSON.parse(t);if(!o.players||!o.rounds)throw 0;S=norm
 $('#loadJ').onclick=()=>load($('#json').value);
 $('#fileJ').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(load)};
 $('#wipe').onclick=()=>{const b=$('#wipe');if(b.dataset.c){const s=empty();s.settings={...S.settings,name:'Tournoi de badminton'};s.timer.left=S.settings.duration*60000;S=s;commit(true);render();delete b.dataset.c;b.textContent='Tout effacer';toast('Tournoi remis à zéro.')}else{b.dataset.c=1;b.textContent='Confirmer : tout effacer';setTimeout(()=>{delete b.dataset.c;b.textContent='Tout effacer'},4000)}};
+/* ---------- défis : événements ---------- */
+const challenge=id=>{const a=myLadderId();if(a)defiOp('create',{a,b:id})};
+$('#dNew').addEventListener('change',e=>{if(e.target.id==='dA'){renderDefis.a=e.target.value;renderDefis()}});
+$('#dNew').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='dGo'&&$('#dA')&&$('#dB').value)defiOp('create',{a:$('#dA').value,b:$('#dB').value});
+  if(b.dataset.dch)challenge(b.dataset.dch)});
+$('#dOpen').addEventListener('input',e=>{const d=e.target.dataset;if(d.dd)dDraft[d.dd+d.s]=e.target.value});
+$('#dOpen').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.dres){const id=b.dataset.dres,v=k=>{const i=document.querySelector(`#dOpen input[data-dd="${CSS.escape(id)}"][data-s="${k}"]`);return i?i.value:''};defiOp('result',{d:id,sa:v('sa'),sb:v('sb')})}
+  if(b.dataset.dcan){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer l\'annulation';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Annuler le défi'}},4000);return}defiOp('cancel',{d:b.dataset.dcan})}});
+$('#rank').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.dch)challenge(b.dataset.dch);
+  if(b.dataset.mv!=null&&ED()){const L=ladder(),i=+b.dataset.mv,j=i+ +b.dataset.dir;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];S.ladder=L;touch();commit();render()}});
+$('#dShuffle').onclick=()=>{const b=$('#dShuffle');if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer : mélanger';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Mélanger le classement au hasard'}},4000);return}
+  delete b.dataset.c;b.textContent='Mélanger le classement au hasard';S.ladder=shuffle(ladder());touch();commit();render();toast('Classement mélangé.')};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 
 /* ---------- démarrage ---------- */
