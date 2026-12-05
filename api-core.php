@@ -98,7 +98,7 @@ function summary($id, $d) {
     return [
         'id' => $id,
         'name' => isset($d['settings']['name']) ? (string)$d['settings']['name'] : 'Tournoi',
-        'format' => (isset($d['settings']['format']) && $d['settings']['format'] === 'simple') ? 'simple' : 'double',
+        'format' => (isset($d['settings']['format']) && in_array($d['settings']['format'], ['simple', 'paires'], true)) ? $d['settings']['format'] : 'melee',
         'players' => (is_array($d) && isset($d['players']) && is_array($d['players'])) ? count($d['players']) : 0,
         'rounds' => $done,
         'live' => $last !== null && empty($last['done']),
@@ -247,6 +247,7 @@ if ($action === 'score') {
     $next = locked($file, $defT, function ($s) use ($body, $player, $me) {
         $d = $s['data'];
         if (!is_array($d) || !isset($d['rounds']) || !is_array($d['rounds'])) throw new Reply(404, ['error' => 'tournoi']);
+        if (!empty($d['settings']['offline']['since'])) throw new Reply(409, ['error' => 'Le tournoi est géré hors connexion par l\'organisateur : saisie impossible pour l\'instant.', 'version' => $s['version'], 'data' => $d]);
         $ri = count($d['rounds']) - 1;
         if ($ri < 0 || !empty($d['rounds'][$ri]['done']) || (int)($body['round'] ?? -1) !== $ri) throw new Reply(409, ['error' => 'Ce tour est terminé.', 'version' => $s['version'], 'data' => $d]);
         $mi = (int)($body['match'] ?? -1);

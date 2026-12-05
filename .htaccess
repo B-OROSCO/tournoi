@@ -1,6 +1,7 @@
 DirectoryIndex index.html
 AddType application/manifest+json .webmanifest
 AddType image/svg+xml .svg
+AddType text/javascript .js
 <Files "config.php">
   <IfModule mod_authz_core.c>
     Require all denied
@@ -11,7 +12,7 @@ AddType image/svg+xml .svg
   </IfModule>
 </Files>
 <IfModule mod_headers.c>
-  <FilesMatch "\.html$">
+  <FilesMatch "(\.html|sw\.js)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
