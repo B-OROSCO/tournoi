@@ -28,7 +28,9 @@ Menu
   Inscrits (inscriptions, paires) et Règles (format, terrains, prime, données, hors connexion).
 
 Formats
-  Double en mêlée : partenaires tirés au sort à chaque tour, classement individuel.
+  Mêlée : matchs tirés au sort à chaque tour, classement individuel. Au choix (Règles, ou à côté
+    du nombre de terrains) : simples et doubles (chaque terrain reçoit un double, ou un simple s'il
+    manque des joueurs), doubles seulement, simples seulement, ou simples, doubles et 1 contre 2.
   Double à paires fixes : formez les paires dans Inscrits (à la main ou « Compléter au hasard »),
     chaque tour oppose des paires qui ne se sont pas encore rencontrées, classement par paire.
   Simple : 1 contre 1.
