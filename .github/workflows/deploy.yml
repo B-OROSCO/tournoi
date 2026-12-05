@@ -18,13 +18,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Le dossier cible doit finir par « / » : on l'ajoute s'il manque.
+      - name: Dossier cible
+        id: cible
+        run: |
+          dir="${FTP_SERVER_DIR%/}/"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "Envoi vers : $dir"
+        env:
+          FTP_SERVER_DIR: ${{ vars.FTP_SERVER_DIR }}
+
       - name: Envoi FTP vers LWS
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ vars.FTP_SERVER_DIR }}
+          server-dir: ${{ steps.cible.outputs.dir }}
           # Jamais envoyés ni supprimés sur le serveur :
           # le config.php en ligne (code organisateur) et les données des tournois.
           exclude: |
