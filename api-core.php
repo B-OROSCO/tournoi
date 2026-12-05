@@ -1,0 +1,289 @@
+<?php
+/*
+ * Tournois de badminton — API PHP (chargée par api.php après vérification de l'hébergement).
+ *   data/tournois/<id>.json   un fichier par tournoi
+ *   data/joueurs.json         le référentiel des joueurs (codes personnels hachés)
+ *   data/corbeille/           les tournois supprimés
+ * Rôles : admin (code organisateur), joueur (pseudo + code personnel), public (lecture seule, si autorisé).
+ *
+ * GET  ?list=1                      liste des tournois (un joueur ne voit que les siens)
+ * GET  ?t=<id>[&since=N]            un tournoi
+ * POST ?t=<id> {base,data}          enregistre un tournoi (admin)
+ * POST ?t=<id>&action=score {round,match,sa,sb}   score d'un match du tour en cours (admin, ou joueur sur son match)
+ * POST ?t=<id>&action=delete        met le tournoi à la corbeille (admin)
+ * GET  ?reg=1                       référentiel (admin) ou sa propre fiche (joueur)
+ * POST ?reg=1 {base,players}        enregistre le référentiel (admin)
+ * POST ?reg=1&action=code {id}      crée un nouveau code personnel (admin) ; action=nocode le retire
+ */
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+
+$ADMIN_PIN = '';
+$PUBLIC_READ = false;
+if (is_file(__DIR__ . '/config.php')) require __DIR__ . '/config.php';
+$ADMIN_PIN = trim((string)$ADMIN_PIN);
+$PUBLIC_READ = (bool)$PUBLIC_READ;
+
+$dir = __DIR__ . '/data';
+$tdir = $dir . '/tournois';
+$regFile = $dir . '/joueurs.json';
+$failFile = $dir . '/echecs.json';
+$MAXF = 8; $LOCK = 15 * 60 * 1000; /* 8 essais ratés = pseudo bloqué 15 minutes */
+$AUTH = ['role' => 'anon', 'me' => null, 'failed' => false];
+
+function nowMs() { return (int)round(microtime(true) * 1000); }
+/* mbstring est parfois absent sur les hébergements mutualisés : repli sans extension */
+function lower($s) { $s = trim((string)$s); return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8') : strtolower($s); }
+function clip($s, $n = 60) {
+    $s = trim((string)$s);
+    if (function_exists('mb_substr')) return mb_substr($s, 0, $n, 'UTF-8');
+    return preg_match_all('/./us', $s, $m) ? implode('', array_slice($m[0], 0, $n)) : substr($s, 0, $n);
+}
+function validId($id) { return is_string($id) && preg_match('/^[a-z0-9][a-z0-9-]{0,47}$/', $id); }
+function codeHash($salt, $code) { return hash('sha256', $salt . ':' . lower($code)); }
+function pubMe($p) { return $p ? ['id' => $p['id'], 'nick' => $p['nick'] ?? '', 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? ''] : null; }
+
+function out($code, $obj) {
+    global $ADMIN_PIN, $PUBLIC_READ, $AUTH;
+    if (!empty($AUTH['failed'])) usleep(400000); /* ralentit les essais de code */
+    if (!empty($AUTH['locked'])) $obj = ['locked' => true, 'error' => 'Trop d\'essais : ce pseudo est bloqué 15 minutes.'] + $obj;
+    $obj += ['now' => nowMs(), 'role' => $AUTH['role'], 'me' => pubMe($AUTH['me']), 'adminCodeSet' => $ADMIN_PIN !== '', 'publicRead' => $PUBLIC_READ];
+    http_response_code($code);
+    echo json_encode($obj, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+function readJson($file, $def) {
+    $raw = @file_get_contents($file);
+    $j = $raw ? json_decode($raw, true) : null;
+    return (is_array($j) && isset($j['version'])) ? $j : $def;
+}
+/* Lecture-modification-écriture sous verrou exclusif. $fn reçoit le contenu et renvoie le nouveau (ou null pour ne rien écrire). */
+function locked($file, $def, $fn) {
+    $fp = @fopen($file, 'c+');
+    if (!$fp) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
+    flock($fp, LOCK_EX);
+    $raw = stream_get_contents($fp);
+    $cur = $raw ? json_decode($raw, true) : null;
+    if (!is_array($cur) || !isset($cur['version'])) $cur = $def;
+    try { $next = $fn($cur); }
+    catch (Exception $e) { flock($fp, LOCK_UN); fclose($fp); throw $e; }
+    if ($next !== null) {
+        $json = json_encode($next, JSON_UNESCAPED_UNICODE);
+        if ($json === false) { flock($fp, LOCK_UN); fclose($fp); out(400, ['error' => 'encodage']); }
+        ftruncate($fp, 0); rewind($fp); fwrite($fp, $json); fflush($fp);
+    }
+    flock($fp, LOCK_UN); fclose($fp);
+    return $next;
+}
+class Reply extends Exception { public $c; public $o; function __construct($c, $o) { parent::__construct(''); $this->c = $c; $this->o = $o; } }
+function sanitizeReg($players, $withCode) {
+    $o = [];
+    foreach ($players as $p) {
+        $x = ['id' => $p['id'], 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'nick' => $p['nick'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? ''];
+        if ($withCode) { $x['pin'] = $p['pin'] ?? ''; $x['hasCode'] = !empty($p['pin']) || !empty($p['hash']); }
+        $o[] = $x;
+    }
+    return $o;
+}
+function isIn($d, $me) {
+    if (!$me || !is_array($d) || !isset($d['players']) || !is_array($d['players'])) return false;
+    foreach ($d['players'] as $p) if (is_array($p) && ($p['rid'] ?? null) === $me['id']) return true;
+    return false;
+}
+function summary($id, $d) {
+    $r = (is_array($d) && isset($d['rounds']) && is_array($d['rounds'])) ? $d['rounds'] : [];
+    $last = $r ? $r[count($r) - 1] : null;
+    $done = 0; foreach ($r as $x) if (!empty($x['done'])) $done++;
+    return [
+        'id' => $id,
+        'name' => isset($d['settings']['name']) ? (string)$d['settings']['name'] : 'Tournoi',
+        'format' => (isset($d['settings']['format']) && $d['settings']['format'] === 'simple') ? 'simple' : 'double',
+        'players' => (is_array($d) && isset($d['players']) && is_array($d['players'])) ? count($d['players']) : 0,
+        'rounds' => $done,
+        'live' => $last !== null && empty($last['done']),
+        'updated' => isset($d['updated']) ? (int)$d['updated'] : 0,
+    ];
+}
+
+if (!is_dir($tdir) && !@mkdir($tdir, 0755, true)) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
+if (is_file($dir . '/tournoi.json') && !glob($tdir . '/*.json')) @rename($dir . '/tournoi.json', $tdir . '/principal.json');
+
+/* ---------- identité ---------- */
+$pin = (string)($_SERVER['HTTP_X_PIN'] ?? '');
+$nick = rawurldecode((string)($_SERVER['HTTP_X_PLAYER'] ?? ''));
+$code = (string)($_SERVER['HTTP_X_CODE'] ?? '');
+$fallback = $PUBLIC_READ ? 'public' : 'anon';
+if ($ADMIN_PIN !== '' && $pin !== '' && hash_equals($ADMIN_PIN, $pin)) {
+    $AUTH = ['role' => 'admin', 'me' => null, 'failed' => false];
+} elseif ($nick !== '' && $code !== '') {
+    $k = lower($nick);
+    $fails = @json_decode((string)@file_get_contents($failFile), true); if (!is_array($fails)) $fails = [];
+    $f = $fails[$k] ?? null; $t = nowMs();
+    $deny2 = ['role' => $ADMIN_PIN === '' ? 'admin' : $fallback, 'me' => null, 'failed' => true];
+    if ($f && $f['n'] >= $MAXF && $t - $f['t'] < $LOCK) {
+        $AUTH = $deny2 + ['locked' => true];
+    } else {
+        $found = null;
+        foreach (readJson($regFile, ['version' => 0, 'players' => []])['players'] as $p) {
+            if (($p['nick'] ?? '') !== '' && lower($p['nick']) === $k) { $found = $p; break; }
+        }
+        $ok = $found && ((!empty($found['pin']) && hash_equals((string)$found['pin'], trim($code)))
+            || (!empty($found['hash']) && hash_equals($found['hash'], codeHash($found['salt'] ?? '', $code))));
+        if ($ok) {
+            $AUTH = ['role' => 'player', 'me' => $found, 'failed' => false];
+            if ($f) { unset($fails[$k]); @file_put_contents($failFile, json_encode($fails), LOCK_EX); }
+        } else {
+            if ($found) { $fails[$k] = ['n' => (($f && $t - $f['t'] < $LOCK) ? $f['n'] : 0) + 1, 't' => $t]; @file_put_contents($failFile, json_encode($fails), LOCK_EX); }
+            $AUTH = $deny2;
+        }
+    }
+} elseif ($ADMIN_PIN === '') {
+    $AUTH = ['role' => 'admin', 'me' => null, 'failed' => false];
+} else {
+    $AUTH = ['role' => $fallback, 'me' => null, 'failed' => $pin !== ''];
+}
+$admin = $AUTH['role'] === 'admin';
+$player = $AUTH['role'] === 'player';
+$canRead = $admin || $player || $AUTH['role'] === 'public';
+$deny = function () use ($AUTH) { out(($AUTH['role'] === 'anon' || $AUTH['failed']) ? 401 : 403, ['error' => 'admin']); };
+
+$method = $_SERVER['REQUEST_METHOD'];
+if ($method !== 'GET' && $method !== 'POST') out(405, ['error' => 'méthode']);
+$body = null;
+if ($method === 'POST') {
+    $raw = file_get_contents('php://input');
+    if (strlen($raw) > 2 * 1024 * 1024) out(413, ['error' => 'trop gros']);
+    $body = $raw === '' ? [] : json_decode($raw, true);
+    if (!is_array($body)) out(400, ['error' => 'json']);
+}
+$action = (string)($_GET['action'] ?? '');
+
+try {
+/* ---------- référentiel ---------- */
+if (isset($_GET['reg'])) {
+    $def = ['version' => 0, 'players' => []];
+    if ($method === 'GET') {
+        if ($admin) { $r = readJson($regFile, $def); out(200, ['version' => $r['version'], 'players' => sanitizeReg($r['players'], true)]); }
+        if ($player) out(200, ['version' => 0, 'players' => sanitizeReg([$AUTH['me']], false)]);
+        out(401, ['error' => 'connexion']);
+    }
+    if (!$admin) $deny();
+    if ($action === 'code' || $action === 'nocode') {
+        $newCode = null;
+        $r = locked($regFile, $def, function ($r) use ($action, $body, &$newCode) {
+            $i = null;
+            foreach ($r['players'] as $k => $p) if ($p['id'] === ($body['id'] ?? null)) $i = $k;
+            if ($i === null) throw new Reply(404, ['error' => 'joueur']);
+            if ($action === 'code') {
+                if (($r['players'][$i]['nick'] ?? '') === '') throw new Reply(400, ['error' => 'Un pseudo est nécessaire pour se connecter.']);
+                $newCode = str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+                $r['players'][$i]['pin'] = $newCode;
+                unset($r['players'][$i]['salt'], $r['players'][$i]['hash']);
+            } else { unset($r['players'][$i]['pin'], $r['players'][$i]['salt'], $r['players'][$i]['hash']); }
+            $r['version']++;
+            return $r;
+        });
+        out(200, ['version' => $r['version'], 'code' => $newCode, 'players' => sanitizeReg($r['players'], true)]);
+    }
+    if (!isset($body['players']) || !is_array($body['players'])) out(400, ['error' => 'données']);
+    $r = locked($regFile, $def, function ($r) use ($body) {
+        if ((int)($body['base'] ?? -1) !== (int)$r['version']) throw new Reply(409, ['version' => $r['version'], 'players' => sanitizeReg($r['players'], true)]);
+        $old = []; foreach ($r['players'] as $p) $old[$p['id']] = $p;
+        $seen = []; $nicks = []; $outp = [];
+        foreach ($body['players'] as $p) {
+            $id = is_array($p) ? (string)($p['id'] ?? '') : '';
+            if (!validId($id) || isset($seen[$id])) throw new Reply(400, ['error' => 'identifiant de joueur invalide']);
+            $seen[$id] = 1;
+            $o = ['id' => $id, 'first' => clip($p['first'] ?? ''), 'last' => clip($p['last'] ?? ''), 'nick' => lower(clip($p['nick'] ?? '', 40)), 'gender' => clip($p['gender'] ?? '', 20), 'category' => clip($p['category'] ?? '', 40)];
+            $pin = isset($p['pin']) ? (string)$p['pin'] : null;
+            if ($pin !== null && $pin !== '' && !preg_match('/^\d{4}$/', $pin)) throw new Reply(400, ['error' => 'Le code PIN doit faire 4 chiffres.']);
+            if ($pin !== null && $pin !== '') $o['pin'] = $pin;
+            if ($o['first'] === '' && $o['last'] === '' && $o['nick'] === '') throw new Reply(400, ['error' => 'joueur sans nom']);
+            if ($o['nick'] !== '') { $k = lower($o['nick']); if (isset($nicks[$k])) throw new Reply(400, ['error' => 'Pseudo en double : ' . $o['nick']]); $nicks[$k] = 1; }
+            $prev = $old[$id] ?? null;
+            if (empty($o['pin']) && $pin === null && $prev && !empty($prev['pin'])) $o['pin'] = $prev['pin'];
+            if (empty($o['pin']) && $prev && !empty($prev['hash']) && $o['nick'] !== '' && lower($prev['nick'] ?? '') === lower($o['nick'])) { $o['salt'] = $prev['salt']; $o['hash'] = $prev['hash']; }
+            $outp[] = $o;
+        }
+        return ['version' => $r['version'] + 1, 'players' => $outp];
+    });
+    out(200, ['version' => $r['version'], 'players' => sanitizeReg($r['players'], true)]);
+}
+
+/* ---------- liste ---------- */
+if ($method === 'GET' && isset($_GET['list'])) {
+    if (!$canRead) out(401, ['error' => 'connexion']);
+    $list = [];
+    foreach (glob($tdir . '/*.json') ?: [] as $f) {
+        $id = basename($f, '.json');
+        if (!validId($id)) continue;
+        $d = readJson($f, ['version' => 0, 'data' => null])['data'];
+        if ($player && !isIn($d, $AUTH['me'])) continue;
+        $list[] = summary($id, $d);
+    }
+    usort($list, function ($a, $b) { return $b['updated'] <=> $a['updated']; });
+    out(200, ['list' => $list]);
+}
+
+/* ---------- un tournoi ---------- */
+$id = (string)($_GET['t'] ?? '');
+if (!validId($id)) out(400, ['error' => 'tournoi']);
+if (!$canRead) out(401, ['error' => 'connexion']);
+$file = $tdir . '/' . $id . '.json';
+$defT = ['version' => 0, 'data' => null];
+
+if ($method === 'GET') {
+    $cur = readJson($file, $defT);
+    if ($player && $cur['data'] && !isIn($cur['data'], $AUTH['me'])) out(403, ['error' => 'pas votre tournoi']);
+    $same = isset($_GET['since']) && (int)$_GET['since'] === (int)$cur['version'];
+    out(200, ['version' => (int)$cur['version'], 'data' => $same ? null : $cur['data']]);
+}
+
+if ($action === 'score') {
+    if (!$admin && !$player) out(401, ['error' => 'connexion']);
+    if (!is_file($file)) out(404, ['error' => 'tournoi']);
+    $me = $AUTH['me'];
+    $next = locked($file, $defT, function ($s) use ($body, $player, $me) {
+        $d = $s['data'];
+        if (!is_array($d) || !isset($d['rounds']) || !is_array($d['rounds'])) throw new Reply(404, ['error' => 'tournoi']);
+        $ri = count($d['rounds']) - 1;
+        if ($ri < 0 || !empty($d['rounds'][$ri]['done']) || (int)($body['round'] ?? -1) !== $ri) throw new Reply(409, ['error' => 'Ce tour est terminé.', 'version' => $s['version'], 'data' => $d]);
+        $mi = (int)($body['match'] ?? -1);
+        if (!isset($d['rounds'][$ri]['matches'][$mi])) throw new Reply(400, ['error' => 'match']);
+        $m = &$d['rounds'][$ri]['matches'][$mi];
+        if ($player) {
+            $mine = [];
+            foreach ($d['players'] as $p) if (is_array($p) && ($p['rid'] ?? null) === $me['id']) $mine[] = $p['id'];
+            if (!array_intersect(array_merge($m['a'] ?? [], $m['b'] ?? []), $mine)) throw new Reply(403, ['error' => 'Ce n\'est pas votre match.']);
+            $m['by'] = $me['nick'];
+        }
+        $val = function ($v) { return ($v === null || $v === '') ? null : max(0, min(999, (int)round((float)$v))); };
+        if (array_key_exists('sa', $body)) $m['sa'] = $val($body['sa']);
+        if (array_key_exists('sb', $body)) $m['sb'] = $val($body['sb']);
+        unset($m);
+        $d['updated'] = nowMs();
+        return ['version' => $s['version'] + 1, 'data' => $d];
+    });
+    out(200, ['version' => $next['version'], 'data' => $next['data']]);
+}
+
+if (!$admin) $deny();
+
+if ($action === 'delete') {
+    if (is_file($file)) {
+        $trash = $dir . '/corbeille';
+        if (!is_dir($trash)) @mkdir($trash, 0755, true);
+        if (!@rename($file, $trash . '/' . $id . '-' . nowMs() . '.json')) out(500, ['error' => 'suppression impossible']);
+    }
+    out(200, ['ok' => true]);
+}
+
+if (!isset($body['data']) || !is_array($body['data']) || !isset($body['data']['players']) || !is_array($body['data']['players'])) out(400, ['error' => 'données']);
+$next = locked($file, $defT, function ($s) use ($body) {
+    if ((int)($body['base'] ?? -1) !== (int)$s['version']) throw new Reply(409, ['version' => $s['version'], 'data' => $s['data']]);
+    return ['version' => $s['version'] + 1, 'data' => $body['data']];
+});
+out(200, ['version' => $next['version']]);
+
+} catch (Reply $r) { out($r->c, $r->o); }

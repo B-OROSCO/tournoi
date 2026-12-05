@@ -1,0 +1,9 @@
+# Code organisateur : ne jamais publier (copier config.example.php en config.php)
+config.php
+
+# Données des tournois et des joueurs (générées sur le serveur)
+data/*
+!data/.htaccess
+!data/index.html
+
+.DS_Store

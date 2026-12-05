@@ -1,0 +1,87 @@
+TOURNOI DE BADMINTON — VERSION PHP (hébergement LWS mutualisé, formule domaine incluse)
+=====================================================================================
+
+Contenu
+  index.html            la page (téléphone et ordinateur)
+  api.php, api-core.php l'API du serveur (les deux fichiers sont nécessaires)
+  config.php            code organisateur (facultatif)
+  data/                 les tournois y sont enregistrés (un fichier par tournoi dans data/tournois/),
+                        inaccessible depuis le web ; un tournoi supprimé va dans data/corbeille/
+  .htaccess             réglages Apache (protection de config.php)
+  manifest.webmanifest, icon.svg   pour « Ajouter à l'écran d'accueil »
+
+Installation
+  1. Dans le panneau LWS, ouvrez le Gestionnaire de fichiers (ou connectez-vous en FTP).
+  2. Déposez tout le contenu du dossier dans www/ (ou public_html/), ou dans un
+     sous-dossier, par exemple www/tournoi/ pour l'adresse https://votre-domaine.fr/tournoi/
+     Pensez aux fichiers cachés (.htaccess) : activez leur affichage dans votre logiciel FTP.
+  3. Ouvrez l'adresse dans un navigateur : le bandeau doit afficher « Synchronisé ».
+     Si un message d'écriture apparaît, donnez les droits 755 au dossier data/.
+
+Code organisateur et lecture publique (config.php)
+  $ADMIN_PIN = '4821';     code de l'organisateur (obligatoire pour activer les comptes joueurs)
+  $PUBLIC_READ = false;    true = les spectateurs voient tous les tournois sans se connecter
+Référentiel des joueurs et rôles
+  Rôle organisateur (administrateur) : bouton « Se connecter » > Organisateur > code organisateur.
+    Gère le référentiel, les tournois, les tours, les scores et les codes des joueurs.
+  Rôle joueur : bouton « Se connecter » > Joueur > pseudo + code PIN à 4 chiffres.
+    Ne voit que les tournois où il est inscrit et ne peut saisir que le score de son propre match
+    (le serveur le vérifie). Le classement indique sa ligne « (vous) ».
+  Référentiel (onglet Tournois > « Référentiel des joueurs ») : prénom, nom, genre, catégorie, pseudo.
+    Ajout un par un ou import d'une liste copiée depuis Excel (Prénom;Nom;Genre;Catégorie;Pseudo;PIN).
+    Les pseudos sont enregistrés en minuscules et affichés dans les tournois avec une majuscule
+    (« evam » -> « Evam »). Le code PIN (4 chiffres) est visible et modifiable par l'organisateur
+    (« Modifier » > Code PIN, bouton « Générer ») ; il est créé automatiquement s'il est laissé vide.
+    « Copier l'accès » prépare un message (adresse, pseudo, PIN) à envoyer au joueur.
+    Sécurité : après 8 essais ratés, le pseudo est bloqué 15 minutes.
+  Inscriptions : onglet Inscrits > « Ajouter depuis le référentiel » (recherche, filtres genre et
+    catégorie, « Ajouter tous les résultats »). Un invité hors référentiel reste possible ;
+    « Créer la fiche » le rattache au référentiel.
+  Les PIN sont enregistrés dans data/joueurs.json (dossier protégé, jamais servi au navigateur).
+  Les anciens codes à 6 caractères restent valides tant qu'aucun PIN n'est défini.
+
+  IMPORTANT : sans code organisateur, tout le monde est administrateur. Définissez-le avant la mise
+  en ligne. Par défaut, il faut se connecter pour voir les tournois ; pour laisser les spectateurs
+  les consulter sans compte, activez la lecture publique (voir ci-dessous).
+
+
+Mise à jour
+  Remplacez index.html et api.php, sans écraser le dossier data/ (il contient les tournois
+  et le référentiel). Ajoutez la ligne $PUBLIC_READ dans votre config.php si elle manque.
+
+Tournois en simple
+  À la création (ou dans « Inscrits & règles ») choisissez le format « Simple » : chaque terrain
+  accueille un match 1 contre 1 ; s'il y a un nombre impair de présents, un joueur est au repos.
+
+Pendant un tour (organisateur)
+  Remplacer un joueur : touchez son nom sur un terrain, puis celui de son remplaçant, sur un autre
+  terrain (échange) ou dans la liste « En attente » (joueurs au repos et inscrits arrivés après le
+  tirage). Le joueur remplacé passe en attente.
+  Noms des terrains : Inscrits & règles > « Noms des terrains » (propres à chaque tournoi), repris
+  sur les terrains et dans l'export des matchs.
+
+Exports en fichier
+  Onglet Historique > « Exporter en fichier » : classement et matchs en .csv (Excel, LibreOffice,
+  Google Sheets) et tournoi complet en .json.
+  Import : onglet Tournois > « Importer un tournoi (.json) » (plusieurs fichiers possibles). Accepte
+  les fichiers exportés et ceux du dossier data/tournois/ du serveur ; un nom déjà pris reçoit
+  « (importé) ».
+  Onglet Tournois > bouton « Exporter » sur chaque tournoi : fichier .json du tournoi complet.
+  Onglet « Hall of Fame » : classement cumulé des tournois cochés, « Exporter (.csv) ».
+  Les joueurs du référentiel sont reconnus d'un tournoi à l'autre.
+
+Sauvegarde
+  Onglet Historique > « Copier la sauvegarde », ou téléchargez le dossier data/ en FTP.
+
+Plusieurs tournois
+  Onglet « Tournois » : créer (en reprenant éventuellement les inscrits et les règles d'un autre),
+  ouvrir, copier le lien à partager aux joueurs, supprimer. Un tournoi supprimé peut être
+  récupéré : remettez son fichier de data/corbeille/ dans data/tournois/ en retirant la date du nom.
+  Le tournoi de l'ancienne version est repris automatiquement sous le nom « principal ».
+
+En cas de problème (« Liste des tournois indisponible »)
+  1. Ouvrez  https://votre-domaine.fr/chemin/api.php?diag=1  : chaque ligne doit être « OK ».
+  2. Version de PHP trop ancienne : panneau LWS > Gestion PHP > choisissez PHP 8.x (ou 7.4 minimum).
+  3. Dossier data non accessible en écriture : droits 755 sur data/ (et data/tournois/).
+  4. Erreur 404 : api.php et api-core.php doivent être dans le même dossier que index.html.
+  La page affiche maintenant le message exact renvoyé par le serveur.
