@@ -25,6 +25,7 @@ $PUBLIC_READ = false;
 if (is_file(__DIR__ . '/config.php')) require __DIR__ . '/config.php';
 $ADMIN_PIN = trim((string)$ADMIN_PIN);
 $PUBLIC_READ = (bool)$PUBLIC_READ;
+if (!isset($MAIL_FROM)) $MAIL_FROM = '';
 
 $dir = __DIR__ . '/data';
 $tdir = $dir . '/tournois';
@@ -81,7 +82,7 @@ class Reply extends Exception { public $c; public $o; function __construct($c, $
 function sanitizeReg($players, $withCode) {
     $o = [];
     foreach ($players as $p) {
-        $x = ['id' => $p['id'], 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'nick' => $p['nick'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? ''];
+        $x = ['id' => $p['id'], 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'nick' => $p['nick'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'email' => $p['email'] ?? ''];
         if ($withCode) { $x['pin'] = $p['pin'] ?? ''; $x['hasCode'] = !empty($p['pin']) || !empty($p['hash']); }
         $o[] = $x;
     }
@@ -148,6 +149,39 @@ function defiSets($raw, $d) {
         $sets[] = [$x, $y]; if ($x > $y) $wa++; else $wb++;
     }
     return ['sets' => $sets, 'sa' => $wa, 'sb' => $wb];
+}
+function okMail($m) { return strlen($m) <= 120 && filter_var($m, FILTER_VALIDATE_EMAIL) !== false && !preg_match('/[\r\n,;<>]/', $m); }
+/* Prévient par e-mail le joueur défié de chaque nouveau défi (si sa fiche a une adresse). Envoi par la fonction mail() de l'hébergement. */
+function defiMails($id, $old, $new) {
+    global $regFile, $MAIL_FROM;
+    if (!function_exists('mail') || !is_array($new) || ($new['settings']['format'] ?? '') !== 'defi' || empty($new['defis']) || !is_array($new['defis'])) return;
+    $seen = [];
+    if (is_array($old) && isset($old['defis']) && is_array($old['defis'])) foreach ($old['defis'] as $x) if (is_array($x)) $seen[(string)($x['id'] ?? '')] = 1;
+    $pl = []; foreach ($new['players'] as $p) if (is_array($p) && isset($p['id'])) $pl[$p['id']] = $p;
+    $reg = null;
+    $host = preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $base = ($https ? 'https' : 'http') . '://' . (string)($_SERVER['HTTP_HOST'] ?? $host) . rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/'))), '/') . '/';
+    $from = okMail((string)$MAIL_FROM) ? $MAIL_FROM : 'noreply@' . preg_replace('/^www\./', '', $host);
+    $N = (int)($new['settings']['defiSets'] ?? 3); if (!in_array($N, [1, 3, 5], true)) $N = 3;
+    $P = (int)($new['settings']['defiPoints'] ?? 21); if ($P < 1 || $P > 99) $P = 21;
+    $fmt = $N === 1 ? '1 set de ' . $P . ' points' : (intdiv($N, 2) + 1) . ' sets gagnants de ' . $P . ' points';
+    $tname = (string)($new['settings']['name'] ?? 'Tournoi');
+    foreach ($new['defis'] as $x) {
+        if (!is_array($x) || !empty($x['done']) || isset($seen[(string)($x['id'] ?? '')])) continue;
+        $a = $pl[$x['a'] ?? ''] ?? null; $b = $pl[$x['b'] ?? ''] ?? null;
+        if (!$a || !$b || empty($b['rid'])) continue;
+        if ($reg === null) $reg = readJson($regFile, ['version' => 0, 'players' => []])['players'];
+        $to = '';
+        foreach ($reg as $r) if (($r['id'] ?? null) === $b['rid']) $to = (string)($r['email'] ?? '');
+        if ($to === '' || !okMail($to)) continue;
+        $an = (string)($a['name'] ?? '?'); $bn = (string)($b['name'] ?? '?');
+        $subject = '=?UTF-8?B?' . base64_encode('Défi : ' . $an . ' vous défie') . '?=';
+        $body = "Bonjour $bn,\n\n$an vous lance un défi dans « $tname ».\nLe match se joue en $fmt. En cas de victoire, $an prend votre place au classement.\n\n"
+            . "Voir le défi et saisir le score après le match :\n" . $base . '?t=' . rawurlencode($id) . "#tour\n\nÀ bientôt sur les terrains !\n";
+        $headers = "From: Tournois de badminton <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+        @mail($to, $subject, $body, $headers);
+    }
 }
 
 if (!is_dir($tdir) && !@mkdir($tdir, 0755, true)) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
@@ -240,6 +274,9 @@ if (isset($_GET['reg'])) {
             if (!validId($id) || isset($seen[$id])) throw new Reply(400, ['error' => 'identifiant de joueur invalide']);
             $seen[$id] = 1;
             $o = ['id' => $id, 'first' => clip($p['first'] ?? ''), 'last' => clip($p['last'] ?? ''), 'nick' => lower(clip($p['nick'] ?? '', 40)), 'gender' => clip($p['gender'] ?? '', 20), 'category' => clip($p['category'] ?? '', 40)];
+            $mail = trim((string)($p['email'] ?? ''));
+            if ($mail !== '' && !okMail($mail)) throw new Reply(400, ['error' => 'Adresse e-mail invalide : ' . clip($mail, 60)]);
+            if ($mail !== '') $o['email'] = $mail;
             $pin = isset($p['pin']) ? (string)$p['pin'] : null;
             if ($pin !== null && $pin !== '' && !preg_match('/^\d{4}$/', $pin)) throw new Reply(400, ['error' => 'Le code PIN doit faire 4 chiffres.']);
             if ($pin !== null && $pin !== '') $o['pin'] = $pin;
@@ -317,8 +354,10 @@ if ($action === 'defi') {
     if (!$admin && !$player) out(401, ['error' => 'connexion']);
     if (!is_file($file)) out(404, ['error' => 'tournoi']);
     $me = $AUTH['me'];
-    $next = locked($file, $defT, function ($s) use ($body, $player, $me) {
+    $prev = null;
+    $next = locked($file, $defT, function ($s) use ($body, $player, $me, &$prev) {
         $d = $s['data'];
+        $prev = $d;
         $fail = function ($c, $msg) use ($s, $d) { throw new Reply($c, ['error' => $msg, 'version' => $s['version'], 'data' => $d]); };
         if (!is_array($d) || !isset($d['players']) || !is_array($d['players'])) throw new Reply(404, ['error' => 'tournoi']);
         if (($d['settings']['format'] ?? '') !== 'defi') $fail(409, 'Ce tournoi n\'est pas en mode défi.');
@@ -358,6 +397,7 @@ if ($action === 'defi') {
         $d['updated'] = $t;
         return ['version' => $s['version'] + 1, 'data' => $d];
     });
+    defiMails($id, $prev, $next['data']);
     out(200, ['version' => $next['version'], 'data' => $next['data']]);
 }
 
@@ -373,10 +413,13 @@ if ($action === 'delete') {
 }
 
 if (!isset($body['data']) || !is_array($body['data']) || !isset($body['data']['players']) || !is_array($body['data']['players'])) out(400, ['error' => 'données']);
-$next = locked($file, $defT, function ($s) use ($body) {
+$prev = null;
+$next = locked($file, $defT, function ($s) use ($body, &$prev) {
     if ((int)($body['base'] ?? -1) !== (int)$s['version']) throw new Reply(409, ['version' => $s['version'], 'data' => $s['data']]);
+    $prev = $s['data'];
     return ['version' => $s['version'] + 1, 'data' => $body['data']];
 });
+defiMails($id, $prev, $next['data']);
 out(200, ['version' => $next['version']]);
 
 } catch (Reply $r) { out($r->c, $r->o); }

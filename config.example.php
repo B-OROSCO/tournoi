@@ -11,3 +11,9 @@ $ADMIN_PIN = '';
  * sans se connecter. false = il faut se connecter (organisateur ou joueur avec son code).
  */
 $PUBLIC_READ = false;
+
+/*
+ * Adresse d'expédition des e-mails d'avis de défi (facultatif).
+ * Laissée vide : noreply@<votre domaine>. Chez LWS, utilisez une adresse de votre propre domaine.
+ */
+$MAIL_FROM = '';

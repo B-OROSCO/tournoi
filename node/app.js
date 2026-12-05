@@ -137,9 +137,11 @@ function defiSets(raw, d) {
   }
   return { sets, sa: wa, sb: wb };
 }
+const okMail = m => m.length <= 120 && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(m);
+/* Les e-mails d'avis de défi ne sont envoyés que par la version PHP (fonction mail() de l'hébergement). */
 function sanitizeReg(players, withCode) {
   return players.map(p => {
-    const o = { id: p.id, first: p.first, last: p.last, nick: p.nick, gender: p.gender, category: p.category };
+    const o = { id: p.id, first: p.first, last: p.last, nick: p.nick, gender: p.gender, category: p.category, email: p.email || '' };
     if (withCode) { o.pin = p.pin || ''; o.hasCode = !!(p.pin || p.hash); }
     return o;
   });
@@ -221,6 +223,9 @@ function api(req, res, url) {
         if (!p || !validId(String(p.id || '')) || seen.has(p.id)) return send(res, 400, { error: 'identifiant de joueur invalide' }, a);
         seen.add(p.id);
         const o = { id: p.id, first: clip(p.first), last: clip(p.last), nick: clip(p.nick, 40).toLowerCase(), gender: clip(p.gender, 20), category: clip(p.category, 40) };
+        const mail = String(p.email || '').trim();
+        if (mail && !okMail(mail)) return send(res, 400, { error: 'Adresse e-mail invalide : ' + clip(mail, 60) }, a);
+        if (mail) o.email = mail;
         if (p.pin !== undefined && p.pin !== '' && !validPin(String(p.pin))) return send(res, 400, { error: 'Le code PIN doit faire 4 chiffres.' }, a);
         if (validPin(String(p.pin || ''))) o.pin = String(p.pin);
         if (!o.first && !o.last && !o.nick) return send(res, 400, { error: 'joueur sans nom' }, a);
