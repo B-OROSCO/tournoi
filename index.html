@@ -194,7 +194,20 @@ tr.me td{background:light-dark(#fff6cc,#3a3205)}
 .who small{display:block;color:var(--mute);font-size:13px}
 .pk{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .pk input[type=search]{flex:1 1 180px}
-.regsort{align-items:center;margin-top:0}.regsort label{margin:0;font-weight:500}.regsort select{flex:0 1 auto}
+/* tableaux triables et filtrables */
+.th{background:none;border:0;padding:0;margin:0;min-height:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;gap:4px;align-items:center;white-space:nowrap;border-radius:4px}
+.th .ar{opacity:.35;font-size:.7em}.th.on .ar{opacity:1}
+.th:hover{text-decoration:underline}
+.tvp{margin:0 0 12px}.tvp>summary{cursor:pointer;font-weight:600;padding:6px 0}
+.tvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end;margin:8px 0 4px}
+.tvg label{display:block;font-size:14px;font-weight:600;margin:0 0 4px}
+.tvg input,.tvg select{width:100%}
+.tvs{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tvs label{margin:0}.tvs select{width:auto}
+.rt td{vertical-align:middle}.rt td:first-child .pn{vertical-align:middle}
+.rt .rsub{display:block;color:var(--mute);font-size:13px;font-weight:500}
+.rt .act{white-space:nowrap;text-align:right}.rt .act button{min-height:38px;padding:4px 10px;font-size:15px}
+@media(max-width:1100px){.hw{display:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pklist{max-height:340px;overflow:auto}
 @media(max-width:600px){.grid2f{grid-template-columns:minmax(0,1fr)}}
 .btnlike{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--court);background:var(--card);color:var(--ink);font:600 16px Barlow,sans-serif;cursor:pointer}
@@ -392,7 +405,8 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
     </div>
     <p class="note" style="margin-top:6px">Cochez les tournois à additionner. Un joueur du référentiel est reconnu d'un tournoi à l'autre ; un invité est reconnu par son nom (sans majuscules ni accents). Chaque tournoi garde sa propre prime.</p>
     <div class="chips" id="mSel"></div>
-    <div class="scroll" style="margin-top:14px"><table id="mRank"></table></div>
+    <details class="tvp" id="mRankP" style="margin-top:14px"></details>
+    <div class="scroll"><table id="mRank"></table></div>
   </div>
 </section>
 
@@ -442,6 +456,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
     </div>
     <button class="ghost" id="rCsv">Exporter (.csv)</button>
   </div>
+  <details class="tvp" id="rankP"></details>
   <div class="scroll"><table id="rank"></table></div>
   <div class="bar edit defionly" style="margin-top:12px"><button class="ghost" id="dShuffle">Mélanger le classement au hasard</button></div>
   <p class="note defionly">Classement par défis : chaque inscrit peut défier un joueur classé jusqu'à <span class="dRangeTxt">3</span> rangs au-dessus de lui. S'il gagne, il prend sa place et les joueurs entre les deux reculent d'un rang ; s'il perd, rien ne change. Un joueur peut recevoir plusieurs défis en même temps, mais n'en lance qu'un à la fois. Les défis comptent dans l'ordre où leur score est validé : si le challenger est déjà passé devant entre-temps, sa victoire ne change plus le classement. Les nouveaux inscrits arrivent en bas du classement.</p>
@@ -547,18 +562,8 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   </div>
   <div class="tgrid">
     <div>
-      <div class="pk">
-        <input type="search" id="regQ" placeholder="Rechercher un joueur" aria-label="Rechercher un joueur">
-        <select id="regIn" aria-label="Rechercher dans"><option value="">Partout</option><option value="first">Prénom</option><option value="last">Nom</option><option value="nick">Pseudo</option></select>
-        <select id="regG" aria-label="Genre"></select><select id="regC" aria-label="Catégorie"></select>
-      </div>
-      <div class="pk regsort">
-        <label for="regS">Trier par</label>
-        <select id="regS"><option value="first">Prénom</option><option value="last">Nom</option><option value="category">Catégorie</option><option value="gender">Genre</option></select>
-        <button type="button" class="ghost" id="regDir" aria-label="Ordre croissant" title="Inverser l'ordre">A → Z</button>
-        <button type="button" class="ghost" id="regReset" hidden>Effacer les filtres</button>
-      </div>
-      <ul class="rlist" id="regList"></ul>
+      <details class="tvp" id="regP"></details>
+      <div class="scroll"><table class="rt" id="regT"></table></div>
     </div>
     <div>
       <form class="card newt" id="regF" autocomplete="off">
@@ -576,7 +581,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
         <label class="consent" id="rgPhOkRow"><input type="checkbox" id="rgPhOk"><span>J'ai l'accord de ce joueur pour publier sa photo (ou de ses parents s'il a moins de 15 ans).</span></label>
         <div class="okinfo" id="rgOkInfo" hidden><span></span><button type="button" class="ghost" id="rgOkDel">Retirer l'accord</button></div>
         <datalist id="catList"></datalist>
-        <div class="bar" style="margin-top:14px"><button class="pri" style="flex:1">Enregistrer</button><button type="button" class="ghost" id="rgCancel" hidden>Annuler</button></div>
+        <div class="bar" style="margin-top:14px"><button class="pri" style="flex:1">Enregistrer</button><button type="button" class="ghost" id="rgCode" hidden>Nouveau code</button><button type="button" class="ghost" id="rgCancel" hidden>Annuler</button></div>
         <p class="note" id="regHelp"></p>
       </form>
       <details class="card" style="margin-top:20px">
@@ -1241,12 +1246,16 @@ function renderLadder(){
   const tg=isPlayer()&&me1&&!lockedElsewhere()?defiTargets(S,me1):[];
   $('#rankTitle').textContent='Classement par défis';
   document.querySelectorAll('.dRangeTxt').forEach(x=>x.textContent=dRange());
-  $('#rank').innerHTML=`<thead><tr><th class="num">Rang</th><th>Joueur</th><th class="num hm">Défis joués</th><th class="num hm">Victoires</th><th class="num"><span class="hm">${ed?'Ordre':''}</span></th></tr></thead><tbody>`+
-    (L.length?L.map((id,i)=>{const p=S.players.find(x=>x.id===id),s=st[id],me=mineIds.includes(id);
-      return `<tr class="${i===0?'p1':''}${me?' me':''}"><td class="num rk">${i+1}</td><td>${pn(id,av(id)+`<strong>${esc(p.name)}</strong>`)}${me?' <span class="note">(vous)</span>':''}${p.active?'':' <span class="note">(absent)</span>'}${defiTag(id)?' <span class="note">· '+esc(defiTag(id))+'</span>':''}<span class="mob">${s.games} défi${s.games>1?'s':''} · ${s.wins} V</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num">`+
+  const rows=L.map((id,i)=>{const p=S.players.find(x=>x.id===id),s=st[id];return {id,p,rank:i+1,name:p.name,gender:p.gender||'',category:p.category||'',games:s.games,wins:s.wins}});
+  const D={type:'num',d0:1};
+  const cols=[{k:'rank',t:'Rang',cls:'num',type:'num'},{k:'name',t:'Joueur',type:'text'},...tvGC(rows),{k:'games',t:'Défis joués',cls:'num hm',...D},{k:'wins',t:'Victoires',cls:'num hm',...D},{k:'act',t:'',h:`<span class="hm">${ed?'Ordre':''}</span>`,ns:1,cls:'num'}];
+  const V=tvApply('ladder',cols,rows,'rank',renderRank);tvPanel($('#rankP'),'ladder',cols,V.length,rows.length);
+  $('#rank').innerHTML=tvHead('ladder',cols)+'<tbody>'+
+    (V.length?V.map(r=>{const {id,p}=r,i=r.rank-1,me=mineIds.includes(id);
+      return `<tr class="${i===0?'p1':''}${me?' me':''}"><td class="num rk">${i+1}</td><td>${pn(id,av(id)+`<strong>${esc(p.name)}</strong>`)}${me?' <span class="note">(vous)</span>':''}${p.active?'':' <span class="note">(absent)</span>'}${defiTag(id)?' <span class="note">· '+esc(defiTag(id))+'</span>':''}<span class="mob">${r.games} défi${r.games>1?'s':''} · ${r.wins} V</span></td><td class="num hm">${r.games}</td><td class="num hm">${r.wins}</td><td class="num">`+
         (tg.includes(id)?`<button class="pri" data-dch="${esc(id)}" style="min-height:36px;padding:4px 12px">Défier</button>`:'')+
         (ed?`<button class="ghost mv" data-mv="${i}" data-dir="-1" aria-label="Monter ${esc(p.name)}" ${i?'':'disabled'}>↑</button> <button class="ghost mv" data-mv="${i}" data-dir="1" aria-label="Descendre ${esc(p.name)}" ${i<L.length-1?'':'disabled'}>↓</button>`:'')+'</td></tr>'}).join(''):
-      '<tr><td colspan="5">Aucun inscrit pour l\'instant.</td></tr>')+'</tbody>';
+      tvEmpty('ladder',rows.length,cols,'Aucun inscrit pour l\'instant.'))+'</tbody>';
 }
 
 /* ---------- chrono (heure du serveur, partagé entre appareils) ---------- */
@@ -1313,10 +1322,14 @@ function renderRank(){
   if(isDefi())return renderLadder();
   const {st}=stats(),mineIds=myIds();
   const P=isPairs();$('#rankTitle').textContent=P?'Classement des paires':'Classement individuel';
-  const rows=P?pairRows(S).map(r=>({...r,me:r.ids.some(id=>mineIds.includes(id))})):S.players.map(p=>({...st[p.id],id:p.id,name:p.name,active:p.active,me:mineIds.includes(p.id)})).sort(sorter(sortBy));
-  const f=x=>Number.isInteger(x)?x:x.toFixed(1);
-  $('#rank').innerHTML=`<thead><tr><th class="num">Rang</th><th>${P?'Paire':'Joueur'}</th><th class="num hm">Matchs</th><th class="num hm">Victoires</th><th class="num hm">Points</th><th class="num hm">Primes</th><th class="num${sortBy==='avg'?'':' hm'}">Moyenne</th><th class="num${sortBy==='total'?'':' hm'}">Total</th></tr></thead><tbody>`+
-   (rows.length?rows.map((s,i)=>`<tr class="${i===0&&s.games?'p1':''}${s.me?' me':''}"><td class="num rk">${i+1}</td><td>${s.ids?s.ids.map(av).join('')+`<strong>${esc(s.name)}</strong>`:pn(s.id,av(s.id)+`<strong>${esc(s.name)}</strong>`)}${s.me?' <span class="note">(vous)</span>':''}${s.active?'':' <span class="note">(absent)</span>'}<span class="mob">${s.games} match${s.games>1?'s':''} · ${s.wins} V${s.ties?' · '+s.ties+' nul':''} · ${s.scored} pts + ${f(s.bonus)} prime</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}${s.ties?' <span class="note">+'+s.ties+' nul</span>':''}</td><td class="num hm">${s.scored}</td><td class="num hm">+${f(s.bonus)}</td><td class="num${sortBy==='avg'?' tot':' hm'}">${f(s.avg)}</td><td class="num${sortBy==='total'?' tot':' hm'}">${f(s.total)}</td></tr>`).join(''):`<tr><td colspan="8">${P?'Aucune paire formée : onglet Inscrits.':'Aucun inscrit pour l\'instant.'}</td></tr>`)+'</tbody>';
+  const rows=(P?pairRows(S).map(r=>({...r,me:r.ids.some(id=>mineIds.includes(id))})):S.players.map(p=>({...st[p.id],id:p.id,name:p.name,gender:p.gender||'',category:p.category||'',active:p.active,me:mineIds.includes(p.id)})).sort(sorter(sortBy))).map((r,i)=>({...r,rank:i+1}));
+  const f=x=>Number.isInteger(x)?x:x.toFixed(1),N='num',D={type:'num',d0:1};
+  const cols=[{k:'rank',t:'Rang',cls:N,type:'num'},{k:'name',t:P?'Paire':'Joueur',type:'text'},...(P?[]:tvGC(rows)),
+    {k:'games',t:'Matchs',cls:'num hm',...D},{k:'wins',t:'Victoires',cls:'num hm',...D},{k:'scored',t:'Points',cls:'num hm',...D},{k:'bonus',t:'Primes',cls:'num hm',...D},
+    {k:'avg',t:'Moyenne',cls:'num'+(sortBy==='avg'?'':' hm'),...D},{k:'total',t:'Total',cls:'num'+(sortBy==='total'?'':' hm'),...D}];
+  const L=tvApply('rank',cols,rows,'rank',renderRank);tvPanel($('#rankP'),'rank',cols,L.length,rows.length);
+  $('#rank').innerHTML=tvHead('rank',cols)+'<tbody>'+
+   (L.length?L.map(s=>`<tr class="${s.rank===1&&s.games?'p1':''}${s.me?' me':''}"><td class="num rk">${s.rank}</td><td>${s.ids?s.ids.map(av).join('')+`<strong>${esc(s.name)}</strong>`:pn(s.id,av(s.id)+`<strong>${esc(s.name)}</strong>`)}${s.me?' <span class="note">(vous)</span>':''}${s.active===false?' <span class="note">(absent)</span>':''}<span class="mob">${s.games} match${s.games>1?'s':''} · ${s.wins} V${s.ties?' · '+s.ties+' nul':''} · ${s.scored} pts + ${f(s.bonus)} prime</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}${s.ties?' <span class="note">+'+s.ties+' nul</span>':''}</td><td class="num hm">${s.scored}</td><td class="num hm">+${f(s.bonus)}</td><td class="num${sortBy==='avg'?' tot':' hm'}">${f(s.avg)}</td><td class="num${sortBy==='total'?' tot':' hm'}">${f(s.total)}</td></tr>`).join(''):tvEmpty('rank',rows.length,cols,P?'Aucune paire formée : onglet Inscrits.':'Aucun inscrit pour l\'instant.'))+'</tbody>';
 }
 function renderPlayers(){
   const se=S.settings,ed=ED();
@@ -1513,13 +1526,21 @@ async function renderMulti(){
   const agg={};mNames=[];
   got.forEach(g=>{if(!g||!g.data)return;const T=norm(JSON.parse(JSON.stringify(g.data)));mNames.push(T.settings.name);const {st}=stats(T);
     T.players.forEach(p=>{const s=st[p.id];if(!s)return;const k=p.rid?'r:'+p.rid:'n:'+nameKey(p.name);
-      const a=agg[k]||(agg[k]={name:p.name.trim(),tours:0,games:0,wins:0,ties:0,scored:0,conceded:0,bonus:0});
+      const a=agg[k]||(agg[k]={name:p.name.trim(),gender:'',category:'',tours:0,games:0,wins:0,ties:0,scored:0,conceded:0,bonus:0});if(p.gender)a.gender=p.gender;if(p.category)a.category=p.category;
       if(s.games)a.tours++;['games','wins','ties','scored','conceded','bonus'].forEach(f=>a[f]+=s[f])})});
   mRows=Object.values(agg).map(a=>({...a,total:a.scored+a.bonus,avg:a.games?(a.scored+a.bonus)/a.games:0}))
     .sort((a,b)=>b[mSort]-a[mSort]||b.wins-a.wins||(b.scored-b.conceded)-(a.scored-a.conceded)||a.name.localeCompare(b.name));
-  const f=x=>Number.isInteger(x)?x:x.toFixed(1);
-  $('#mRank').innerHTML=`<thead><tr><th class="num">Rang</th><th>Joueur</th><th class="num hm">Tournois</th><th class="num hm">Matchs</th><th class="num hm">Victoires</th><th class="num hm">Points</th><th class="num hm">Primes</th><th class="num${mSort==='avg'?'':' hm'}">Moyenne</th><th class="num${mSort==='total'?'':' hm'}">Total</th></tr></thead><tbody>`+
-    (mRows.length?mRows.map((s,i)=>`<tr class="${i===0&&s.games?'p1':''}"><td class="num rk">${i+1}</td><td><strong>${esc(s.name)}</strong><span class="mob">${s.tours} tournoi${s.tours>1?'s':''} · ${s.games} match${s.games>1?'s':''} · ${s.wins} V · ${s.scored} pts + ${f(s.bonus)} prime</span></td><td class="num hm">${s.tours}</td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num hm">${s.scored}</td><td class="num hm">+${f(s.bonus)}</td><td class="num${mSort==='avg'?' tot':' hm'}">${f(s.avg)}</td><td class="num${mSort==='total'?' tot':' hm'}">${f(s.total)}</td></tr>`).join(''):'<tr><td colspan="9">Aucun joueur dans ces tournois.</td></tr>')+'</tbody>';
+  hofDraw();
+}
+/* dessine le Hall of Fame déjà calculé (rappelé quand on trie ou filtre) */
+function hofDraw(){
+  const f=x=>Number.isInteger(x)?x:x.toFixed(1),D={type:'num',d0:1};
+  const rows=mRows.map((r,i)=>({...r,rank:i+1}));
+  const cols=[{k:'rank',t:'Rang',cls:'num',type:'num'},{k:'name',t:'Joueur',type:'text'},...tvGC(rows),{k:'tours',t:'Tournois',cls:'num hm',...D},{k:'games',t:'Matchs',cls:'num hm',...D},{k:'wins',t:'Victoires',cls:'num hm',...D},{k:'scored',t:'Points',cls:'num hm',...D},{k:'bonus',t:'Primes',cls:'num hm',...D},
+    {k:'avg',t:'Moyenne',cls:'num'+(mSort==='avg'?'':' hm'),...D},{k:'total',t:'Total',cls:'num'+(mSort==='total'?'':' hm'),...D}];
+  const L=tvApply('hof',cols,rows,'rank',hofDraw);tvPanel($('#mRankP'),'hof',cols,L.length,rows.length);
+  $('#mRank').innerHTML=tvHead('hof',cols)+'<tbody>'+
+    (L.length?L.map(s=>`<tr class="${s.rank===1&&s.games?'p1':''}"><td class="num rk">${s.rank}</td><td><strong>${esc(s.name)}</strong><span class="mob">${s.tours} tournoi${s.tours>1?'s':''} · ${s.games} match${s.games>1?'s':''} · ${s.wins} V · ${s.scored} pts + ${f(s.bonus)} prime</span></td><td class="num hm">${s.tours}</td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num hm">${s.scored}</td><td class="num hm">+${f(s.bonus)}</td><td class="num${mSort==='avg'?' tot':' hm'}">${f(s.avg)}</td><td class="num${mSort==='total'?' tot':' hm'}">${f(s.total)}</td></tr>`).join(''):tvEmpty('hof',rows.length,cols,'Aucun joueur dans ces tournois.'))+'</tbody>';
 }
 $('#mSel').addEventListener('change',()=>{lsSet(KEY+'-msel',JSON.stringify([...document.querySelectorAll('#mSel input:checked')].map(i=>i.value)));renderMulti()});
 document.querySelectorAll('[data-msort]').forEach(b=>b.onclick=()=>{mSort=b.dataset.msort;document.querySelectorAll('[data-msort]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderMulti()});
@@ -1734,6 +1755,66 @@ document.addEventListener('click',e=>{
   /* sur les terrains, hors mode organisateur (où un clic sert à échanger deux joueurs) */
   const pl=e.target.closest('.pl[data-pid]');if(pl&&S&&!ED()){const p=S.players.find(x=>x.id===pl.dataset.pid);if(p&&p.rid&&canFiche())openFiche(p.rid)}},true);
 
+/* ---------- tableaux triables et filtrables (référentiel, classements) ----------
+   colonne : {k, t (titre), h (en-tête HTML, sinon t), cls, type:'text'|'num'|'enum', opts (enum), v:r=>valeur, sv:r=>clé de tri,
+   d0 (premier tri décroissant), only (filtre seulement, pas de colonne), ns (pas de tri)}.
+   Le tri est gardé sur l'appareil ; les filtres durent le temps de la visite. */
+const TV=(()=>{try{return JSON.parse(lsGet(KEY+'-tv'))||{}}catch(e){return {}}})(),TVF={},TVC={},TVR={};
+const tvSt=(id,def)=>{const s=TV[id];return s&&s.by?s:(TV[id]={by:def,desc:false})};
+const tvF=id=>TVF[id]||(TVF[id]={});
+const tvVal=(c,r)=>c.v?c.v(r):r[c.k];
+const TV_NONE='__vide';
+/* filtre numérique : 5, >5, >=5, <3, <=3, 3-8 (virgule décimale acceptée) */
+function tvNum(q){q=String(q).replace(/,/g,'.').replace(/\s|à/g,m=>m==='à'?'-':'');let m;
+  if((m=q.match(/^(\d+(?:\.\d+)?)(?:-|\.\.)(\d+(?:\.\d+)?)$/)))return x=>x>=+m[1]&&x<=+m[2];
+  if((m=q.match(/^(<=|>=|<|>|=|≤|≥)?(\d+(?:\.\d+)?)$/))){const n=+m[2];return ({'<':x=>x<n,'<=':x=>x<=n,'≤':x=>x<=n,'>':x=>x>n,'>=':x=>x>=n,'≥':x=>x>=n})[m[1]]||(x=>Math.abs(x-n)<1e-9)}
+  return null}
+const tvOn=id=>Object.values(tvF(id)).filter(v=>v!=null&&v!=='').length;
+/* filtre puis trie les lignes ; render est rappelé quand l'utilisateur change le tri ou un filtre */
+function tvApply(id,cols,rows,def,render){TVC[id]=cols;TVR[id]=render;const s=tvSt(id,def),F=tvF(id);
+  for(const k in F)if(!cols.some(c=>c.k===k&&c.type))delete F[k];
+  let L=rows.filter(r=>cols.every(c=>{const q=F[c.k];if(!c.type||q==null||q==='')return true;const x=tvVal(c,r);
+    if(c.type==='enum')return q===TV_NONE?!x:String(x||'')===q;
+    if(c.type==='num'){const t=tvNum(q);return t?t(+x||0):true}
+    return plain(x).includes(plain(q))}));
+  const c=cols.find(c=>c.k===s.by&&!c.ns)||cols.find(c=>c.k===def);
+  if(c){const sv=r=>c.sv?c.sv(r):tvVal(c,r),emp=x=>x===''||x==null;
+    const cmp=c.type==='num'?(a,b)=>(+a||0)-(+b||0):(a,b)=>String(a).localeCompare(String(b),'fr',{sensitivity:'base',numeric:true});
+    L=L.map((r,i)=>[r,sv(r),i]).sort((a,b)=>{const ea=emp(a[1]),eb=emp(b[1]);if(ea!==eb)return ea?1:-1;return (s.desc?-1:1)*cmp(a[1],b[1])||a[2]-b[2]}).map(x=>x[0])}
+  return L}
+/* en-tête : chaque titre trie la colonne (un second appui inverse l'ordre) */
+function tvHead(id,cols){const s=TV[id];
+  return '<thead><tr>'+cols.filter(c=>!c.only).map(c=>{const on=s.by===c.k,h=c.h!=null?c.h:esc(c.t);
+    return `<th class="${c.cls||''}"${on?` aria-sort="${s.desc?'descending':'ascending'}"`:''}>${c.ns?h:`<button type="button" class="th${on?' on':''}" data-tvs="${id}:${c.k}" title="Trier par ${esc(c.t)}">${h}<span class="ar" aria-hidden="true">${on?(s.desc?'▼':'▲'):'↕'}</span></button>`}</th>`}).join('')+'</tr></thead>'}
+/* panneau « Trier et filtrer » : un filtre par colonne, et le tri (utile sur téléphone où des colonnes sont masquées) */
+function tvPanel(el,id,cols,n,total){if(!el)return;const s=TV[id],F=tvF(id),fc=cols.filter(c=>c.type),sc=cols.filter(c=>!c.ns);
+  const sig=id+JSON.stringify([fc.map(c=>[c.k,c.t,c.opts||0]),sc.map(c=>c.k)]);
+  if(el.dataset.sig!==sig){el.dataset.sig=sig;const pre='tv-'+id+'-';
+    el.innerHTML=`<summary></summary><div class="tvg"><div class="tvs"><label for="${pre}sort">Trier par</label><select id="${pre}sort" data-tvsort="${id}">${sc.map(c=>`<option value="${esc(c.k)}">${esc(c.t)}</option>`).join('')}</select><button type="button" class="ghost" data-tvdir="${id}"></button><button type="button" class="ghost" data-tvclr="${id}">Effacer les filtres</button></div>`+
+      fc.map(c=>`<div><label for="${pre+c.k}">${esc(c.t)}</label>`+(c.type==='enum'
+        ?`<select id="${pre+c.k}" data-tvf="${id}:${esc(c.k)}"><option value="">Tous</option>${(c.opts||[]).map(o=>`<option>${esc(o)}</option>`).join('')}<option value="${TV_NONE}">Non précisé</option></select>`
+        :`<input type="search" id="${pre+c.k}" data-tvf="${id}:${esc(c.k)}" autocomplete="off" ${c.type==='num'?'inputmode="text" placeholder="ex. >5 ou 3-8"':'placeholder="Contient…"'}>`)+'</div>').join('')+'</div>'}
+  el.querySelectorAll('[data-tvf]').forEach(x=>{const k=x.dataset.tvf.split(':')[1];if(x!==document.activeElement)x.value=F[k]||''});
+  el.querySelector('[data-tvsort]').value=s.by;
+  const c=cols.find(c=>c.k===s.by)||{},num=c.type==='num';
+  el.querySelector('[data-tvdir]').textContent=num?(s.desc?'Décroissant':'Croissant'):(s.desc?'Z → A':'A → Z');
+  const nf=tvOn(id);el.querySelector('[data-tvclr]').hidden=!nf;
+  el.querySelector('summary').textContent='Trier et filtrer'+(nf?` · ${nf} filtre${nf>1?'s':''} : ${n} sur ${total}`:'');
+}
+function tvSet(id,k){const s=TV[id],c=(TVC[id]||[]).find(c=>c.k===k)||{};if(s.by===k)s.desc=!s.desc;else{s.by=k;s.desc=!!c.d0}lsSet(KEY+'-tv',JSON.stringify(TV));TVR[id]&&TVR[id]()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tvs],[data-tvdir],[data-tvclr]');if(!b)return;const d=b.dataset;
+  if(d.tvs){const i=d.tvs.indexOf(':');tvSet(d.tvs.slice(0,i),d.tvs.slice(i+1))}
+  if(d.tvdir){TV[d.tvdir].desc=!TV[d.tvdir].desc;lsSet(KEY+'-tv',JSON.stringify(TV));TVR[d.tvdir]&&TVR[d.tvdir]()}
+  if(d.tvclr){TVF[d.tvclr]={};TVR[d.tvclr]&&TVR[d.tvclr]()}});
+document.addEventListener('input',e=>{const x=e.target;if(x.dataset.tvf){const [id,k]=x.dataset.tvf.split(':');tvF(id)[k]=x.value;TVR[id]&&TVR[id]()}
+  else if(x.dataset.tvsort){const id=x.dataset.tvsort,s=TV[id],c=(TVC[id]||[]).find(c=>c.k===x.value)||{};s.by=x.value;s.desc=!!c.d0;lsSet(KEY+'-tv',JSON.stringify(TV));TVR[id]&&TVR[id]()}});
+/* genres et catégories présents parmi des lignes, pour les filtres */
+const tvOpts=(rows,k)=>{const L=[...new Set(rows.map(r=>r[k]).filter(Boolean))];return k==='category'?L.sort((a,b)=>catRank(a)-catRank(b)||a.localeCompare(b,'fr')):L.sort((a,b)=>a.localeCompare(b,'fr'))};
+const catKey=r=>r.category?String(catRank(r.category)).padStart(3,'0')+' '+plain(r.category):'';
+/* filtres genre / catégorie d'un classement, seulement s'ils servent */
+const tvGC=rows=>{const g=tvOpts(rows,'gender'),c=tvOpts(rows,'category');return [...(g.length?[{k:'gender',t:'Genre',type:'enum',opts:g,only:1}]:[]),...(c.length?[{k:'category',t:'Catégorie',type:'enum',opts:c,only:1,sv:catKey}]:[])]};
+const tvEmpty=(id,n,cols,msg)=>`<tr><td colspan="${cols.filter(c=>!c.only).length}">${n&&tvOn(id)?'Aucune ligne ne correspond aux filtres.':msg}</td></tr>`;
+
 /* ---------- référentiel des joueurs ---------- */
 let REG={version:0,players:[]},regLoaded=false,regEdit=null;
 const LREG=KEY+'-reg';
@@ -1779,33 +1860,37 @@ function syncFromReg(){
 }
 function fillFilters(gSel,cSel){
   const gs=[...new Set(REG.players.map(r=>r.gender).filter(Boolean))].sort(),cs=[...new Set(REG.players.map(r=>r.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
-  for(const [el,list,all] of [[gSel,gs,'Tous genres'],[cSel,cs,'Toutes catégories']]){const v=el.value;el.innerHTML=`<option value="">${all}</option>`+list.map(x=>`<option>${esc(x)}</option>`).join('');el.value=list.includes(v)?v:''}
+  for(const [el,list,all] of [[gSel,gs,'Tous genres'],[cSel,cs,'Toutes catégories']]){if(!el)continue;const v=el.value;el.innerHTML=`<option value="">${all}</option>`+list.map(x=>`<option>${esc(x)}</option>`).join('');el.value=list.includes(v)?v:''}
   $('#catList').innerHTML=[...new Set([...CATS,...cs])].map(x=>`<option value="${esc(x)}">`).join('');
 }
-/* f : champ où chercher (first, last, nick) ; vide = partout */
+/* f : champ où chercher (first, last, nick) ; vide = partout (liste d'inscription d'un tournoi) */
 const regMatch=(r,q,g,c,f)=>(!g||r.gender===g)&&(!c||r.category===c)&&(!q||plain(f?r[f]:[r.first,r.last,r.nick,r.category].join(' ')).includes(plain(q)));
-/* tri du référentiel : choix gardé sur l'appareil ; les fiches sans valeur passent en dernier */
-let regSort=(()=>{try{const o=JSON.parse(lsGet(KEY+'-regsort'));if(o&&['first','last','category','gender'].includes(o.by))return {by:o.by,desc:!!o.desc}}catch(e){}return {by:'first',desc:false}})();
 const catRank=c=>{const i=CATS.findIndex(x=>plain(x)===plain(c));return i<0?CATS.length:i};
-function regCmp(by,desc){const cmp=(x,y)=>String(x||'').localeCompare(String(y||''),'fr',{sensitivity:'base'});
-  const tie=(a,b)=>cmp(a.first,b.first)||cmp(a.last,b.last)||cmp(a.nick,b.nick);
-  const key=by==='last'?(a,b)=>cmp(a.last,b.last)||tie(a,b):by==='category'?(a,b)=>catRank(a.category)-catRank(b.category)||cmp(a.category,b.category):by==='gender'?(a,b)=>cmp(a.gender,b.gender):(a,b)=>cmp(a.first,b.first)||cmp(a.last,b.last);
-  return (a,b)=>{const ea=!a[by],eb=!b[by];if(ea!==eb)return ea?1:-1;return (desc?-1:1)*key(a,b)||tie(a,b)}}
 function renderReg(){
-  if(!regLoaded){$('#regList').innerHTML='<li>Chargement…</li>';loadReg().then(()=>regLoaded&&renderReg());return}
-  fillFilters($('#regG'),$('#regC'));
-  const q=$('#regQ').value.trim(),g=$('#regG').value,c=$('#regC').value,f=$('#regIn').value;
-  $('#regS').value=regSort.by;$('#regDir').textContent=regSort.desc?'Z → A':'A → Z';$('#regDir').setAttribute('aria-label',regSort.desc?'Ordre décroissant':'Ordre croissant');
-  $('#regReset').hidden=!(q||g||c||f);
-  $('#regQ').placeholder=f?'Rechercher par '+{first:'prénom',last:'nom',nick:'pseudo'}[f]:'Rechercher un joueur';
-  const L=REG.players.filter(r=>regMatch(r,q,g,c,f)).sort(regCmp(regSort.by,regSort.desc));
-  const codes=codesOn();rgPhShow();
-  const n=REG.players.length;
+  if(!regLoaded){$('#regT').innerHTML='<tbody><tr><td>Chargement…</td></tr></tbody>';loadReg().then(()=>regLoaded&&renderReg());return}
+  fillFilters(null,null);
+  const codes=codesOn(),P=REG.players,n=P.length;rgPhShow();
+  const cols=[
+    {k:'first',t:'Prénom',type:'text',v:r=>r.first||(r.last?'':r.nick)},
+    {k:'last',t:'Nom',type:'text'},
+    {k:'nick',t:'Pseudo',type:'text',cls:'hm'},
+    {k:'gender',t:'Genre',type:'enum',opts:tvOpts(P,'gender'),cls:'hm'},
+    {k:'category',t:'Catégorie',type:'enum',opts:tvOpts(P,'category'),cls:'hm',sv:catKey},
+    {k:'licence',t:'Licence',type:'text',cls:'hm hw'},
+    {k:'email',t:'E-mail',type:'text',only:1},
+    ...(codes?[{k:'code',t:'Code',type:'enum',opts:['personnel','provisoire','aucun'],only:1,v:r=>r.hasCode?(r.temp?'provisoire':'personnel'):'aucun'}]:[]),
+    {k:'act',t:'',h:'<span class="sr">Actions</span>',ns:1,cls:'act'}];
+  const L=tvApply('reg',cols,P,'first',renderReg);
+  tvPanel($('#regP'),'reg',cols,L.length,n);
   $('#regCount').textContent=(L.length<n?L.length+' sur ':'')+n+' joueur'+(n>1?'s':'');
-  $('#regHelp').textContent=codes?'Le joueur se connecte avec son pseudo (en minuscules, unique) et un code provisoire créé à l\'enregistrement de sa fiche, puis choisit son propre code. Personne, pas même vous, ne peut lire son code : en cas d\'oubli, utilisez « Nouveau code ».':API?'Définissez un code organisateur sur le serveur pour activer les comptes joueurs.':'Les comptes joueurs (pseudo + code) fonctionnent sur la version hébergée.';
-  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li>${API?avImg(r.id,fullName(r)):''}<div class="who"><button type="button" class="pn" data-pf="${esc(r.id)}"><strong>${esc(regSort.by==='last'&&r.last?[r.last,r.first].filter(Boolean).join(' '):fullName(r))}</strong></button> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category,r.licence?'licence '+r.licence:'',r.email,codes?(r.hasCode?(r.temp?'code provisoire (pas encore changé)':'code personnel'):'pas de code'):''].filter(Boolean).map(esc).join(' · ')||'—'}</small></div>
-    <div class="bar"><button class="ghost" data-redit="${esc(r.id)}">Modifier</button>${codes&&r.nick?`<button class="ghost" data-rcode="${esc(r.id)}">Nouveau code</button>`:''}<button class="del" data-rdel="${esc(r.id)}">Supprimer</button></div></li>`).join(''):
-    `<li>${REG.players.length?'Aucun joueur ne correspond.':'Aucun joueur : ajoutez-en avec le formulaire ou importez une liste.'}</li>`;
+  $('#regHelp').textContent=codes?'Le joueur se connecte avec son pseudo (en minuscules, unique) et un code provisoire créé à l\'enregistrement de sa fiche, puis choisit son propre code. Personne, pas même vous, ne peut lire son code : en cas d\'oubli, ouvrez sa fiche avec ✎ puis « Nouveau code ».':API?'Définissez un code organisateur sur le serveur pour activer les comptes joueurs.':'Les comptes joueurs (pseudo + code) fonctionnent sur la version hébergée.';
+  $('#regT').innerHTML=tvHead('reg',cols)+'<tbody>'+(L.length?L.slice(0,400).map(r=>{const nm=fullName(r);
+    return `<tr><td>${API?avImg(r.id,nm):''}<button type="button" class="pn" data-pf="${esc(r.id)}"><strong>${esc(r.first||(r.last?'—':r.nick)||'—')}</strong></button>`+
+    `<span class="mob">${[r.nick?'@'+r.nick:'',r.gender,r.category,r.licence?'licence '+r.licence:''].filter(Boolean).map(esc).join(' · ')}</span>`+
+    `<small class="rsub">${[r.email,codes?(r.hasCode?(r.temp?'code provisoire (pas encore changé)':'code personnel'):'pas de code'):''].filter(Boolean).map(esc).join(' · ')}</small></td>`+
+    `<td><strong>${esc(r.last||'')}</strong></td><td class="hm">${r.nick?'@'+esc(r.nick):''}</td><td class="hm">${esc(r.gender||'')}</td><td class="hm">${esc(r.category||'')}</td><td class="hm hw">${esc(r.licence||'')}</td>`+
+    `<td class="act"><button class="ghost" data-redit="${esc(r.id)}" aria-label="Modifier ${esc(nm)}" title="Modifier">✎</button><button class="del" data-rdel="${esc(r.id)}" aria-label="Supprimer ${esc(nm)}" title="Supprimer">✕</button></td></tr>`}).join(''):
+    tvEmpty('reg',n,cols,'Aucun joueur : ajoutez-en avec le formulaire ou importez une liste.'))+'</tbody>';
 }
 let rgPh=null;/* photo choisie pour un nouveau joueur, envoyée après l'enregistrement de sa fiche */
 function rgPhShow(){const k=regEdit?photoKey(regEdit):'',nm=[$('#rgFirst').value,$('#rgLast').value].join(' ').trim()||$('#rgNick').value;
@@ -1813,7 +1898,7 @@ function rgPhShow(){const k=regEdit?photoKey(regEdit):'',nm=[$('#rgFirst').value
   const r=regEdit?REG.players.find(x=>x.id===regEdit):null,ok=r&&r.photoOk;
   $('#rgPhOkRow').hidden=!API||!!ok;$('#rgOkInfo').hidden=!API||!ok;if(ok)$('#rgOkInfo span').textContent=okText(ok,false)}
 const rgHasOk=()=>{const r=regEdit?REG.players.find(x=>x.id===regEdit):null;return !!(r&&r.photoOk)||$('#rgPhOk').checked};
-function regFormFill(r){regEdit=r?r.id:null;rgPh=null;setTimeout(rgPhShow);$('#regFT').textContent=r?'Modifier '+fullName(r):'Nouveau joueur';$('#rgCancel').hidden=!r;
+function regFormFill(r){regEdit=r?r.id:null;rgPh=null;setTimeout(rgPhShow);$('#regFT').textContent=r?'Modifier '+fullName(r):'Nouveau joueur';$('#rgCancel').hidden=!r;$('#rgCode').hidden=!(r&&r.nick&&codesOn());
   $('#rgFirst').value=r?r.first:'';$('#rgLast').value=r?r.last:'';$('#rgNick').value=r?r.nick:'';$('#rgGender').value=r?r.gender||'':'';$('#rgCat').value=r?r.category||'':'';$('#rgPhOk').checked=false;$('#rgMail').value=r?r.email||'':'';$('#rgLic').value=r?r.licence||'':''}
 $('#rgPhoto').onclick=()=>{if(!rgHasOk())return toast('Cochez d\'abord la case : il faut l\'accord du joueur pour publier sa photo.');$('#rgFile').click()};
 $('#rgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -1904,11 +1989,6 @@ $('#phOkDel').onclick=async()=>{if(!me)return;const had=!!photoKey(me.id);$('#ph
   if(await dropConsent(me.id))toast(had?'Accord retiré : votre photo a été supprimée.':'Accord retiré.');$('#phOkDel').disabled=false;phShow()};
 $('#rgNick').addEventListener('input',e=>{const el=e.target,p=el.selectionStart;el.value=el.value.toLowerCase().replace(/\s/g,'');try{el.setSelectionRange(p,p)}catch(err){}});
 $('#rgCancel').onclick=()=>regFormFill(null);
-['#regQ','#regIn','#regG','#regC'].forEach(id=>$(id).addEventListener('input',renderReg));
-const regSortSave=()=>{lsSet(KEY+'-regsort',JSON.stringify(regSort));renderReg()};
-$('#regS').addEventListener('change',e=>{regSort={by:e.target.value,desc:false};regSortSave()});
-$('#regDir').onclick=()=>{regSort.desc=!regSort.desc;regSortSave()};
-$('#regReset').onclick=()=>{['#regQ','#regIn','#regG','#regC'].forEach(id=>$(id).value='');renderReg()};
 $('#regF').onsubmit=async e=>{e.preventDefault();
   const f={first:$('#rgFirst').value.trim(),last:$('#rgLast').value.trim(),nick:$('#rgNick').value.trim().toLowerCase(),gender:$('#rgGender').value,category:$('#rgCat').value.trim(),email:$('#rgMail').value.trim(),licence:licNorm($('#rgLic').value)};
   if(f.email&&!okMail(f.email))return toast('Adresse e-mail invalide.');
@@ -1920,15 +2000,18 @@ $('#regF').onsubmit=async e=>{e.preventDefault();
   const nid=regEdit||uid(),pend=regEdit?null:rgPh;
   const list=regEdit?REG.players.map(r=>r.id===regEdit?{...r,...f}:r):[...REG.players,{id:nid,...f,newCode:codesOn()}];
   if(await saveReg(list)){if(pend)await sendPhoto(nid,pend);toast(regEdit?'Fiche mise à jour.':'Joueur ajouté au référentiel.');regFormFill(null);renderReg();syncFromReg();renderPicker()}};
-$('#regList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+$('#regT').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.redit){regFormFill(REG.players.find(r=>r.id===d.redit));$('#rgFirst').focus();$('#regF').scrollIntoView({block:'nearest'})}
-  if(d.rdel){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Supprimer'}},4000);return}
-    if(await saveReg(REG.players.filter(r=>r.id!==d.rdel))){toast('Joueur effacé : fiche, photo et notifications supprimées, son nom devient « Ancien joueur » dans les tournois.');renderReg();renderPicker()}}
-  if(d.rcode){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Nouveau code'}},4000);return}
-    try{const {status,j}=await call('POST',{id:d.rcode},{reg:1,action:'code'});meta(j);
-      if(status!==200)return toast(j.error||'Création du code impossible.');
-      REG={version:j.version,players:j.players};regCache();renderReg();showAccess({[d.rcode]:j.code})}
-    catch(err){toast('Serveur injoignable.')}}});
+  if(d.rdel){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='✕'}},4000);return}
+    if(await saveReg(REG.players.filter(r=>r.id!==d.rdel))){toast('Joueur effacé : fiche, photo et notifications supprimées, son nom devient « Ancien joueur » dans les tournois.');renderReg();renderPicker()}}});
+/* nouveau code provisoire, depuis la fiche ouverte */
+$('#rgCode').onclick=async()=>{const b=$('#rgCode'),id=regEdit;if(!id)return;
+  if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer le nouveau code';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Nouveau code'}},4000);return}
+  delete b.dataset.c;b.textContent='Nouveau code';
+  try{const {status,j}=await call('POST',{id},{reg:1,action:'code'});meta(j);
+    if(status!==200)return toast(j.error||'Création du code impossible.');
+    REG={version:j.version,players:j.players};regCache();renderReg();showAccess({[id]:j.code})}
+  catch(err){toast('Serveur injoignable.')}};
 const normGender=g=>{const x=plain(g);return !x?'':/^(f|femme|feminin|fille|dame)/.test(x)?'Femme':/^(h|m|homme|masculin|garcon|monsieur)/.test(x)?'Homme':g.trim()};
 $('#regImport').onclick=async()=>{
   const lines=$('#regBulk').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
