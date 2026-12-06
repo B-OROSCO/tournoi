@@ -140,6 +140,13 @@ tr.p1 .rk{color:var(--court)}
 .grid2f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
 .grid2f label{margin:8px 0 4px}
 .pl{border-radius:6px;padding:0 4px;margin:0 -4px}
+/* photos de profil */
+.av{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;vertical-align:middle;margin:-3px 8px -3px 0;background:light-dark(#dfe9e2,#1d3128);color:var(--mute);font:700 14px/1 "Barlow Condensed",sans-serif;text-decoration:none}
+.court .av{width:34px;height:34px;border:2px solid rgba(255,255,255,.75);background:rgba(0,0,0,.2);color:#e6f3ec}
+.avL{width:96px;height:96px;margin:0;font-size:36px}
+.phrow{display:flex;align-items:center;gap:14px;margin-top:12px}
+.phrow .bar{gap:6px}
+.phrow>span{flex:none;display:inline-flex}
 .swap .pl{cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.55);text-underline-offset:4px}
 .swap .rest .pl{text-decoration-color:var(--mute)}
 .pl.sel{background:var(--acc);color:#1d1a05;text-decoration:none;outline:3px solid var(--acc)}
@@ -249,6 +256,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
     </nav>
     <div class="tools">
       <span class="pill" id="net" hidden><i></i><span></span></span>
+      <button id="meBtn" hidden>Ma photo</button>
       <button id="pinBtn" hidden>Se connecter</button>
     </div>
   </div>
@@ -466,6 +474,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
           <div><label for="rgMail">E-mail <span class="note">(avis de défi)</span></label><input id="rgMail" type="email" autocomplete="off" spellcheck="false" placeholder="Facultatif"></div>
           <div id="pinRow"><label for="rgPin">Code PIN</label><div class="bar" style="flex-wrap:nowrap;gap:6px"><input id="rgPin" inputmode="numeric" maxlength="4" placeholder="4 chiffres" autocomplete="off" style="flex:1;width:100%;letter-spacing:.2em"><button type="button" class="ghost" id="rgGen" style="padding:8px 10px">Générer</button></div></div>
         </div>
+        <div class="phrow" id="phRow"><span id="rgPhPrev"></span><div><div class="bar"><button type="button" class="ghost" id="rgPhoto">Choisir une photo</button><button type="button" class="del" id="rgPhDel" hidden>Retirer</button></div><p class="note" style="margin-top:4px">Photo de profil (facultative), recadrée en carré.</p></div><input type="file" id="rgFile" accept="image/*" hidden></div>
         <datalist id="catList"></datalist>
         <div class="bar" style="margin-top:14px"><button class="pri" style="flex:1">Enregistrer</button><button type="button" class="ghost" id="rgCancel" hidden>Annuler</button></div>
         <p class="note" id="regHelp"></p>
@@ -503,6 +512,14 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
     <p class="note" id="lgMsg">Votre pseudo et votre code PIN vous sont donnés par l'organisateur.</p>
     <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="lgX">Fermer</button><button class="pri">Se connecter</button></div>
   </form>
+</div>
+<div class="modal" id="phM" hidden role="dialog" aria-modal="true" aria-labelledby="phT">
+  <div class="card">
+    <h3 id="phT">Ma photo de profil</h3>
+    <div class="phrow"><span id="phPrev"></span><p class="note" style="margin:0">Elle s'affiche à côté de votre nom dans les tournois : inscrits, terrains, classement et défis.</p></div>
+    <input type="file" id="phFile" accept="image/*" hidden>
+    <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="del" id="phDel">Retirer</button><button type="button" class="ghost" id="phX">Fermer</button><button type="button" class="pri" id="phPick">Choisir une photo</button></div>
+  </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -551,6 +568,34 @@ function meta(j){if(!j)return;if(typeof j.now==='number')off=j.now-Date.now();
 const isPlayer=()=>role==='player'&&!!me;
 const myIds=()=>S&&isPlayer()?S.players.filter(p=>p.rid===me.id).map(p=>p.id):[];
 const mine=m=>{const ids=myIds();return ids.length>0&&m.a.concat(m.b).some(x=>ids.includes(x))};
+/* ---------- photos de profil ---------- */
+let PH={};/* { idRéférentiel: clé } des joueurs du tournoi ouvert, donné par le serveur */
+function setPH(o){if(!o||typeof o!=='object'||Array.isArray(o))o={};if(JSON.stringify(o)===JSON.stringify(PH))return false;PH=o;return true}
+const photoKey=rid=>{if(!rid||!API)return '';if(PH[rid])return PH[rid];const r=REG.players.find(x=>x.id===rid);if(r&&r.photo)return r.photo;return me&&me.id===rid&&me.photo||''};
+const photoSrc=(rid,k)=>API+(API.includes('?')?'&':'?')+'photo='+encodeURIComponent(rid)+'&k='+encodeURIComponent(k);
+const initials=t=>String(t||'?').trim().split(/\s+/).slice(0,2).map(w=>w.charAt(0)).join('').toUpperCase()||'?';
+const avImg=(rid,txt,cls)=>{const k=photoKey(rid);return k?`<img class="av${cls?' '+cls:''}" src="${esc(photoSrc(rid,k))}" alt="" loading="lazy" decoding="async">`:`<span class="av${cls?' '+cls:''}" aria-hidden="true">${esc(initials(txt))}</span>`};
+const hasPh=()=>!!S&&S.players.some(p=>p.rid&&photoKey(p.rid));
+/* vignette d'un inscrit (rien si aucun joueur du tournoi n'a de photo) */
+const av=id=>{if(!hasPh())return '';const p=S.players.find(x=>x.id===id);return p?avImg(p.rid,p.name):''};
+/* photo réduite dans le navigateur : carré de 320 px en JPEG (≈ 20 à 40 Ko) */
+function shrinkPhoto(file){return new Promise((ok,ko)=>{
+  if(!file||!/^image\//.test(file.type||'image/'))return ko(new Error('Choisissez une image (photo JPEG, PNG…).'));
+  if(file.size>30*1024*1024)return ko(new Error('Image trop lourde (30 Mo au plus).'));
+  const u=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{try{const w=img.naturalWidth,h=img.naturalHeight,c=Math.min(w,h),N=Math.min(320,c),cv=document.createElement('canvas');cv.width=cv.height=N;
+    const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,N,N);g.drawImage(img,(w-c)/2,(h-c)/2,c,c,0,0,N,N);URL.revokeObjectURL(u);ok(cv.toDataURL('image/jpeg',.85))}catch(e){URL.revokeObjectURL(u);ko(new Error('Image illisible.'))}};
+  img.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('Format d\'image non pris en charge par ce navigateur : essayez une photo JPEG.'))};
+  img.src=u})}
+/* envoie (img) ou retire (img vide) la photo d'un joueur du référentiel ; renvoie la nouvelle clé, ou null si échec */
+async function sendPhoto(rid,img){
+  try{const {status,j}=await call('POST',img?{img}:{},img?{photo:rid}:{photo:rid,action:'delete'});meta(j);
+    if(status!==200){toast(j.error||'Envoi de la photo impossible.');return null}
+    if(regLoaded&&role==='admin'){REG.version=j.version;const r=REG.players.find(x=>x.id===rid);if(r)r.photo=j.photo;regCache()}
+    if(j.photo)PH={...PH,[rid]:j.photo};else{const o={...PH};delete o[rid];PH=o}
+    if(me&&me.id===rid)me.photo=j.photo;
+    render();return j.photo}
+  catch(e){toast('Serveur injoignable : photo non envoyée.');return null}}
 function setOnline(v){online=v;showNet()}
 function showNet(){const n=$('#net');if(!API){n.hidden=true;return}n.hidden=false;
   const loc=isLocalT(TID);n.classList.toggle('loc',loc);if(loc){n.classList.remove('off');n.querySelector('span').textContent='Géré sur cet appareil';return}
@@ -580,7 +625,7 @@ async function push(){
   saving=false;showNet();
   if(again){again=false;push()}
 }
-async function reload(){if(!API)return render();try{const {status,j}=await call('GET',null,TID?{t:TID}:{list:1});if(status===200){meta(j);if(TID&&j.data){S=norm(j.data);ver=j.version}render()}}catch(e){}}
+async function reload(){if(!API)return render();try{const {status,j}=await call('GET',null,TID?{t:TID}:{list:1});if(status===200){meta(j);if(TID){setPH(j.photos);if(j.data){S=norm(j.data);ver=j.version}}render()}}catch(e){}}
 async function flush(){if(!API)return;clearTimeout(saveT);if(dirty&&!saving)await push();for(let i=0;i<40&&saving;i++)await new Promise(r=>setTimeout(r,100))}
 let lastInput=0;document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('main'))lastInput=Date.now()},true);
 /* scores du tour en cours : envoyés match par match (joueur sur son match, ou organisateur) */
@@ -618,12 +663,12 @@ async function poll(){
   try{
     const tid=TID,{status,j}=await call('GET',null,{t:tid,since:ver});if(status!==200)throw 0;
     if(tid!==TID)return;
-    const ce=canEdit;meta(j);setOnline(true);
+    const ce=canEdit;meta(j);setOnline(true);const phCh=setPH(j.photos);
     if(j.version===0&&!j.data&&ver>0){closeT();toast('Ce tournoi a été supprimé depuis un autre appareil.');return}
     if(j.data&&j.version!==ver){
       const a=document.activeElement;if(a&&a.matches('main input,main textarea,main select')&&Date.now()-lastInput<5000)return;
       S=norm(j.data);ver=j.version;lsSet(cacheKey(TID),JSON.stringify(S));render();
-    }else if(ce!==canEdit)render();
+    }else if(ce!==canEdit||phCh)render();
   }catch(e){setOnline(false)}
 }
 
@@ -891,7 +936,7 @@ function renderDefis(){
   $('#dNew').hidden=!h;$('#dNew').innerHTML=h;
   Object.keys(dDraft).forEach(k=>{if(!od.some(d=>k.startsWith(d.id)))delete dDraft[k]});
   $('#dOpen').innerHTML=od.length?od.map(d=>{const my=mineIds.includes(d.a)||mineIds.includes(d.b),can=ed||(my&&!lk);
-    const side=(id,k)=>`<div class="side"><div class="names"><span class="rkb">${rkTxt(rk(id))}</span>${esc(name(id))}</div><div class="score sets">${Array.from({length:dSets()},(_,i)=>{const ds=d.id+'_'+k+'_'+i,sv=Array.isArray(d.sets)&&d.sets[i]?d.sets[i][k]:'';return `<input type="number" inputmode="numeric" min="0" data-dd="${esc(d.id)}" data-k="${k}" data-i="${i}" value="${esc(dDraft[ds]??sv??'')}" placeholder="${i+1}" aria-label="Set ${i+1}, score de ${esc(name(id))}" ${can?'':'disabled'}>`}).join('')}</div></div>`;
+    const side=(id,k)=>`<div class="side"><div class="names"><span class="rkb">${rkTxt(rk(id))}</span>${av(id)}${esc(name(id))}</div><div class="score sets">${Array.from({length:dSets()},(_,i)=>{const ds=d.id+'_'+k+'_'+i,sv=Array.isArray(d.sets)&&d.sets[i]?d.sets[i][k]:'';return `<input type="number" inputmode="numeric" min="0" data-dd="${esc(d.id)}" data-k="${k}" data-i="${i}" value="${esc(dDraft[ds]??sv??'')}" placeholder="${i+1}" aria-label="Set ${i+1}, score de ${esc(name(id))}" ${can?'':'disabled'}>`}).join('')}</div></div>`;
     return `<div class="court defi${dSets()>3?' many':''}${my?' mine':''}"><div class="hd"><span>Défi${my?' <span class="you">Votre défi</span>':''}</span><span class="st">${esc(fmtTxt())}</span></div>${slotRow(d,ed||(mineIds.includes(d.b)&&!lk))}${side(d.a,0)}<div class="net"></div>${side(d.b,1)}`+
       (can?`<div class="dact"><button class="acc" data-dres="${esc(d.id)}">Valider le résultat</button>${ed||mineIds.includes(d.a)?`<button data-dcan="${esc(d.id)}">Annuler le défi</button>`:''}</div>`:'')+'</div>'}).join(''):'<p class="note" style="grid-column:1/-1">Aucun défi en cours.</p>';
   const done=S.defis.filter(d=>d.done).sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
@@ -910,7 +955,7 @@ function renderLadder(){
   document.querySelectorAll('.dRangeTxt').forEach(x=>x.textContent=dRange());
   $('#rank').innerHTML=`<thead><tr><th class="num">Rang</th><th>Joueur</th><th class="num hm">Défis joués</th><th class="num hm">Victoires</th><th class="num"><span class="hm">${ed?'Ordre':''}</span></th></tr></thead><tbody>`+
     (L.length?L.map((id,i)=>{const p=S.players.find(x=>x.id===id),s=st[id],me=mineIds.includes(id);
-      return `<tr class="${i===0?'p1':''}${me?' me':''}"><td class="num rk">${i+1}</td><td><strong>${esc(p.name)}</strong>${me?' <span class="note">(vous)</span>':''}${p.active?'':' <span class="note">(absent)</span>'}${busy(S,id)?' <span class="note">· défi en cours</span>':''}<span class="mob">${s.games} défi${s.games>1?'s':''} · ${s.wins} V</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num">`+
+      return `<tr class="${i===0?'p1':''}${me?' me':''}"><td class="num rk">${i+1}</td><td>${av(id)}<strong>${esc(p.name)}</strong>${me?' <span class="note">(vous)</span>':''}${p.active?'':' <span class="note">(absent)</span>'}${busy(S,id)?' <span class="note">· défi en cours</span>':''}<span class="mob">${s.games} défi${s.games>1?'s':''} · ${s.wins} V</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num">`+
         (tg.includes(id)?`<button class="pri" data-dch="${esc(id)}" style="min-height:36px;padding:4px 12px">Défier</button>`:'')+
         (ed?`<button class="ghost mv" data-mv="${i}" data-dir="-1" aria-label="Monter ${esc(p.name)}" ${i?'':'disabled'}>↑</button> <button class="ghost mv" data-mv="${i}" data-dir="1" aria-label="Descendre ${esc(p.name)}" ${i<L.length-1?'':'disabled'}>↓</button>`:'')+'</td></tr>'}).join(''):
       '<tr><td colspan="5">Aucun inscrit pour l\'instant.</td></tr>')+'</tbody>';
@@ -959,7 +1004,7 @@ function render(){
   const kind=m=>{const z=m.a.length+m.b.length;return z===4?'Double':z===3?'1 contre 2':'Simple'};
   const liveM=m=>!!r&&(ed||(mine(m)&&!lk));
   const side=(m,i,k)=>{const live=liveM(m);const v=m[k],o=m[k==='sa'?'sb':'sa'],w=(v!=null||o!=null)&&(v??0)>(o??0),t=k==='sa'?m.a:m.b;
-    return `<div class="side${w?' win':''}"><div class="names">${t.map(id=>`<span class="pl" data-pid="${esc(id)}">${esc(name(id))}</span>`).join('<br>')}</div><div class="score">${live?`<button data-step="-1" data-m="${i}" data-s="${k}" aria-label="Retirer un point">−</button>`:''}<input type="number" inputmode="numeric" min="0" data-m="${i}" data-s="${k}" value="${v??''}" placeholder="0" aria-label="Score ${k==='sa'?'côté haut':'côté bas'}, ${esc(courtLabel(i))}" ${live?'':'disabled'}>${live?`<button data-step="1" data-m="${i}" data-s="${k}" aria-label="Ajouter un point">+</button>`:''}</div></div>`};
+    return `<div class="side${w?' win':''}"><div class="names">${t.map(id=>`<span class="pl" data-pid="${esc(id)}">${av(id)}${esc(name(id))}</span>`).join('<br>')}</div><div class="score">${live?`<button data-step="-1" data-m="${i}" data-s="${k}" aria-label="Retirer un point">−</button>`:''}<input type="number" inputmode="numeric" min="0" data-m="${i}" data-s="${k}" value="${v??''}" placeholder="0" aria-label="Score ${k==='sa'?'côté haut':'côté bas'}, ${esc(courtLabel(i))}" ${live?'':'disabled'}>${live?`<button data-step="1" data-m="${i}" data-s="${k}" aria-label="Ajouter un point">+</button>`:''}</div></div>`};
   const cards=shown?shown.matches.map((m,i)=>{const ok=m.sa!=null||m.sb!=null,my=mine(m);
     return `<div class="court${my?' mine':''}" data-c="${i}"><div class="hd"><span>${esc(courtLabel(i))} · ${kind(m)}${my?' <span class="you">Votre match</span>':''}</span><span class="st">${ok?'Score saisi':'À jouer'}</span></div>${side(m,i,'sa')}<div class="net"></div>${side(m,i,'sb')}</div>`}):[];
   for(let i=cards.length;i<nc;i++)cards.push(`<div class="court empty"><div class="hd"><span>${esc(courtLabel(i))}</span><span>Libre</span></div><div class="side"><div class="names">—</div></div><div class="net"></div><div class="side"><div class="names">${shown?'Pas assez de joueurs':'En attente du tirage'}</div></div></div>`);
@@ -979,15 +1024,15 @@ function renderRank(){
   if(isDefi())return renderLadder();
   const {st}=stats(),mineIds=myIds();
   const P=isPairs();$('#rankTitle').textContent=P?'Classement des paires':'Classement individuel';
-  const rows=P?pairRows(S).map(r=>({...r,me:r.ids.some(id=>mineIds.includes(id))})):S.players.map(p=>({...st[p.id],name:p.name,active:p.active,me:mineIds.includes(p.id)})).sort(sorter(sortBy));
+  const rows=P?pairRows(S).map(r=>({...r,me:r.ids.some(id=>mineIds.includes(id))})):S.players.map(p=>({...st[p.id],id:p.id,name:p.name,active:p.active,me:mineIds.includes(p.id)})).sort(sorter(sortBy));
   const f=x=>Number.isInteger(x)?x:x.toFixed(1);
   $('#rank').innerHTML=`<thead><tr><th class="num">Rang</th><th>${P?'Paire':'Joueur'}</th><th class="num hm">Matchs</th><th class="num hm">Victoires</th><th class="num hm">Points</th><th class="num hm">Primes</th><th class="num${sortBy==='avg'?'':' hm'}">Moyenne</th><th class="num${sortBy==='total'?'':' hm'}">Total</th></tr></thead><tbody>`+
-   (rows.length?rows.map((s,i)=>`<tr class="${i===0&&s.games?'p1':''}${s.me?' me':''}"><td class="num rk">${i+1}</td><td><strong>${esc(s.name)}</strong>${s.me?' <span class="note">(vous)</span>':''}${s.active?'':' <span class="note">(absent)</span>'}<span class="mob">${s.games} match${s.games>1?'s':''} · ${s.wins} V${s.ties?' · '+s.ties+' nul':''} · ${s.scored} pts + ${f(s.bonus)} prime</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}${s.ties?' <span class="note">+'+s.ties+' nul</span>':''}</td><td class="num hm">${s.scored}</td><td class="num hm">+${f(s.bonus)}</td><td class="num${sortBy==='avg'?' tot':' hm'}">${f(s.avg)}</td><td class="num${sortBy==='total'?' tot':' hm'}">${f(s.total)}</td></tr>`).join(''):`<tr><td colspan="8">${P?'Aucune paire formée : onglet Inscrits.':'Aucun inscrit pour l\'instant.'}</td></tr>`)+'</tbody>';
+   (rows.length?rows.map((s,i)=>`<tr class="${i===0&&s.games?'p1':''}${s.me?' me':''}"><td class="num rk">${i+1}</td><td>${s.ids?s.ids.map(av).join(''):av(s.id)}<strong>${esc(s.name)}</strong>${s.me?' <span class="note">(vous)</span>':''}${s.active?'':' <span class="note">(absent)</span>'}<span class="mob">${s.games} match${s.games>1?'s':''} · ${s.wins} V${s.ties?' · '+s.ties+' nul':''} · ${s.scored} pts + ${f(s.bonus)} prime</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}${s.ties?' <span class="note">+'+s.ties+' nul</span>':''}</td><td class="num hm">${s.scored}</td><td class="num hm">+${f(s.bonus)}</td><td class="num${sortBy==='avg'?' tot':' hm'}">${f(s.avg)}</td><td class="num${sortBy==='total'?' tot':' hm'}">${f(s.total)}</td></tr>`).join(''):`<tr><td colspan="8">${P?'Aucune paire formée : onglet Inscrits.':'Aucun inscrit pour l\'instant.'}</td></tr>`)+'</tbody>';
 }
 function renderPlayers(){
   const se=S.settings,ed=ED();
   $('#count').textContent=`${presN()} présents / ${S.players.length}`;
-  $('#plist').innerHTML=S.players.length?S.players.map(p=>`<li class="${p.active?'':'off'}"><label><input type="checkbox" class="chk" data-act="${p.id}" ${p.active?'checked':''} ${ed?'':'disabled'}><span>${esc(p.name)}${p.category?' <span class="note">'+esc(p.category)+'</span>':''}${!p.rid&&ed?' <span class="note">(invité)</span>':''}</span></label>${ed?`${!p.rid?`<button class="del" style="color:var(--court)" data-fiche="${p.id}">Créer la fiche</button>`:''}${!p.rid?`<button class="del" data-ren="${p.id}">Renommer</button>`:''}<button class="del" data-del="${p.id}" aria-label="Supprimer ${esc(p.name)}">✕</button>`:''}</li>`).join(''):'<li><label>Aucun inscrit.</label></li>';
+  $('#plist').innerHTML=S.players.length?S.players.map(p=>`<li class="${p.active?'':'off'}"><label><input type="checkbox" class="chk" data-act="${p.id}" ${p.active?'checked':''} ${ed?'':'disabled'}><span>${av(p.id)}${esc(p.name)}${p.category?' <span class="note">'+esc(p.category)+'</span>':''}${!p.rid&&ed?' <span class="note">(invité)</span>':''}</span></label>${ed?`${!p.rid?`<button class="del" style="color:var(--court)" data-fiche="${p.id}">Créer la fiche</button>`:''}${!p.rid?`<button class="del" data-ren="${p.id}">Renommer</button>`:''}<button class="del" data-del="${p.id}" aria-label="Supprimer ${esc(p.name)}">✕</button>`:''}</li>`).join(''):'<li><label>Aucun inscrit.</label></li>';
   for(const [id,k] of [['#sName','name'],['#sCourts','courts'],['#sDur','duration'],['#sBonus','bonus'],['#sTie','tie']]){const el=$(id);if(document.activeElement!==el)el.value=se[k];el.disabled=!ed}
   $('#sFill').value=mixOf(se);$('#qFill').value=mixOf(se);$('#qFill').hidden=fmtOf(se)!=='melee';$('#sFill').disabled=!ed;renderCourtNames();
   $('#sFmt').value=fmtOf(se);$('#sFmt').disabled=!ed;
@@ -1024,7 +1069,7 @@ async function listT(){
 async function fetchT(id){
   if(!API){const d=lAll()[id];return d?{version:0,data:d}:null}
   if(isLocalT(id)){let d=null;try{d=JSON.parse(lsGet(cacheKey(id)))}catch(e){}if(d)return {version:offMap()[id].base,data:d,local:true}}
-  try{const {status,j}=await call('GET',null,{t:id});meta(j);if(status===401||status===403){setOnline(true);return null}if(status!==200)throw 0;setOnline(true);return j.data?{version:j.version,data:j.data}:null}
+  try{const {status,j}=await call('GET',null,{t:id});meta(j);if(status===200)setPH(j.photos);if(status===401||status===403){setOnline(true);return null}if(status!==200)throw 0;setOnline(true);return j.data?{version:j.version,data:j.data}:null}
   catch(e){setOnline(false);let c=null;try{c=JSON.parse(lsGet(cacheKey(id)))}catch(err){}return c?{version:-1,data:c,offline:true}:null}
 }
 function setURL(){if(!API)return;try{const u=new URL(location.href);if(TID)u.searchParams.set('t',TID);else u.searchParams.delete('t');history.replaceState(null,'',u.pathname+u.search+u.hash)}catch(e){}}
@@ -1038,7 +1083,7 @@ async function openT(id,view){
   render();syncFromReg();return true;
 }
 const goView=v=>{if(location.hash==='#'+v)return;try{history.replaceState(null,'',location.pathname+location.search+'#'+v);if(location.hash!=='#'+v)throw 0}catch(e){location.hash=v}};
-function closeT(){TID=null;S=null;ver=0;dirty=false;lsSet(KEY+'-cur','');setURL();goView('tournois');route();render()}
+function closeT(){TID=null;S=null;PH={};ver=0;dirty=false;lsSet(KEY+'-cur','');setURL();goView('tournois');route();render()}
 async function createT(nm,from,fmt,imported,view){
   await flush();
   let d=empty();d.settings.name=nm;
@@ -1235,7 +1280,7 @@ $('#logF').onsubmit=async e=>{e.preventDefault();
     AUTH=prev;$('#lgMsg').textContent=j&&j.locked?j.error:lgType==='admin'?'Code organisateur incorrect.':'Pseudo ou code PIN incorrect.';
   }catch(err){AUTH=prev;$('#lgMsg').textContent='Serveur injoignable, réessayez.'}};
 $('#pinBtn').onclick=()=>{if(isPlayer()||(role==='admin'&&adminCodeSet&&AUTH.pin)){lsSet(KEY+'-auth','{}');lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload()}else openLogin()};
-function renderWho(){const b=$('#pinBtn');
+function renderWho(){const b=$('#pinBtn');$('#meBtn').hidden=!(API&&isPlayer());
   if(!API){b.hidden=true;return}
   if(isPlayer()){b.hidden=false;b.textContent=cap(me.nick||me.first)+' · Se déconnecter'}
   else if(role==='admin'){b.hidden=!(adminCodeSet&&AUTH.pin);b.textContent='Organisateur · Se déconnecter'}
@@ -1290,16 +1335,36 @@ function renderReg(){
   fillFilters($('#regG'),$('#regC'));
   const q=$('#regQ').value.trim(),g=$('#regG').value,c=$('#regC').value;
   const L=REG.players.filter(r=>regMatch(r,q,g,c)).sort((a,b)=>fullName(a).localeCompare(fullName(b),'fr'));
-  const codes=codesOn();$('#pinRow').hidden=!codes;
+  const codes=codesOn();$('#pinRow').hidden=!codes;rgPhShow();
   $('#regCount').textContent=REG.players.length+' joueur'+(REG.players.length>1?'s':'');
   $('#regHelp').textContent=codes?'Le joueur se connecte avec son pseudo (en minuscules, unique) et son code PIN à 4 chiffres : il voit ses tournois et saisit ses scores. Un PIN est créé automatiquement si vous le laissez vide.':API?'Définissez un code organisateur sur le serveur pour activer les comptes joueurs.':'Les comptes joueurs (pseudo + code) fonctionnent sur la version hébergée.';
-  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li><div class="who"><strong>${esc(fullName(r))}</strong> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category,r.email].filter(Boolean).map(esc).join(' · ')||'—'}${codes?(r.pin?' · PIN <strong style="color:var(--ink);letter-spacing:.1em">'+esc(r.pin)+'</strong>':' · pas de PIN'):''}</small></div>
+  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li>${API?avImg(r.id,fullName(r)):''}<div class="who"><strong>${esc(fullName(r))}</strong> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category,r.email].filter(Boolean).map(esc).join(' · ')||'—'}${codes?(r.pin?' · PIN <strong style="color:var(--ink);letter-spacing:.1em">'+esc(r.pin)+'</strong>':' · pas de PIN'):''}</small></div>
     <div class="bar"><button class="ghost" data-redit="${esc(r.id)}">Modifier</button>${codes&&r.pin?`<button class="ghost" data-racc="${esc(r.id)}">Copier l'accès</button>`:''}<button class="del" data-rdel="${esc(r.id)}">Supprimer</button></div></li>`).join(''):
     `<li>${REG.players.length?'Aucun joueur ne correspond.':'Aucun joueur : ajoutez-en avec le formulaire ou importez une liste.'}</li>`;
 }
-function regFormFill(r){regEdit=r?r.id:null;$('#regFT').textContent=r?'Modifier '+fullName(r):'Nouveau joueur';$('#rgCancel').hidden=!r;
+let rgPh=null;/* photo choisie pour un nouveau joueur, envoyée après l'enregistrement de sa fiche */
+function rgPhShow(){const k=regEdit?photoKey(regEdit):'',nm=[$('#rgFirst').value,$('#rgLast').value].join(' ').trim()||$('#rgNick').value;
+  $('#rgPhPrev').innerHTML=rgPh?`<img class="av avL" src="${esc(rgPh)}" alt="">`:avImg(regEdit,nm,'avL');$('#rgPhDel').hidden=!(rgPh||k);$('#phRow').hidden=!API}
+function regFormFill(r){regEdit=r?r.id:null;rgPh=null;setTimeout(rgPhShow);$('#regFT').textContent=r?'Modifier '+fullName(r):'Nouveau joueur';$('#rgCancel').hidden=!r;
   $('#rgFirst').value=r?r.first:'';$('#rgLast').value=r?r.last:'';$('#rgNick').value=r?r.nick:'';$('#rgGender').value=r?r.gender||'':'';$('#rgCat').value=r?r.category||'':'';$('#rgPin').value=r?r.pin||'':'';$('#rgMail').value=r?r.email||'':''}
 $('#rgGen').onclick=()=>{$('#rgPin').value=randPin()};
+$('#rgPhoto').onclick=()=>$('#rgFile').click();
+$('#rgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let img;try{img=await shrinkPhoto(f)}catch(err){return toast(err.message)}
+  if(!regEdit){rgPh=img;rgPhShow();return toast('Photo prête : elle sera envoyée en enregistrant la fiche.')}
+  const id=regEdit;$('#rgPhoto').disabled=true;const k=await sendPhoto(id,img);$('#rgPhoto').disabled=false;
+  if(k){toast('Photo enregistrée.');renderReg()}if(regEdit===id)rgPhShow()};
+$('#rgPhDel').onclick=async()=>{if(rgPh){rgPh=null;return rgPhShow()}if(!regEdit)return;const id=regEdit;
+  if(await sendPhoto(id,'')!==null){toast('Photo retirée.');renderReg()}if(regEdit===id)rgPhShow()};
+$('#meBtn').onclick=()=>{phShow();$('#phM').hidden=false};
+function phShow(){if(!me)return;$('#phPrev').innerHTML=avImg(me.id,me.first||me.nick,'avL');$('#phDel').hidden=!photoKey(me.id)}
+$('#phX').onclick=()=>{$('#phM').hidden=true};
+$('#phM').addEventListener('click',e=>{if(e.target.id==='phM')$('#phM').hidden=true});
+$('#phPick').onclick=()=>$('#phFile').click();
+$('#phFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!me)return;
+  let img;try{img=await shrinkPhoto(f)}catch(err){return toast(err.message)}
+  $('#phPick').disabled=true;const k=await sendPhoto(me.id,img);$('#phPick').disabled=false;if(k)toast('Votre photo est enregistrée.');phShow()};
+$('#phDel').onclick=async()=>{if(!me)return;if(await sendPhoto(me.id,'')!==null)toast('Photo retirée.');phShow()};
 $('#rgPin').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4)});
 $('#rgNick').addEventListener('input',e=>{const el=e.target,p=el.selectionStart;el.value=el.value.toLowerCase().replace(/\s/g,'');try{el.setSelectionRange(p,p)}catch(err){}});
 $('#rgCancel').onclick=()=>regFormFill(null);
@@ -1313,8 +1378,9 @@ $('#regF').onsubmit=async e=>{e.preventDefault();
   const others=REG.players.filter(r=>r.id!==regEdit);
   if(f.nick&&others.some(r=>plain(r.nick)===plain(f.nick)))return toast('Ce pseudo est déjà pris.');
   if(!f.nick)f.nick=uniqueNick(f.first+(f.last?f.last[0]:''),new Set(others.map(r=>plain(r.nick))));
-  const list=regEdit?REG.players.map(r=>r.id===regEdit?{...r,...f}:r):[...REG.players,{id:uid(),...f}];
-  if(await saveReg(list)){toast(regEdit?'Fiche mise à jour.':'Joueur ajouté au référentiel'+(f.pin&&codesOn()?' (PIN '+f.pin+').':'.'));regFormFill(null);renderReg();syncFromReg();renderPicker()}};
+  const nid=regEdit||uid(),pend=regEdit?null:rgPh;
+  const list=regEdit?REG.players.map(r=>r.id===regEdit?{...r,...f}:r):[...REG.players,{id:nid,...f}];
+  if(await saveReg(list)){if(pend)await sendPhoto(nid,pend);toast(regEdit?'Fiche mise à jour.':'Joueur ajouté au référentiel'+(f.pin&&codesOn()?' (PIN '+f.pin+').':'.'));regFormFill(null);renderReg();syncFromReg();renderPicker()}};
 $('#regList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.redit){regFormFill(REG.players.find(r=>r.id===d.redit));$('#rgFirst').focus();$('#regF').scrollIntoView({block:'nearest'})}
   if(d.rdel){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Supprimer'}},4000);return}

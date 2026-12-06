@@ -15,6 +15,9 @@
  * GET  ?reg=1                       référentiel (admin) ou sa propre fiche (joueur)
  * POST ?reg=1 {base,players}        enregistre le référentiel (admin)
  * POST ?reg=1&action=code {id}      crée un nouveau code personnel (admin) ; action=nocode le retire
+ * GET  ?photo=<joueur>&k=<clé>      photo de profil (JPEG) ; la clé, aléatoire, change à chaque nouvelle photo
+ * POST ?photo=<joueur> {img}        enregistre la photo (admin, ou le joueur pour lui-même) ; action=delete la retire
+ *   data/photos/<joueur>-<clé>.jpg   les photos (jamais écrasées par le déploiement)
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -31,6 +34,7 @@ $dir = __DIR__ . '/data';
 $tdir = $dir . '/tournois';
 $regFile = $dir . '/joueurs.json';
 $failFile = $dir . '/echecs.json';
+$pdir = $dir . '/photos';
 $MAXF = 8; $LOCK = 15 * 60 * 1000; /* 8 essais ratés = pseudo bloqué 15 minutes */
 $AUTH = ['role' => 'anon', 'me' => null, 'failed' => false];
 
@@ -44,7 +48,18 @@ function clip($s, $n = 60) {
 }
 function validId($id) { return is_string($id) && preg_match('/^[a-z0-9][a-z0-9-]{0,47}$/', $id); }
 function codeHash($salt, $code) { return hash('sha256', $salt . ':' . lower($code)); }
-function pubMe($p) { return $p ? ['id' => $p['id'], 'nick' => $p['nick'] ?? '', 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? ''] : null; }
+function pubMe($p) { return $p ? ['id' => $p['id'], 'nick' => $p['nick'] ?? '', 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'photo' => $p['photo'] ?? ''] : null; }
+function validKey($k) { return is_string($k) && preg_match('/^[a-f0-9]{12}$/', $k); }
+function photoFile($rid, $k) { global $pdir; return $pdir . '/' . $rid . '-' . $k . '.jpg'; }
+/* clés des photos des joueurs d'un tournoi : { idRéférentiel: clé } */
+function photosOf($d) {
+    global $regFile;
+    if (!is_array($d) || !isset($d['players']) || !is_array($d['players'])) return new stdClass();
+    $rids = []; foreach ($d['players'] as $p) if (is_array($p) && !empty($p['rid'])) $rids[(string)$p['rid']] = 1;
+    $o = [];
+    if ($rids) foreach (readJson($regFile, ['version' => 0, 'players' => []])['players'] as $r) if (isset($rids[$r['id']]) && !empty($r['photo'])) $o[$r['id']] = $r['photo'];
+    return $o ?: new stdClass();
+}
 
 function out($code, $obj) {
     global $ADMIN_PIN, $PUBLIC_READ, $AUTH;
@@ -82,7 +97,7 @@ class Reply extends Exception { public $c; public $o; function __construct($c, $
 function sanitizeReg($players, $withCode) {
     $o = [];
     foreach ($players as $p) {
-        $x = ['id' => $p['id'], 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'nick' => $p['nick'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'email' => $p['email'] ?? ''];
+        $x = ['id' => $p['id'], 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'nick' => $p['nick'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'email' => $p['email'] ?? '', 'photo' => $p['photo'] ?? ''];
         if ($withCode) { $x['pin'] = $p['pin'] ?? ''; $x['hasCode'] = !empty($p['pin']) || !empty($p['hash']); }
         $o[] = $x;
     }
@@ -216,6 +231,18 @@ function defiMails($id, $old, $new) {
 if (!is_dir($tdir) && !@mkdir($tdir, 0755, true)) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
 if (is_file($dir . '/tournoi.json') && !glob($tdir . '/*.json')) @rename($dir . '/tournoi.json', $tdir . '/principal.json');
 
+/* ---------- photo de profil : lecture (la clé aléatoire tient lieu d'autorisation, une balise <img> n'envoie pas le code) ---------- */
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['photo'])) {
+    $rid = (string)$_GET['photo']; $k = (string)($_GET['k'] ?? '');
+    $f = (validId($rid) && validKey($k)) ? photoFile($rid, $k) : '';
+    if ($f === '' || !is_file($f)) { http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'photo introuvable'; exit; }
+    header('Content-Type: image/jpeg');
+    header('Cache-Control: public, max-age=31536000, immutable');
+    header('Content-Length: ' . filesize($f));
+    readfile($f);
+    exit;
+}
+
 /* ---------- identité ---------- */
 $pin = (string)($_SERVER['HTTP_X_PIN'] ?? '');
 $nick = rawurldecode((string)($_SERVER['HTTP_X_PLAYER'] ?? ''));
@@ -267,6 +294,43 @@ if ($method === 'POST') {
 $action = (string)($_GET['action'] ?? '');
 
 try {
+/* ---------- photo de profil : envoi ou retrait (admin, ou le joueur pour sa propre fiche) ---------- */
+if (isset($_GET['photo'])) {
+    $rid = (string)$_GET['photo'];
+    if (!validId($rid)) out(400, ['error' => 'joueur']);
+    if (!$admin && !($player && $AUTH['me']['id'] === $rid)) $deny();
+    $img = null;
+    if ($action !== 'delete') {
+        $b64 = (string)($body['img'] ?? '');
+        $b64 = preg_replace('/^data:image\/jpeg;base64,/', '', $b64);
+        $img = base64_decode($b64, true);
+        if ($img === false || strlen($img) < 100) out(400, ['error' => 'Image illisible.']);
+        if (strlen($img) > 600 * 1024) out(413, ['error' => 'Photo trop lourde (600 Ko au plus).']);
+        $info = @getimagesizefromstring($img);
+        if (substr($img, 0, 3) !== "\xFF\xD8\xFF" || !$info || $info[2] !== IMAGETYPE_JPEG || $info[0] > 2000 || $info[1] > 2000) out(400, ['error' => 'Format non accepté : envoyez une photo JPEG.']);
+        /* si GD est présent, on réencode : l'image est nettoyée (métadonnées, contenu caché) */
+        if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+            $im = @imagecreatefromstring($img);
+            if ($im) { ob_start(); imagejpeg($im, null, 85); $re = ob_get_clean(); imagedestroy($im); if ($re) $img = $re; }
+        }
+        if (!is_dir($pdir) && !@mkdir($pdir, 0755, true)) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
+    }
+    $key = $img === null ? '' : bin2hex(random_bytes(6));
+    if ($img !== null && @file_put_contents(photoFile($rid, $key), $img, LOCK_EX) === false) out(500, ['error' => 'Enregistrement de la photo impossible']);
+    $old = '';
+    $r = locked($regFile, ['version' => 0, 'players' => []], function ($r) use ($rid, $key, &$old) {
+        $i = null;
+        foreach ($r['players'] as $n => $p) if ($p['id'] === $rid) $i = $n;
+        if ($i === null) throw new Reply(404, ['error' => 'Joueur introuvable dans le référentiel.']);
+        $old = (string)($r['players'][$i]['photo'] ?? '');
+        if ($key === '') unset($r['players'][$i]['photo']); else $r['players'][$i]['photo'] = $key;
+        $r['version']++;
+        return $r;
+    });
+    if ($old !== '' && validKey($old)) @unlink(photoFile($rid, $old));
+    out(200, ['version' => $r['version'], 'photo' => $key]);
+}
+
 /* ---------- référentiel ---------- */
 if (isset($_GET['reg'])) {
     $def = ['version' => 0, 'players' => []];
@@ -314,8 +378,11 @@ if (isset($_GET['reg'])) {
             $prev = $old[$id] ?? null;
             if (empty($o['pin']) && $pin === null && $prev && !empty($prev['pin'])) $o['pin'] = $prev['pin'];
             if (empty($o['pin']) && $prev && !empty($prev['hash']) && $o['nick'] !== '' && lower($prev['nick'] ?? '') === lower($o['nick'])) { $o['salt'] = $prev['salt']; $o['hash'] = $prev['hash']; }
+            if ($prev && !empty($prev['photo'])) $o['photo'] = $prev['photo']; /* la photo s'envoie à part (?photo=) */
             $outp[] = $o;
         }
+        /* joueur retiré du référentiel : sa photo est supprimée */
+        foreach ($old as $oid => $p) if (!isset($seen[$oid]) && !empty($p['photo']) && validKey($p['photo'])) @unlink(photoFile($oid, $p['photo']));
         return ['version' => $r['version'] + 1, 'players' => $outp];
     });
     out(200, ['version' => $r['version'], 'players' => sanitizeReg($r['players'], true)]);
@@ -347,7 +414,7 @@ if ($method === 'GET') {
     $cur = readJson($file, $defT);
     if ($player && $cur['data'] && !isIn($cur['data'], $AUTH['me'])) out(403, ['error' => 'pas votre tournoi']);
     $same = isset($_GET['since']) && (int)$_GET['since'] === (int)$cur['version'];
-    out(200, ['version' => (int)$cur['version'], 'data' => $same ? null : $cur['data']]);
+    out(200, ['version' => (int)$cur['version'], 'data' => $same ? null : $cur['data'], 'photos' => photosOf($cur['data'])]);
 }
 
 if ($action === 'score') {
