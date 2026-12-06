@@ -22,6 +22,8 @@
  * GET  ?photo=<joueur>&k=<clé>      photo de profil (JPEG) ; la clé, aléatoire, change à chaque nouvelle photo
  * POST ?photo=<joueur> {img}        enregistre la photo (admin, ou le joueur pour lui-même) ; action=delete la retire
  *   data/photos/<joueur>-<clé>.jpg   les photos (jamais écrasées par le déploiement)
+ * GET  ?fiche=<joueur>              fiche d'un joueur (admin, le joueur lui-même, ou un joueur d'un même tournoi)
+ * POST ?fiche=<joueur> {first,last,email,licence,…}  modifie la fiche (admin, ou le joueur pour lui-même)
  * GET|POST ?push=1                 notifications push : voir push.php
  */
 header('Content-Type: application/json; charset=utf-8');
@@ -113,6 +115,30 @@ function weakCode($c) {
     if (strpos('0123456789012345678909876543210', $c) !== false || strpos('abcdefghijklmnopqrstuvwxyz', $c) !== false || in_array($c, ['azerty', 'qwerty', 'badminton', 'password', 'motdepasse'], true)) return 'Code trop facile à deviner : choisissez-en un autre.';
     return '';
 }
+/* numéro de licence FFBaD : chiffres seulement (8 en général) ; '' si vide, null si invalide */
+function licence($s) {
+    $s = preg_replace('/[\s.\-]/', '', (string)$s);
+    if ($s === '') return '';
+    return preg_match('/^\d{6,10}$/', $s) ? $s : null;
+}
+/* deux joueurs du référentiel inscrits dans un même tournoi */
+function sameTournament($a, $b) {
+    global $tdir;
+    foreach (glob($tdir . '/*.json') ?: [] as $f) {
+        $d = readJson($f, ['version' => 0, 'data' => null])['data'];
+        if (!is_array($d) || !isset($d['players']) || !is_array($d['players'])) continue;
+        $ina = false; $inb = false;
+        foreach ($d['players'] as $p) { if (!is_array($p)) continue; $r = $p['rid'] ?? null; if ($r === $a) $ina = true; if ($r === $b) $inb = true; }
+        if ($ina && $inb) return true;
+    }
+    return false;
+}
+/* fiche montrée : l'e-mail seulement au joueur lui-même et à l'organisateur */
+function pubFiche($p, $full) {
+    $o = ['id' => $p['id'], 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'nick' => $p['nick'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'photo' => $p['photo'] ?? '', 'licence' => $p['licence'] ?? ''];
+    if ($full) $o['email'] = $p['email'] ?? '';
+    return $o;
+}
 function pubMe($p) { return $p ? ['id' => $p['id'], 'nick' => $p['nick'] ?? '', 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'photo' => $p['photo'] ?? '', 'mustChange' => !empty($p['temp'])] : null; }
 function validKey($k) { return is_string($k) && preg_match('/^[a-f0-9]{12}$/', $k); }
 function photoFile($rid, $k) { global $pdir; return $pdir . '/' . $rid . '-' . $k . '.jpg'; }
@@ -162,7 +188,7 @@ class Reply extends Exception { public $c; public $o; function __construct($c, $
 function sanitizeReg($players, $withCode) {
     $o = [];
     foreach ($players as $p) {
-        $x = ['id' => $p['id'], 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'nick' => $p['nick'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'email' => $p['email'] ?? '', 'photo' => $p['photo'] ?? ''];
+        $x = ['id' => $p['id'], 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'nick' => $p['nick'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'email' => $p['email'] ?? '', 'licence' => $p['licence'] ?? '', 'photo' => $p['photo'] ?? ''];
         if ($withCode) { $x['hasCode'] = hasCode($p); $x['temp'] = hasCode($p) && (!empty($p['temp']) || !empty($p['pin'])); }
         $o[] = $x;
     }
@@ -634,6 +660,42 @@ if (isset($_GET['photo'])) {
     out(200, ['version' => $r['version'], 'photo' => $key]);
 }
 
+/* ---------- fiche joueur : consultation et modification ---------- */
+if (isset($_GET['fiche'])) {
+    $rid = (string)$_GET['fiche'];
+    if (!validId($rid)) out(400, ['error' => 'joueur']);
+    if (!$admin && !$player) out(401, ['error' => 'connexion']);
+    $self = $player && $AUTH['me']['id'] === $rid;
+    $find = function ($players) use ($rid) { foreach ($players as $p) if (($p['id'] ?? null) === $rid) return $p; return null; };
+    if ($method === 'GET') {
+        $p = $find(readJson($regFile, ['version' => 0, 'players' => []])['players']);
+        /* un joueur ne voit que les fiches des joueurs de ses tournois */
+        if (!$p || (!$admin && !$self && !sameTournament($AUTH['me']['id'], $rid))) out(404, ['error' => 'Fiche introuvable.']);
+        out(200, ['fiche' => pubFiche($p, $admin || $self), 'canEdit' => $admin || $self]);
+    }
+    if (!$admin && !$self) $deny();
+    $f = is_array($body['fiche'] ?? null) ? $body['fiche'] : [];
+    $set = [];
+    foreach (['first', 'last'] as $k) if (array_key_exists($k, $f)) $set[$k] = clip($f[$k]);
+    if ($admin) { if (array_key_exists('gender', $f)) $set['gender'] = clip($f['gender'], 20); if (array_key_exists('category', $f)) $set['category'] = clip($f['category'], 40); }
+    if (array_key_exists('email', $f)) { $m = trim((string)$f['email']); if ($m !== '' && !okMail($m)) out(400, ['error' => 'Adresse e-mail invalide.']); $set['email'] = $m; }
+    if (array_key_exists('licence', $f)) { $l = licence($f['licence']); if ($l === null) out(400, ['error' => 'Numéro de licence invalide : 6 à 10 chiffres (8 pour une licence FFBaD).']); $set['licence'] = $l; }
+    $res = null;
+    $r = locked($regFile, ['version' => 0, 'players' => []], function ($r) use ($rid, $set, &$res) {
+        $i = null;
+        foreach ($r['players'] as $n => $p) if ($p['id'] === $rid) $i = $n;
+        if ($i === null) throw new Reply(404, ['error' => 'Joueur introuvable dans le référentiel.']);
+        $p = $r['players'][$i];
+        foreach ($set as $k => $v) { if ($v === '' && in_array($k, ['email', 'licence', 'gender', 'category'], true)) unset($p[$k]); else $p[$k] = $v; }
+        if (($p['first'] ?? '') === '' && ($p['last'] ?? '') === '' && ($p['nick'] ?? '') === '') throw new Reply(400, ['error' => 'Indiquez au moins un prénom ou un nom.']);
+        $r['players'][$i] = $p; $res = $p;
+        $r['version']++;
+        return $r;
+    });
+    if ($self) $AUTH['me'] = $res;
+    out(200, ['version' => $r['version'], 'fiche' => pubFiche($res, true), 'canEdit' => true]);
+}
+
 /* ---------- gymnases ---------- */
 if (isset($_GET['gyms'])) {
     $def = ['version' => 0, 'gyms' => []];
@@ -691,6 +753,9 @@ if (isset($_GET['reg'])) {
             $mail = trim((string)($p['email'] ?? ''));
             if ($mail !== '' && !okMail($mail)) throw new Reply(400, ['error' => 'Adresse e-mail invalide : ' . clip($mail, 60)]);
             if ($mail !== '') $o['email'] = $mail;
+            $lic = licence($p['licence'] ?? '');
+            if ($lic === null) throw new Reply(400, ['error' => 'Numéro de licence invalide : ' . clip((string)$p['licence'], 20)]);
+            if ($lic !== '') $o['licence'] = $lic;
             if ($o['first'] === '' && $o['last'] === '' && $o['nick'] === '') throw new Reply(400, ['error' => 'joueur sans nom']);
             if ($o['nick'] !== '') { $k = lower($o['nick']); if (isset($nicks[$k])) throw new Reply(400, ['error' => 'Pseudo en double : ' . $o['nick']]); $nicks[$k] = 1; }
             $prev = $old[$id] ?? null;

@@ -157,6 +157,11 @@ tr.p1 .rk{color:var(--court)}
 /* photos de profil */
 .av{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;vertical-align:middle;margin:-3px 8px -3px 0;background:light-dark(#dfe9e2,#1d3128);color:var(--mute);font:700 14px/1 "Barlow Condensed",sans-serif;text-decoration:none}
 .court .av{width:34px;height:34px;border:2px solid rgba(255,255,255,.75);background:rgba(0,0,0,.2);color:#e6f3ec}
+.pn{background:none;border:0;padding:0;margin:0;min-height:0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:4px}
+.pn:hover strong,.pn:hover .pnt{text-decoration:underline}
+.pfhd{display:flex;gap:14px;align-items:center}.pfhd h3{margin:0}.pfhd .note{margin:2px 0 0}
+.pfrow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--bd)}.pfrow:last-child{border-bottom:0}.pfrow span:first-child{color:var(--mute);white-space:nowrap}.pfrow span:last-child{text-align:right}
+#pfM .card{width:min(100%,440px);max-height:calc(100vh - 40px);overflow:auto}
 .avL{width:96px;height:96px;margin:0;font-size:36px}
 .phrow{display:flex;align-items:center;gap:14px;margin-top:12px}
 .phrow .bar{gap:6px}
@@ -538,6 +543,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
           <div><label for="rgNick">Pseudo</label><input id="rgNick" autocapitalize="none" spellcheck="false" placeholder="Créé si vide"></div>
           <div><label for="rgGender">Genre</label><select id="rgGender"><option value="">Non précisé</option><option>Femme</option><option>Homme</option><option>Autre</option></select></div>
           <div><label for="rgCat">Catégorie</label><input id="rgCat" list="catList" placeholder="Ex. Senior, P10…"></div>
+          <div><label for="rgLic">Licence FFBaD</label><input id="rgLic" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Facultatif"></div>
           <div><label for="rgMail">E-mail <span class="note">(avis de défi)</span></label><input id="rgMail" type="email" autocomplete="off" spellcheck="false" placeholder="Facultatif"></div>
         </div>
         <div class="phrow" id="phRow"><span id="rgPhPrev"></span><div><div class="bar"><button type="button" class="ghost" id="rgPhoto">Choisir une photo</button><button type="button" class="del" id="rgPhDel" hidden>Retirer</button></div><p class="note" style="margin-top:4px">Photo de profil (facultative), recadrée en carré.</p></div><input type="file" id="rgFile" accept="image/*" hidden></div>
@@ -548,7 +554,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
       </form>
       <details class="card" style="margin-top:20px">
         <summary>Importer une liste de joueurs</summary>
-        <p class="note">Une ligne par joueur : <strong>Prénom ; Nom ; Genre ; Catégorie ; Pseudo ; Code ; E-mail</strong> (point-virgule, virgule ou tabulation). Un copier-coller depuis Excel fonctionne. Le pseudo est créé s'il manque. La colonne Code est ignorée : chaque joueur reçoit un code provisoire, affiché une seule fois après l'import.</p>
+        <p class="note">Une ligne par joueur : <strong>Prénom ; Nom ; Genre ; Catégorie ; Pseudo ; Code ; E-mail ; Licence</strong> (point-virgule, virgule ou tabulation). Un copier-coller depuis Excel fonctionne. Le pseudo est créé s'il manque. La colonne Code est ignorée : chaque joueur reçoit un code provisoire, affiché une seule fois après l'import.</p>
         <textarea id="regBulk" aria-label="Liste de joueurs à importer"></textarea>
         <button id="regImport" style="margin-top:8px">Importer</button>
       </details>
@@ -591,13 +597,14 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
         <li><strong>Photo de profil</strong> (facultative) : publiée seulement avec votre accord, ou celui de vos parents si vous avez moins de 15 ans.</li>
         <li><strong>Résultats</strong> : matchs, scores, défis et créneaux proposés.</li>
         <li><strong>E-mail</strong> (facultatif) : sert seulement à vous prévenir d'un défi.</li>
+        <li><strong>Numéro de licence FFBaD</strong> (facultatif) : permet d'ouvrir votre fiche publique sur le site de la fédération (myFFBaD). Le site ne va rien chercher lui-même chez la fédération.</li>
         <li><strong>Notifications</strong> (facultatives, activées par vous) : l'adresse technique de votre appareil, transmise par votre navigateur.</li>
       </ul>
       <p>Base légale : l'intérêt légitime de l'organisation des tournois ; votre consentement pour la photo et les notifications.</p>
     </div>
     <div class="card">
       <h3>Qui voit quoi</h3>
-      <p>L'organisateur voit le référentiel des joueurs. Les joueurs d'un même tournoi voient les noms, pseudos, photos et résultats de ce tournoi. Rien n'est vendu ni transmis à des tiers. Les notifications passent par le service de votre navigateur (Google, Apple, Mozilla ou Microsoft). Aucun cookie publicitaire ni outil de mesure d'audience : le site garde seulement votre connexion et une copie des tournois dans votre navigateur, pour fonctionner sans réseau.</p>
+      <p>L'organisateur voit le référentiel des joueurs. Les joueurs d'un même tournoi voient les noms, pseudos, photos, numéros de licence et résultats de ce tournoi ; l'e-mail n'est visible que par vous et l'organisateur. Rien n'est vendu ni transmis à des tiers. Les notifications passent par le service de votre navigateur (Google, Apple, Mozilla ou Microsoft). Aucun cookie publicitaire ni outil de mesure d'audience : le site garde seulement votre connexion et une copie des tournois dans votre navigateur, pour fonctionner sans réseau.</p>
       <h3>Combien de temps</h3>
       <ul>
         <li>Fiche joueur et photo : tant que vous faites partie des joueurs du club ; elles sont effacées dès que l'organisateur retire la fiche.</li>
@@ -665,13 +672,32 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
     <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="del" id="phDel">Retirer</button><button type="button" class="ghost" id="phX">Fermer</button><button type="button" class="pri" id="phPick">Choisir une photo</button></div>
     <div class="pushsec">
       <h4>Mon compte</h4>
-      <div class="bar" style="margin-top:8px"><button type="button" class="ghost" id="meCode">Changer mon code</button><button type="button" class="ghost" id="meData">Télécharger mes données</button></div>
+      <div class="bar" style="margin-top:8px"><button type="button" class="ghost" id="meFiche">Ma fiche</button><button type="button" class="ghost" id="meCode">Changer mon code</button><button type="button" class="ghost" id="meData">Télécharger mes données</button></div>
       <p class="note" style="margin-top:6px"><a href="#confidentialite" id="mePriv">Confidentialité et mentions légales</a></p>
     </div>
     <div class="pushsec" id="pushSec">
       <h4>Notifications sur cet appareil</h4>
       <div id="pushBody"></div>
     </div>
+  </div>
+</div>
+<div class="modal" id="pfM" hidden role="dialog" aria-modal="true" aria-labelledby="pfT">
+  <div class="card">
+    <div class="pfhd"><span id="pfAv"></span><div><h3 id="pfT">Fiche joueur</h3><p class="note" id="pfSub"></p></div></div>
+    <div id="pfView" style="margin-top:10px"></div>
+    <form id="pfF" hidden autocomplete="off">
+      <div class="grid2f">
+        <div><label for="pfFirst">Prénom</label><input id="pfFirst" maxlength="60"></div>
+        <div><label for="pfLast">Nom</label><input id="pfLast" maxlength="60"></div>
+        <div class="pfAdm"><label for="pfGender">Genre</label><select id="pfGender"><option value="">Non précisé</option><option>Femme</option><option>Homme</option><option>Autre</option></select></div>
+        <div class="pfAdm"><label for="pfCat">Catégorie</label><input id="pfCat" list="catList" maxlength="40"></div>
+        <div><label for="pfLic">Licence FFBaD</label><input id="pfLic" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Ex. 06512345"></div>
+        <div><label for="pfMail">E-mail <span class="note">(avis de défi)</span></label><input id="pfMail" type="email" spellcheck="false" placeholder="Facultatif"></div>
+      </div>
+      <p class="note" style="margin-top:6px">Le numéro de licence (8 chiffres) figure sur votre licence et dans votre espace myFFBaD.</p>
+    </form>
+    <p class="note" id="pfErr" role="alert" style="color:var(--bad)"></p>
+    <div class="bar" style="margin-top:10px;justify-content:flex-end"><button type="button" class="ghost" id="pfMe" hidden>Ma photo et mon compte</button><button type="button" class="ghost" id="pfX">Fermer</button><button type="button" class="pri" id="pfEdit" hidden>Modifier</button><button type="button" class="pri" id="pfSave" hidden>Enregistrer</button></div>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -1132,7 +1158,7 @@ function renderDefis(){
   const prio=d=>mineIds.includes(d.b)&&!d.slot&&(d.slots||[]).length?0:isMy(d)?1:2;
   const sorted=[...od].sort((x,y)=>prio(x)-prio(y)||(x.slot||9e15)-(y.slot||9e15)||(x.at||0)-(y.at||0));
   const card=d=>{const my=isMy(d),can=ed||(my&&!lk),recv=mineIds.includes(d.b),nb=od.filter(x=>x.b===d.b).length,ahead=rk(d.a)<rk(d.b);
-    const side=(id,k)=>`<div class="side"><div class="names"><span class="rkb">${rkTxt(rk(id))}</span>${av(id)}${esc(name(id))}</div><div class="score sets">${Array.from({length:dSets()},(_,i)=>{const ds=d.id+'_'+k+'_'+i,sv=Array.isArray(d.sets)&&d.sets[i]?d.sets[i][k]:'';return `<input type="number" inputmode="numeric" enterkeyhint="next" min="0" data-dd="${esc(d.id)}" data-k="${k}" data-i="${i}" value="${esc(dDraft[ds]??sv??'')}" placeholder="${i+1}" aria-label="Set ${i+1}, score de ${esc(name(id))}" ${can?'':'disabled'}>`}).join('')}</div></div>`;
+    const side=(id,k)=>`<div class="side"><div class="names"><span class="rkb">${rkTxt(rk(id))}</span>${pn(id,av(id)+`<span class="pnt">${esc(name(id))}</span>`)}</div><div class="score sets">${Array.from({length:dSets()},(_,i)=>{const ds=d.id+'_'+k+'_'+i,sv=Array.isArray(d.sets)&&d.sets[i]?d.sets[i][k]:'';return `<input type="number" inputmode="numeric" enterkeyhint="next" min="0" data-dd="${esc(d.id)}" data-k="${k}" data-i="${i}" value="${esc(dDraft[ds]??sv??'')}" placeholder="${i+1}" aria-label="Set ${i+1}, score de ${esc(name(id))}" ${can?'':'disabled'}>`}).join('')}</div></div>`;
     const cur=d.slot||!(d.slots||[]).length?2:1,steps=['Lancé',d.slot?'Créneau fixé':(d.slots||[]).length?'Créneau':'Horaire à convenir','Score'];
     const pv=can?dPrev(d.id):null;
     return `<div class="court defi${dSets()>3?' many':''}${my?' mine':''}"><div class="hd"><span>⚔️ Défi${my?` <span class="you">${recv?'Défi reçu':'Votre défi'}</span>`:''}</span><span class="st">${esc(fmtTxt())}</span></div>`+
@@ -1167,7 +1193,7 @@ function renderLadder(){
   document.querySelectorAll('.dRangeTxt').forEach(x=>x.textContent=dRange());
   $('#rank').innerHTML=`<thead><tr><th class="num">Rang</th><th>Joueur</th><th class="num hm">Défis joués</th><th class="num hm">Victoires</th><th class="num"><span class="hm">${ed?'Ordre':''}</span></th></tr></thead><tbody>`+
     (L.length?L.map((id,i)=>{const p=S.players.find(x=>x.id===id),s=st[id],me=mineIds.includes(id);
-      return `<tr class="${i===0?'p1':''}${me?' me':''}"><td class="num rk">${i+1}</td><td>${av(id)}<strong>${esc(p.name)}</strong>${me?' <span class="note">(vous)</span>':''}${p.active?'':' <span class="note">(absent)</span>'}${defiTag(id)?' <span class="note">· '+esc(defiTag(id))+'</span>':''}<span class="mob">${s.games} défi${s.games>1?'s':''} · ${s.wins} V</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num">`+
+      return `<tr class="${i===0?'p1':''}${me?' me':''}"><td class="num rk">${i+1}</td><td>${pn(id,av(id)+`<strong>${esc(p.name)}</strong>`)}${me?' <span class="note">(vous)</span>':''}${p.active?'':' <span class="note">(absent)</span>'}${defiTag(id)?' <span class="note">· '+esc(defiTag(id))+'</span>':''}<span class="mob">${s.games} défi${s.games>1?'s':''} · ${s.wins} V</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num">`+
         (tg.includes(id)?`<button class="pri" data-dch="${esc(id)}" style="min-height:36px;padding:4px 12px">Défier</button>`:'')+
         (ed?`<button class="ghost mv" data-mv="${i}" data-dir="-1" aria-label="Monter ${esc(p.name)}" ${i?'':'disabled'}>↑</button> <button class="ghost mv" data-mv="${i}" data-dir="1" aria-label="Descendre ${esc(p.name)}" ${i<L.length-1?'':'disabled'}>↓</button>`:'')+'</td></tr>'}).join(''):
       '<tr><td colspan="5">Aucun inscrit pour l\'instant.</td></tr>')+'</tbody>';
@@ -1239,12 +1265,12 @@ function renderRank(){
   const rows=P?pairRows(S).map(r=>({...r,me:r.ids.some(id=>mineIds.includes(id))})):S.players.map(p=>({...st[p.id],id:p.id,name:p.name,active:p.active,me:mineIds.includes(p.id)})).sort(sorter(sortBy));
   const f=x=>Number.isInteger(x)?x:x.toFixed(1);
   $('#rank').innerHTML=`<thead><tr><th class="num">Rang</th><th>${P?'Paire':'Joueur'}</th><th class="num hm">Matchs</th><th class="num hm">Victoires</th><th class="num hm">Points</th><th class="num hm">Primes</th><th class="num${sortBy==='avg'?'':' hm'}">Moyenne</th><th class="num${sortBy==='total'?'':' hm'}">Total</th></tr></thead><tbody>`+
-   (rows.length?rows.map((s,i)=>`<tr class="${i===0&&s.games?'p1':''}${s.me?' me':''}"><td class="num rk">${i+1}</td><td>${s.ids?s.ids.map(av).join(''):av(s.id)}<strong>${esc(s.name)}</strong>${s.me?' <span class="note">(vous)</span>':''}${s.active?'':' <span class="note">(absent)</span>'}<span class="mob">${s.games} match${s.games>1?'s':''} · ${s.wins} V${s.ties?' · '+s.ties+' nul':''} · ${s.scored} pts + ${f(s.bonus)} prime</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}${s.ties?' <span class="note">+'+s.ties+' nul</span>':''}</td><td class="num hm">${s.scored}</td><td class="num hm">+${f(s.bonus)}</td><td class="num${sortBy==='avg'?' tot':' hm'}">${f(s.avg)}</td><td class="num${sortBy==='total'?' tot':' hm'}">${f(s.total)}</td></tr>`).join(''):`<tr><td colspan="8">${P?'Aucune paire formée : onglet Inscrits.':'Aucun inscrit pour l\'instant.'}</td></tr>`)+'</tbody>';
+   (rows.length?rows.map((s,i)=>`<tr class="${i===0&&s.games?'p1':''}${s.me?' me':''}"><td class="num rk">${i+1}</td><td>${s.ids?s.ids.map(av).join('')+`<strong>${esc(s.name)}</strong>`:pn(s.id,av(s.id)+`<strong>${esc(s.name)}</strong>`)}${s.me?' <span class="note">(vous)</span>':''}${s.active?'':' <span class="note">(absent)</span>'}<span class="mob">${s.games} match${s.games>1?'s':''} · ${s.wins} V${s.ties?' · '+s.ties+' nul':''} · ${s.scored} pts + ${f(s.bonus)} prime</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}${s.ties?' <span class="note">+'+s.ties+' nul</span>':''}</td><td class="num hm">${s.scored}</td><td class="num hm">+${f(s.bonus)}</td><td class="num${sortBy==='avg'?' tot':' hm'}">${f(s.avg)}</td><td class="num${sortBy==='total'?' tot':' hm'}">${f(s.total)}</td></tr>`).join(''):`<tr><td colspan="8">${P?'Aucune paire formée : onglet Inscrits.':'Aucun inscrit pour l\'instant.'}</td></tr>`)+'</tbody>';
 }
 function renderPlayers(){
   const se=S.settings,ed=ED();
   $('#count').textContent=`${presN()} présents / ${S.players.length}`;
-  $('#plist').innerHTML=S.players.length?S.players.map(p=>`<li class="${p.active?'':'off'}"><label><input type="checkbox" class="chk" data-act="${p.id}" ${p.active?'checked':''} ${ed?'':'disabled'}><span>${av(p.id)}${esc(p.name)}${p.category?' <span class="note">'+esc(p.category)+'</span>':''}${!p.rid&&ed?' <span class="note">(invité)</span>':''}</span></label>${ed?`${!p.rid?`<button class="del" style="color:var(--court)" data-fiche="${p.id}">Créer la fiche</button>`:''}${!p.rid?`<button class="del" data-ren="${p.id}">Renommer</button>`:''}<button class="del" data-del="${p.id}" aria-label="Supprimer ${esc(p.name)}">✕</button>`:''}</li>`).join(''):'<li><label>Aucun inscrit.</label></li>';
+  $('#plist').innerHTML=S.players.length?S.players.map(p=>`<li class="${p.active?'':'off'}"><label><input type="checkbox" class="chk" data-act="${p.id}" ${p.active?'checked':''} ${ed?'':'disabled'}><span>${pn(p.id,av(p.id)+`<span class="pnt">${esc(p.name)}</span>`)}${p.category?' <span class="note">'+esc(p.category)+'</span>':''}${!p.rid&&ed?' <span class="note">(invité)</span>':''}</span></label>${ed?`${!p.rid?`<button class="del" style="color:var(--court)" data-fiche="${p.id}">Créer la fiche</button>`:''}${!p.rid?`<button class="del" data-ren="${p.id}">Renommer</button>`:''}<button class="del" data-del="${p.id}" aria-label="Supprimer ${esc(p.name)}">✕</button>`:''}</li>`).join(''):'<li><label>Aucun inscrit.</label></li>';
   for(const [id,k] of [['#sName','name'],['#sCourts','courts'],['#sDur','duration'],['#sBonus','bonus'],['#sTie','tie']]){const el=$(id);if(document.activeElement!==el)el.value=se[k];el.disabled=!ed}
   $('#sFill').value=mixOf(se);$('#qFill').value=mixOf(se);$('#qFill').hidden=fmtOf(se)!=='melee';$('#sFill').disabled=!ed;renderCourtNames();
   $('#sFmt').value=fmtOf(se);$('#sFmt').disabled=!ed;
@@ -1602,6 +1628,60 @@ $('#gymList').addEventListener('click',async e=>{const b=e.target.closest('butto
   if(d.gdel){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Supprimer'}},4000);return}
     if(await saveGyms(GYMS.gyms.filter(g=>g.id!==d.gdel))){if(gymEdit===d.gdel)gymFormFill(null);toast('Gymnase supprimé (les tournois qui y étaient rattachés n\'ont plus de gymnase).');renderGyms();if(S)render()}}});
 
+/* ---------- fiche joueur : un clic sur un nom l'ouvre ; modifiable par le joueur lui-même ou l'organisateur ---------- */
+const licNorm=v=>{v=String(v||'').replace(/[\s.\-]/g,'');return !v?'':/^\d{6,10}$/.test(v)?v:null};
+const ffbadUrl=l=>'https://www.myffbad.fr/joueur/'+encodeURIComponent(l);
+const canFiche=()=>!API||role==='admin'||isPlayer();
+/* nom (et vignette) d'un inscrit, cliquable s'il a une fiche dans le référentiel */
+const pn=(id,inner)=>{const p=S&&S.players.find(x=>x.id===id);return p&&p.rid&&canFiche()?`<button type="button" class="pn" data-pf="${esc(p.rid)}" title="Voir la fiche">${inner}</button>`:inner};
+let PF=null;/* {fiche, canEdit} affichée */
+async function openFiche(rid){
+  if(!rid||!canFiche())return;
+  let f=null,ce=false;
+  if(!API){if(!regLoaded)await loadReg();f=REG.players.find(r=>r.id===rid)||null;ce=true}
+  else try{const {status,j}=await call('GET',null,{fiche:rid});meta(j);
+    if(status===200){f=j.fiche;ce=!!j.canEdit}else if(j.mustChange)return;else return toast(j.error||'Fiche introuvable.')}
+  catch(e){const r=REG.players.find(x=>x.id===rid)||(me&&me.id===rid?me:null);if(!r)return toast('Serveur injoignable : fiche indisponible.');f=r;ce=false}
+  if(!f)return toast('Fiche introuvable.');
+  PF={fiche:f,canEdit:ce};pfShow(false);$('#pfM').hidden=false}
+function pfShow(edit){if(!PF)return;const f=PF.fiche,self=isPlayer()&&me.id===f.id,adm=!API||role==='admin';
+  $('#pfAv').innerHTML=API?avImg(f.id,fullName(f),'avL'):'';
+  $('#pfT').textContent=fullName(f)+(self?' (vous)':'');
+  $('#pfSub').textContent=[f.nick?'@'+f.nick:'',f.gender,f.category].filter(Boolean).join(' · ');
+  const row=(k,v)=>`<div class="pfrow"><span>${k}</span><span>${v}</span></div>`;
+  $('#pfView').innerHTML=row('Licence FFBaD',f.licence?`${esc(f.licence)}<br><a href="${esc(ffbadUrl(f.licence))}" target="_blank" rel="noopener noreferrer">Voir le classement sur myFFBaD ↗</a>`:'<span class="note">non renseignée</span>')+
+    ('email' in f||adm?row('E-mail',f.email?esc(f.email):'<span class="note">non renseigné</span>'):'');
+  $('#pfView').hidden=edit;$('#pfF').hidden=!edit;$('#pfErr').textContent='';
+  $('#pfEdit').hidden=edit||!PF.canEdit;$('#pfSave').hidden=!edit;$('#pfMe').hidden=edit||!self;
+  $('#pfX').textContent=edit?'Annuler':'Fermer';
+  document.querySelectorAll('#pfF .pfAdm').forEach(x=>x.hidden=!adm);
+  if(edit){$('#pfFirst').value=f.first||'';$('#pfLast').value=f.last||'';$('#pfGender').value=f.gender||'';$('#pfCat').value=f.category||'';$('#pfLic').value=f.licence||'';$('#pfMail').value=f.email||'';setTimeout(()=>$('#pfLic').focus(),50)}}
+async function pfSave(){if(!PF)return;const f=PF.fiche,adm=!API||role==='admin',err=t=>{$('#pfErr').textContent=t};
+  const v={first:$('#pfFirst').value.trim(),last:$('#pfLast').value.trim(),email:$('#pfMail').value.trim(),licence:licNorm($('#pfLic').value)};
+  if(adm){v.gender=$('#pfGender').value;v.category=$('#pfCat').value.trim()}
+  if(v.licence===null)return err('Numéro de licence invalide : 6 à 10 chiffres (8 pour une licence FFBaD).');
+  if(v.email&&!okMail(v.email))return err('Adresse e-mail invalide.');
+  if(!v.first&&!v.last&&!f.nick)return err('Indiquez au moins un prénom ou un nom.');
+  $('#pfSave').disabled=true;
+  try{
+    if(!API){if(!(await saveReg(REG.players.map(r=>r.id===f.id?{...r,...v}:r))))return;PF.fiche={...f,...v}}
+    else{const {status,j}=await call('POST',{fiche:v},{fiche:f.id});meta(j);if(status!==200)return err(j.error||'Enregistrement impossible.');
+      PF.fiche=j.fiche;if(regLoaded&&role==='admin'){const i=REG.players.findIndex(r=>r.id===f.id);if(i>=0){REG.players[i]={...REG.players[i],...j.fiche};REG.version=j.version;regCache()}}}
+    toast('Fiche enregistrée.');pfShow(false);syncFromReg();if(curView()==='referentiel')renderReg()}
+  catch(e){err('Serveur injoignable : fiche non enregistrée.')}
+  finally{$('#pfSave').disabled=false}}
+$('#pfEdit').onclick=()=>pfShow(true);
+$('#pfSave').onclick=pfSave;
+$('#pfF').onsubmit=e=>{e.preventDefault();pfSave()};
+$('#pfX').onclick=()=>{if(!$('#pfF').hidden)return pfShow(false);$('#pfM').hidden=true;PF=null};
+$('#pfM').addEventListener('click',e=>{if(e.target.id==='pfM'){$('#pfM').hidden=true;PF=null}});
+$('#pfMe').onclick=()=>{$('#pfM').hidden=true;PF=null;phShow();pushShow();$('#phM').hidden=false};
+$('#pfLic').addEventListener('input',e=>{e.target.value=e.target.value.replace(/[^\d]/g,'')});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-pf]');if(b){e.preventDefault();e.stopPropagation();openFiche(b.dataset.pf);return}
+  /* sur les terrains, hors mode organisateur (où un clic sert à échanger deux joueurs) */
+  const pl=e.target.closest('.pl[data-pid]');if(pl&&S&&!ED()){const p=S.players.find(x=>x.id===pl.dataset.pid);if(p&&p.rid&&canFiche())openFiche(p.rid)}},true);
+
 /* ---------- référentiel des joueurs ---------- */
 let REG={version:0,players:[]},regLoaded=false,regEdit=null;
 const LREG=KEY+'-reg';
@@ -1614,7 +1694,7 @@ const CATS=['Poussin','Benjamin','Minime','Cadet','Junior','Senior','Vétéran']
 function uniqueNick(base,taken){let b=plain(base).replace(/[^a-z0-9]+/g,'')||'joueur';b=b.slice(0,20);let n=b,k=2;while(taken.has(n))n=b+(k++);taken.add(n);return n}
 const okMail=m=>/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(m)&&m.length<=120;
 /* le code d'un joueur ne passe jamais par ici : newCode demande au serveur un code provisoire, affiché une seule fois */
-const stripReg=r=>({id:r.id,first:r.first||'',last:r.last||'',nick:(r.nick||'').toLowerCase(),gender:r.gender||'',category:r.category||'',email:r.email||'',...(r.newCode?{newCode:true}:{})});
+const stripReg=r=>({id:r.id,first:r.first||'',last:r.last||'',nick:(r.nick||'').toLowerCase(),gender:r.gender||'',category:r.category||'',email:r.email||'',licence:r.licence||'',...(r.newCode?{newCode:true}:{})});
 const codesOn=()=>!!API&&adminCodeSet;
 /* codes provisoires renvoyés par le serveur ({id: code}) : montrés une seule fois, à transmettre aux joueurs */
 function showAccess(codes){const ids=Object.keys(codes||{});if(!ids.length)return;
@@ -1659,7 +1739,7 @@ function renderReg(){
   const codes=codesOn();rgPhShow();
   $('#regCount').textContent=REG.players.length+' joueur'+(REG.players.length>1?'s':'');
   $('#regHelp').textContent=codes?'Le joueur se connecte avec son pseudo (en minuscules, unique) et un code provisoire créé à l\'enregistrement de sa fiche, puis choisit son propre code. Personne, pas même vous, ne peut lire son code : en cas d\'oubli, utilisez « Nouveau code ».':API?'Définissez un code organisateur sur le serveur pour activer les comptes joueurs.':'Les comptes joueurs (pseudo + code) fonctionnent sur la version hébergée.';
-  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li>${API?avImg(r.id,fullName(r)):''}<div class="who"><strong>${esc(fullName(r))}</strong> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category,r.email,codes?(r.hasCode?(r.temp?'code provisoire (pas encore changé)':'code personnel'):'pas de code'):''].filter(Boolean).map(esc).join(' · ')||'—'}</small></div>
+  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li>${API?avImg(r.id,fullName(r)):''}<div class="who"><button type="button" class="pn" data-pf="${esc(r.id)}"><strong>${esc(fullName(r))}</strong></button> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category,r.licence?'licence '+r.licence:'',r.email,codes?(r.hasCode?(r.temp?'code provisoire (pas encore changé)':'code personnel'):'pas de code'):''].filter(Boolean).map(esc).join(' · ')||'—'}</small></div>
     <div class="bar"><button class="ghost" data-redit="${esc(r.id)}">Modifier</button>${codes&&r.nick?`<button class="ghost" data-rcode="${esc(r.id)}">Nouveau code</button>`:''}<button class="del" data-rdel="${esc(r.id)}">Supprimer</button></div></li>`).join(''):
     `<li>${REG.players.length?'Aucun joueur ne correspond.':'Aucun joueur : ajoutez-en avec le formulaire ou importez une liste.'}</li>`;
 }
@@ -1667,7 +1747,7 @@ let rgPh=null;/* photo choisie pour un nouveau joueur, envoyée après l'enregis
 function rgPhShow(){const k=regEdit?photoKey(regEdit):'',nm=[$('#rgFirst').value,$('#rgLast').value].join(' ').trim()||$('#rgNick').value;
   $('#rgPhPrev').innerHTML=rgPh?`<img class="av avL" src="${esc(rgPh)}" alt="">`:avImg(regEdit,nm,'avL');$('#rgPhDel').hidden=!(rgPh||k);$('#phRow').hidden=!API;$('#rgPhOkRow').hidden=!API}
 function regFormFill(r){regEdit=r?r.id:null;rgPh=null;setTimeout(rgPhShow);$('#regFT').textContent=r?'Modifier '+fullName(r):'Nouveau joueur';$('#rgCancel').hidden=!r;
-  $('#rgFirst').value=r?r.first:'';$('#rgLast').value=r?r.last:'';$('#rgNick').value=r?r.nick:'';$('#rgGender').value=r?r.gender||'':'';$('#rgCat').value=r?r.category||'':'';$('#rgPhOk').checked=false;$('#rgMail').value=r?r.email||'':''}
+  $('#rgFirst').value=r?r.first:'';$('#rgLast').value=r?r.last:'';$('#rgNick').value=r?r.nick:'';$('#rgGender').value=r?r.gender||'':'';$('#rgCat').value=r?r.category||'':'';$('#rgPhOk').checked=false;$('#rgMail').value=r?r.email||'':'';$('#rgLic').value=r?r.licence||'':''}
 $('#rgPhoto').onclick=()=>{if(!$('#rgPhOk').checked)return toast('Cochez d\'abord la case : il faut l\'accord du joueur pour publier sa photo.');$('#rgFile').click()};
 $('#rgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let img;try{img=await shrinkPhoto(f)}catch(err){return toast(err.message)}
@@ -1677,6 +1757,7 @@ $('#rgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 $('#rgPhDel').onclick=async()=>{if(rgPh){rgPh=null;return rgPhShow()}if(!regEdit)return;const id=regEdit;
   if(await sendPhoto(id,'')!==null){toast('Photo retirée.');renderReg()}if(regEdit===id)rgPhShow()};
 $('#meBtn').onclick=()=>{phShow();pushShow();$('#phM').hidden=false};
+$('#meFiche').onclick=()=>{if(!me)return;$('#phM').hidden=true;openFiche(me.id)};
 /* ---------- notifications push (défis) ---------- */
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isStandalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
@@ -1753,8 +1834,9 @@ $('#rgNick').addEventListener('input',e=>{const el=e.target,p=el.selectionStart;
 $('#rgCancel').onclick=()=>regFormFill(null);
 ['#regQ','#regG','#regC'].forEach(id=>$(id).addEventListener('input',renderReg));
 $('#regF').onsubmit=async e=>{e.preventDefault();
-  const f={first:$('#rgFirst').value.trim(),last:$('#rgLast').value.trim(),nick:$('#rgNick').value.trim().toLowerCase(),gender:$('#rgGender').value,category:$('#rgCat').value.trim(),email:$('#rgMail').value.trim()};
+  const f={first:$('#rgFirst').value.trim(),last:$('#rgLast').value.trim(),nick:$('#rgNick').value.trim().toLowerCase(),gender:$('#rgGender').value,category:$('#rgCat').value.trim(),email:$('#rgMail').value.trim(),licence:licNorm($('#rgLic').value)};
   if(f.email&&!okMail(f.email))return toast('Adresse e-mail invalide.');
+  if(f.licence===null)return toast('Numéro de licence invalide : 6 à 10 chiffres (8 pour une licence FFBaD).');
   if(!f.first&&!f.last&&!f.nick)return toast('Indiquez au moins un prénom ou un nom.');
   const others=REG.players.filter(r=>r.id!==regEdit);
   if(f.nick&&others.some(r=>plain(r.nick)===plain(f.nick)))return toast('Ce pseudo est déjà pris.');
@@ -1776,12 +1858,12 @@ $('#regImport').onclick=async()=>{
   const lines=$('#regBulk').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   const taken=new Set(REG.players.map(r=>plain(r.nick)));const add=[];let skip=0;
   lines.forEach((l,i)=>{const c=l.split(/\t|;|,/).map(x=>x.trim());if(i===0&&/pr[ée]nom/i.test(c[0]||''))return;
-    const [first='',last='',gender='',category='',nick='',,email='']=c;if(!first&&!last){skip++;return}
+    const [first='',last='',gender='',category='',nick='',,email='',lic='']=c;if(!first&&!last){skip++;return}
     let n=nick&&!taken.has(plain(nick))?nick.toLowerCase().replace(/\s/g,''):'';if(n)taken.add(plain(n));else n=uniqueNick(first+(last?last[0]:''),taken);
-    add.push({id:uid(),first,last,gender:normGender(gender),category,nick:n,newCode:codesOn(),email:okMail(email)?email:''})});
+    add.push({id:uid(),first,last,gender:normGender(gender),category,nick:n,newCode:codesOn(),email:okMail(email)?email:'',licence:licNorm(lic)||''})});
   if(!add.length)return toast('Aucune ligne lisible.');
   if(await saveReg([...REG.players,...add])){$('#regBulk').value='';toast(add.length+' joueur(s) importé(s)'+(skip?', '+skip+' ligne(s) ignorée(s)':'')+'.');renderReg();renderPicker()}};
-$('#regCsv').onclick=()=>download('referentiel-joueurs-'+dateTag()+'.csv',toCsv([['Prénom','Nom','Genre','Catégorie','Pseudo','Code','E-mail'],...REG.players.map(r=>[r.first,r.last,r.gender,r.category,r.nick,!codesOn()?'':r.hasCode?(r.temp?'provisoire':'personnel'):'',r.email||''])]),'text/csv;charset=utf-8');
+$('#regCsv').onclick=()=>download('referentiel-joueurs-'+dateTag()+'.csv',toCsv([['Prénom','Nom','Genre','Catégorie','Pseudo','Code','E-mail','Licence'],...REG.players.map(r=>[r.first,r.last,r.gender,r.category,r.nick,!codesOn()?'':r.hasCode?(r.temp?'provisoire':'personnel'):'',r.email||'',r.licence||''])]),'text/csv;charset=utf-8');
 
 /* ---------- gestion locale (sans connexion internet) ---------- */
 let offConflict=false;
