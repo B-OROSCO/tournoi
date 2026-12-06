@@ -2,7 +2,11 @@ DirectoryIndex index.html
 AddType application/manifest+json .webmanifest
 AddType image/svg+xml .svg
 AddType text/javascript .js
-<Files "config.php">
+AddType font/woff2 .woff2
+Options -Indexes
+
+# Fichiers jamais servis directement : le code organisateur et les fichiers internes de l'API
+<FilesMatch "^(config|config\.example|api-core|push)\.php$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -10,9 +14,24 @@ AddType text/javascript .js
     Order allow,deny
     Deny from all
   </IfModule>
-</Files>
+</FilesMatch>
+
 <IfModule mod_headers.c>
   <FilesMatch "(\.html|sw\.js)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
+  <FilesMatch "\.woff2$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  # Protections du navigateur
+  #   HSTS : le navigateur n'utilise plus que HTTPS pour ce site (ignoré tant que la page est servie en HTTP)
+  Header always set Strict-Transport-Security "max-age=31536000"
+  #   le site ne peut pas être affiché dans une page d'un autre site (piège au clic)
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set X-Content-Type-Options "nosniff"
+  #   l'adresse des pages n'est pas transmise aux autres sites
+  Header always set Referrer-Policy "same-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  #   seul ce site peut fournir scripts, styles, polices, images et données (rien de Google ni d'ailleurs)
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 </IfModule>

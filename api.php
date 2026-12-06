@@ -30,11 +30,8 @@ if (isset($_GET['diag'])) {
     $okNet = function_exists('curl_init') || ini_get('allow_url_fopen');
     $c['Notifications push (facultatives)'] = array(true, !$okSsl ? 'impossibles : extension openssl absente' : (!$okNet ? 'impossibles : ni curl ni allow_url_fopen' : (function_exists('openssl_pkey_derive') ? 'possibles, avec le texte du message' : 'possibles, sans texte (PHP 7.3 ou plus pour le texte)')));
     $c['Fichier config.php présent'] = array(is_file($dir . '/config.php'), '');
-    $c['Dossier data accessible en écriture'] = array(badminton_writable($dir . '/data'), $dir . '/data');
+    $c['Dossier data accessible en écriture'] = array(badminton_writable($dir . '/data'), '');
     $c['Dossier data/tournois accessible en écriture'] = array(badminton_writable($dir . '/data/tournois'), '');
-    $ADMIN_PIN = ''; $PUBLIC_READ = false;
-    if (is_file($dir . '/config.php')) @include $dir . '/config.php';
-    $c['Code organisateur défini'] = array(true, trim((string)$ADMIN_PIN) !== '' ? 'oui' : 'non : tout le monde est administrateur');
     $all = true; $lines = array();
     foreach ($c as $k => $v) { if (!$v[0]) $all = false; $lines[] = ($v[0] ? 'OK      ' : 'PROBLÈME') . '  ' . $k . ($v[1] !== '' ? ' — ' . $v[1] : ''); }
     header('Content-Type: text/plain; charset=utf-8');
@@ -52,7 +49,9 @@ function badminton_shutdown() {
     $e = error_get_last();
     if ($e && in_array($e['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR), true)) {
         @ob_end_clean();
-        badminton_fail('Erreur PHP : ' . $e['message'] . ' (' . basename($e['file']) . ', ligne ' . $e['line'] . ')');
+        /* le détail reste dans le journal d'erreurs de l'hébergement : il ne doit pas être montré aux visiteurs */
+        error_log('Tournoi : ' . $e['message'] . ' (' . basename($e['file']) . ', ligne ' . $e['line'] . ')');
+        badminton_fail('Erreur interne du serveur. Ouvrez api.php?diag=1 pour vérifier l\'installation.');
     }
 }
 register_shutdown_function('badminton_shutdown');

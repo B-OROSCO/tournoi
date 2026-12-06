@@ -2,8 +2,9 @@
    La page est prise sur le réseau quand il répond (donc toujours à jour), sinon dans le cache.
    Les appels à l'API ne sont jamais mis en cache.
    Il affiche aussi les notifications push (défis), même quand l'appli est fermée. */
-const CACHE = 'badminton-v3';
-const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png'];
+const CACHE = 'badminton-v4';
+const FONTS = ['barlow-400', 'barlow-500', 'barlow-600', 'barlow-condensed-600', 'barlow-condensed-700', 'barlow-condensed-800'].map(f => './fonts/' + f + '.woff2');
+const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', ...FONTS];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
@@ -16,9 +17,9 @@ self.addEventListener('fetch', e => {
   const u = new URL(r.url);
   if (/api(-core)?\.php$/.test(u.pathname) || u.pathname.endsWith('/api/state') || u.pathname.endsWith('sw.js')) return;
   const sameOrigin = u.origin === self.location.origin;
-  const fonts = /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
-  if (!sameOrigin && !fonts) return;
-  if (fonts) {
+  if (!sameOrigin) return;
+  /* polices hébergées sur le site (plus rien n'est demandé à Google) : elles ne changent jamais */
+  if (u.pathname.includes('/fonts/')) {
     e.respondWith(caches.open(CACHE).then(c => c.match(r).then(hit => hit || fetch(r).then(res => { c.put(r, res.clone()); return res; }))));
     return;
   }

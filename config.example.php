@@ -26,3 +26,11 @@ $MAIL_FROM = '';
  */
 $VAPID_PUBLIC = '';
 $VAPID_PRIVATE = '';
+
+/*
+ * Mentions légales et RGPD : affichés dans « Confidentialité et mentions légales ».
+ * $EDITEUR : qui publie le site et répond des données (votre nom, ou celui du club).
+ * $CONTACT : adresse e-mail où les joueurs demandent à consulter, corriger ou effacer leurs données.
+ */
+$EDITEUR = '';
+$CONTACT = '';

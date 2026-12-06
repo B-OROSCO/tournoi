@@ -123,6 +123,7 @@ function pushSend($subs, $msg) {
     $reqs = [];
     foreach ($subs as $s) {
         $ep = (string)($s['endpoint'] ?? '');
+        if (!pushHostOk($ep)) continue;
         $h = ['Authorization: ' . vapidHeader($ep, $keys), 'TTL: 172800', 'Urgency: high', 'Topic: ' . substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string)($msg['tag'] ?? 'tournoi')), 0, 32)];
         $body = '';
         if ($lvl === 2) $body = pushEncrypt($json, $s['p256dh'] ?? '', $s['auth'] ?? '');
@@ -136,7 +137,7 @@ function pushSend($subs, $msg) {
         $mh = curl_multi_init(); $hs = [];
         foreach ($reqs as $i => $r) {
             $c = curl_init($r[0]);
-            curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $r[2], CURLOPT_HTTPHEADER => $r[1], CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 4]);
+            curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $r[2], CURLOPT_HTTPHEADER => $r[1], CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS]);
             curl_multi_add_handle($mh, $c); $hs[$i] = $c;
         }
         do { $st = curl_multi_exec($mh, $run); if ($run) curl_multi_select($mh, 1.0); } while ($run && $st === CURLM_OK);
@@ -148,7 +149,7 @@ function pushSend($subs, $msg) {
         curl_multi_close($mh);
     } else {
         foreach ($reqs as $r) {
-            $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $r[1]), 'content' => $r[2], 'timeout' => 8, 'ignore_errors' => true]]);
+            $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $r[1]), 'content' => $r[2], 'timeout' => 8, 'ignore_errors' => true, 'follow_location' => 0]]);
             @file_get_contents($r[0], false, $ctx);
             $code = isset($http_response_header[0]) && preg_match('/\s(\d{3})\s?/', $http_response_header[0], $m) ? (int)$m[1] : 0;
             if ($code === 404 || $code === 410) $gone[] = $r[0];
@@ -223,6 +224,15 @@ function defiPush($id, $old, $new) {
 }
 
 /* ---------- requêtes ?push=1 ---------- */
+/* seuls les vrais services de notification des navigateurs sont acceptés : le serveur ne doit pas
+   pouvoir être utilisé pour envoyer des requêtes vers d'autres adresses */
+function pushHostOk($ep) {
+    if (!preg_match('#^https://([a-z0-9.-]+)(:443)?/\S+$#i', (string)$ep, $m)) return false;
+    $h = strtolower($m[1]);
+    foreach (['fcm.googleapis.com', 'android.googleapis.com', 'web.push.apple.com', 'push.services.mozilla.com', 'notify.windows.com', 'push.apple.com'] as $ok)
+        if ($h === $ok || substr($h, -strlen($ok) - 1) === '.' . $ok) return true;
+    return false;
+}
 function pushRoute($method, $action, $body) {
     global $AUTH;
     $lvl = pushLevel();
@@ -234,7 +244,7 @@ function pushRoute($method, $action, $body) {
         out(200, ['push' => ['key' => $k ? $k['pub'] : '', 'on' => $on]]);
     }
     $ep = (string)($body['sub']['endpoint'] ?? $body['endpoint'] ?? '');
-    if (!preg_match('#^https://[^\s/]+/\S+$#', $ep) || strlen($ep) > 1000) out(400, ['error' => 'Abonnement invalide.']);
+    if (!pushHostOk($ep) || strlen($ep) > 1000) out(400, ['error' => 'Abonnement invalide.']);
     if ($action === 'delete') {
         /* retrait : il suffit de connaître l'endpoint (adresse secrète propre à l'appareil) */
         pushForget([$ep]);
