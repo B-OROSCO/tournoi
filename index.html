@@ -13,9 +13,21 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Badminton">
 <title>Tournoi de badminton</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+/* polices hébergées sur le site (RGPD : plus aucune adresse IP de visiteur envoyée à Google) — licence SIL Open Font License */
+@font-face{font-family:'Barlow';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/barlow-400.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/barlow-500.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-600.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-700.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:800;font-display:swap;src:url(fonts/barlow-condensed-800.woff2) format('woff2')}
+.legal{text-align:center;margin:28px 0 8px;font-size:14px}
+.legal a{color:inherit;opacity:.75}
+#v-confidentialite .card h3{margin-top:0}
+#v-confidentialite .card p,#v-confidentialite .card li{line-height:1.5}
+.consent,.newt label.consent{display:flex;gap:8px;font-weight:400;align-items:flex-start;font-size:14px;margin-top:8px}
+.consent input{margin:2px 0 0!important;flex:none;width:18px!important;height:18px;min-height:0;padding:0}.consent span{flex:1}
+.acc{width:100%;min-height:120px;font-family:inherit}
 /* VOICE: feuille de match du juge-arbitre, nette et sportive, lisible de loin et au pouce dans un gymnase.
    IDEA: le tableau d'affichage + les terrains du gymnase, vus de haut.
    PICTURE: grand chrono du tour, puis chaque match dessiné comme un terrain vert ligné de blanc, score aux boutons − / +.
@@ -527,16 +539,16 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
           <div><label for="rgGender">Genre</label><select id="rgGender"><option value="">Non précisé</option><option>Femme</option><option>Homme</option><option>Autre</option></select></div>
           <div><label for="rgCat">Catégorie</label><input id="rgCat" list="catList" placeholder="Ex. Senior, P10…"></div>
           <div><label for="rgMail">E-mail <span class="note">(avis de défi)</span></label><input id="rgMail" type="email" autocomplete="off" spellcheck="false" placeholder="Facultatif"></div>
-          <div id="pinRow"><label for="rgPin">Code PIN</label><div class="bar" style="flex-wrap:nowrap;gap:6px"><input id="rgPin" inputmode="numeric" maxlength="4" placeholder="4 chiffres" autocomplete="off" style="flex:1;width:100%;letter-spacing:.2em"><button type="button" class="ghost" id="rgGen" style="padding:8px 10px">Générer</button></div></div>
         </div>
         <div class="phrow" id="phRow"><span id="rgPhPrev"></span><div><div class="bar"><button type="button" class="ghost" id="rgPhoto">Choisir une photo</button><button type="button" class="del" id="rgPhDel" hidden>Retirer</button></div><p class="note" style="margin-top:4px">Photo de profil (facultative), recadrée en carré.</p></div><input type="file" id="rgFile" accept="image/*" hidden></div>
+        <label class="consent" id="rgPhOkRow"><input type="checkbox" id="rgPhOk"><span>J'ai l'accord de ce joueur pour publier sa photo (ou de ses parents s'il a moins de 15 ans).</span></label>
         <datalist id="catList"></datalist>
         <div class="bar" style="margin-top:14px"><button class="pri" style="flex:1">Enregistrer</button><button type="button" class="ghost" id="rgCancel" hidden>Annuler</button></div>
         <p class="note" id="regHelp"></p>
       </form>
       <details class="card" style="margin-top:20px">
         <summary>Importer une liste de joueurs</summary>
-        <p class="note">Une ligne par joueur : <strong>Prénom ; Nom ; Genre ; Catégorie ; Pseudo ; PIN ; E-mail</strong> (point-virgule, virgule ou tabulation). Un copier-coller depuis Excel fonctionne. Le pseudo et le PIN sont créés s'ils manquent.</p>
+        <p class="note">Une ligne par joueur : <strong>Prénom ; Nom ; Genre ; Catégorie ; Pseudo ; Code ; E-mail</strong> (point-virgule, virgule ou tabulation). Un copier-coller depuis Excel fonctionne. Le pseudo est créé s'il manque. La colonne Code est ignorée : chaque joueur reçoit un code provisoire, affiché une seule fois après l'import.</p>
         <textarea id="regBulk" aria-label="Liste de joueurs à importer"></textarea>
         <button id="regImport" style="margin-top:8px">Importer</button>
       </details>
@@ -563,6 +575,42 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   </div>
 </section>
 
+<section id="v-confidentialite" hidden>
+  <h2 style="margin-bottom:16px">Confidentialité et mentions légales</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Qui gère ce site</h3>
+      <p><strong>Éditeur et responsable des données :</strong> <span class="siteEd">l'organisateur des tournois</span>.<br>
+      <strong>Contact :</strong> <span class="siteCt">auprès de l'organisateur</span>.</p>
+      <p><strong>Hébergeur :</strong> LWS (Ligne Web Services), SAS, 10 rue Penthièvre, 75008 Paris, France — lws.fr. Les données sont stockées en France.</p>
+      <h3>Quelles données, et pourquoi</h3>
+      <p>Ce site sert uniquement à organiser les tournois et les défis de badminton : inscriptions, matchs, scores, classements.</p>
+      <ul>
+        <li><strong>Fiche joueur</strong> (saisie par l'organisateur) : prénom, nom, pseudo, catégorie ; genre et e-mail facultatifs.</li>
+        <li><strong>Code de connexion</strong> : enregistré sous forme d'empreinte, personne ne peut le lire, pas même l'organisateur.</li>
+        <li><strong>Photo de profil</strong> (facultative) : publiée seulement avec votre accord, ou celui de vos parents si vous avez moins de 15 ans.</li>
+        <li><strong>Résultats</strong> : matchs, scores, défis et créneaux proposés.</li>
+        <li><strong>E-mail</strong> (facultatif) : sert seulement à vous prévenir d'un défi.</li>
+        <li><strong>Notifications</strong> (facultatives, activées par vous) : l'adresse technique de votre appareil, transmise par votre navigateur.</li>
+      </ul>
+      <p>Base légale : l'intérêt légitime de l'organisation des tournois ; votre consentement pour la photo et les notifications.</p>
+    </div>
+    <div class="card">
+      <h3>Qui voit quoi</h3>
+      <p>L'organisateur voit le référentiel des joueurs. Les joueurs d'un même tournoi voient les noms, pseudos, photos et résultats de ce tournoi. Rien n'est vendu ni transmis à des tiers. Les notifications passent par le service de votre navigateur (Google, Apple, Mozilla ou Microsoft). Aucun cookie publicitaire ni outil de mesure d'audience : le site garde seulement votre connexion et une copie des tournois dans votre navigateur, pour fonctionner sans réseau.</p>
+      <h3>Combien de temps</h3>
+      <ul>
+        <li>Fiche joueur et photo : tant que vous faites partie des joueurs du club ; elles sont effacées dès que l'organisateur retire la fiche.</li>
+        <li>Tournois : tant qu'ils sont utiles au classement. Un tournoi supprimé est effacé définitivement après 30 jours.</li>
+        <li>Notifications : jusqu'à leur désactivation ou votre déconnexion.</li>
+        <li>Essais de connexion ratés : 15 minutes.</li>
+      </ul>
+      <h3>Vos droits</h3>
+      <p>Vous pouvez consulter, corriger ou faire effacer vos données, et vous opposer à leur utilisation. Connecté, le bouton « Télécharger mes données » de « Mon profil » vous donne tout ce que le site garde sur vous. Pour corriger ou effacer, écrivez au contact ci-dessus. À l'effacement, votre fiche, votre photo et vos notifications disparaissent, et votre nom devient « Ancien joueur » dans les tournois, pour garder justes les scores des autres. Si vous n'obtenez pas de réponse, vous pouvez saisir la CNIL (cnil.fr).</p>
+    </div>
+  </div>
+</section>
+<p class="legal"><a href="#confidentialite">Confidentialité et mentions légales</a></p>
 </div></main>
 
 <nav class="tabbar" aria-label="Le tournoi ouvert">
@@ -578,22 +626,48 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
     <div class="seg" role="group" aria-label="Type de compte" style="margin-bottom:6px"><button type="button" data-lt="player" aria-pressed="true">Joueur</button><button type="button" data-lt="admin" aria-pressed="false">Organisateur</button></div>
     <div id="lgP">
       <label for="lgN" style="display:block;margin-top:10px">Pseudo</label><input id="lgN" autocomplete="username" autocapitalize="none" spellcheck="false" style="width:100%">
-      <label for="lgC" style="display:block;margin-top:10px">Code PIN</label><input id="lgC" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="4 chiffres" style="width:100%;letter-spacing:.3em">
+      <label for="lgC" style="display:block;margin-top:10px">Code</label><input id="lgC" type="password" maxlength="40" autocomplete="current-password" autocapitalize="none" spellcheck="false" style="width:100%;letter-spacing:.2em">
     </div>
     <div id="lgA" hidden>
       <label for="lgPin" style="display:block;margin-top:10px">Code organisateur</label><input id="lgPin" type="password" autocomplete="current-password" style="width:100%">
     </div>
-    <p class="note" id="lgMsg">Votre pseudo et votre code PIN vous sont donnés par l'organisateur.</p>
+    <p class="note" id="lgMsg">Votre pseudo et votre code provisoire vous sont donnés par l'organisateur.</p>
+    <p class="note" style="margin-top:4px"><a href="#confidentialite" id="lgPriv">Confidentialité et mentions légales</a></p>
     <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="lgX">Fermer</button><button class="pri">Se connecter</button></div>
   </form>
+</div>
+<div class="modal" id="codeM" hidden role="dialog" aria-modal="true" aria-labelledby="codeT">
+  <form class="card" id="codeF" autocomplete="off">
+    <h3 id="codeT">Choisissez votre code</h3>
+    <p class="note" id="codeMsg">Ce code provisoire vous a été donné par l'organisateur : remplacez-le par un code personnel que vous seul connaissez.</p>
+    <label for="cdN" style="display:block;margin-top:10px">Nouveau code</label><input id="cdN" type="password" maxlength="40" autocomplete="new-password" autocapitalize="none" spellcheck="false" style="width:100%;letter-spacing:.2em">
+    <label for="cdN2" style="display:block;margin-top:10px">Répétez le nouveau code</label><input id="cdN2" type="password" maxlength="40" autocomplete="new-password" autocapitalize="none" spellcheck="false" style="width:100%;letter-spacing:.2em">
+    <p class="note">Au moins 6 caractères, chiffres ou lettres. Évitez 123456, votre date de naissance ou votre pseudo.</p>
+    <p class="note" id="cdErr" role="alert" style="color:var(--bad,#c0392b)"></p>
+    <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="cdX">Se déconnecter</button><button class="pri">Enregistrer</button></div>
+  </form>
+</div>
+<div class="modal" id="accM" hidden role="dialog" aria-modal="true" aria-labelledby="accT">
+  <div class="card">
+    <h3 id="accT">Codes provisoires</h3>
+    <p class="note">Ces codes ne seront plus affichés : envoyez-les maintenant aux joueurs (SMS ou e-mail). À sa première connexion, chaque joueur choisit son propre code.</p>
+    <textarea id="accTxt" class="acc" readonly aria-label="Accès à transmettre"></textarea>
+    <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="accX">Fermer</button><button type="button" class="pri" id="accCopy">Copier</button></div>
+  </div>
 </div>
 <div class="modal" id="phM" hidden role="dialog" aria-modal="true" aria-labelledby="phT">
   <div class="card">
     <h3 id="phT">Mon profil</h3>
     <h4 style="margin:10px 0 0;font-size:16px">Ma photo</h4>
     <div class="phrow"><span id="phPrev"></span><p class="note" style="margin:0">Elle s'affiche à côté de votre nom dans les tournois : inscrits, terrains, classement et défis.</p></div>
+    <label class="consent"><input type="checkbox" id="phOk"><span>J'accepte que ma photo soit visible par les joueurs de mes tournois. Je peux la retirer à tout moment.</span></label>
     <input type="file" id="phFile" accept="image/*" hidden>
     <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="del" id="phDel">Retirer</button><button type="button" class="ghost" id="phX">Fermer</button><button type="button" class="pri" id="phPick">Choisir une photo</button></div>
+    <div class="pushsec">
+      <h4>Mon compte</h4>
+      <div class="bar" style="margin-top:8px"><button type="button" class="ghost" id="meCode">Changer mon code</button><button type="button" class="ghost" id="meData">Télécharger mes données</button></div>
+      <p class="note" style="margin-top:6px"><a href="#confidentialite" id="mePriv">Confidentialité et mentions légales</a></p>
+    </div>
     <div class="pushsec" id="pushSec">
       <h4>Notifications sur cet appareil</h4>
       <div id="pushBody"></div>
@@ -643,7 +717,9 @@ async function call(method,body,q){
   return {status:r.status,j};
 }
 function meta(j){if(!j)return;if(typeof j.now==='number')off=j.now-Date.now();
-  if('role' in j){role=j.role;me=j.me||null;adminCodeSet=!!j.adminCodeSet;publicRead=!!j.publicRead;canEdit=role==='admin';pinReq=adminCodeSet}}
+  if('role' in j){role=j.role;me=j.me||null;adminCodeSet=!!j.adminCodeSet;publicRead=!!j.publicRead;canEdit=role==='admin';pinReq=adminCodeSet;
+    /* code provisoire : le joueur doit d'abord choisir son propre code */
+    if(me&&me.mustChange&&typeof openCode==='function')openCode(true)}}
 const isPlayer=()=>role==='player'&&!!me;
 const myIds=()=>S&&isPlayer()?S.players.filter(p=>p.rid===me.id).map(p=>p.id):[];
 const mine=m=>{const ids=myIds();return ids.length>0&&m.a.concat(m.b).some(x=>ids.includes(x))};
@@ -668,7 +744,7 @@ function shrinkPhoto(file){return new Promise((ok,ko)=>{
   img.src=u})}
 /* envoie (img) ou retire (img vide) la photo d'un joueur du référentiel ; renvoie la nouvelle clé, ou null si échec */
 async function sendPhoto(rid,img){
-  try{const {status,j}=await call('POST',img?{img}:{},img?{photo:rid}:{photo:rid,action:'delete'});meta(j);
+  try{const {status,j}=await call('POST',img?{img,consent:true}:{},img?{photo:rid}:{photo:rid,action:'delete'});meta(j);
     if(status!==200){toast(j.error||'Envoi de la photo impossible.');return null}
     if(regLoaded&&role==='admin'){REG.version=j.version;const r=REG.players.find(x=>x.id===rid);if(r)r.photo=j.photo;regCache()}
     if(j.photo)PH={...PH,[rid]:j.photo};else{const o={...PH};delete o[rid];PH=o}
@@ -769,7 +845,7 @@ function norm(o){const e=empty();if(!o||typeof o!=='object')return e;
   return o}
 let S=null;
 const name=id=>(S.players.find(p=>p.id===id)||{name:'?'}).name;
-const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)};
+const toast=m=>{if(me&&me.mustChange&&!$('#codeM').hidden&&/403/.test(String(m)))return;const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)};
 const cur=()=>{const r=S.rounds[S.rounds.length-1];return r&&!r.done?r:null};
 const num=v=>v===''||v==null||isNaN(+v)?null:Math.max(0,Math.round(+v));
 const touch=()=>{S.sample=false};
@@ -1246,7 +1322,7 @@ async function renderList(){
   let L;try{L=await listT();const lm=offMap();L=L.map(t=>lm[t.id]?{...t,...(locals().find(x=>x.id===t.id)||{}),local:true}:t)}catch(e){
     if(e.status!==401&&locals().length){listing=false;setOnline(false);renderListItems(locals(),true);return}
     listing=false;
-    if(e.status===401){setOnline(true);render();$('#tlist').innerHTML='<li><div class="nm">Connexion</div><p class="note">Connectez-vous avec votre pseudo et votre code PIN pour voir vos tournois.</p><div class="bar"><button class="pri" data-login="1">Se connecter</button></div></li>';return}
+    if(e.status===401){setOnline(true);render();$('#tlist').innerHTML='<li><div class="nm">Connexion</div><p class="note">Connectez-vous avec votre pseudo et votre code pour voir vos tournois.</p><div class="bar"><button class="pri" data-login="1">Se connecter</button></div></li>';return}
     setOnline(false);$('#tlist').innerHTML=`<li><div class="nm">Liste des tournois indisponible</div><p class="note">${esc(srvError(e))}</p><p class="note">Diagnostic du serveur : <a href="${esc(API.replace(/[^/]*$/,''))}${API_REL==='api.php'?'api.php?diag=1':'api/state?diag=1'}" target="_blank" rel="noopener">ouvrir</a></p><div class="bar"><button class="ghost" data-retry="1">Réessayer</button></div></li>`;return}
   listing=false;renderListItems(L,false);
 }
@@ -1373,9 +1449,9 @@ $('#mCsv').onclick=()=>{if(!mRows.length)return toast('Rien à exporter.');
   download('classement-'+mNames.length+'-tournois-'+dateTag()+'.csv',toCsv([['Tournois : '+mNames.join(', ')],['Rang','Joueur','Tournois joués','Matchs','Victoires','Nuls','Points marqués','Points encaissés','Primes','Total','Moyenne par match'],...mRows.map((s,i)=>[i+1,s.name,s.tours,s.games,s.wins,s.ties,s.scored,s.conceded,dec(s.bonus),dec(s.total),dec(s.avg)])]),'text/csv;charset=utf-8')};
 
 /* ---------- navigation ---------- */
-const views=['tournois','referentiel','gymnases','hof','tour','classement','joueurs','regles'];
+const views=['tournois','referentiel','gymnases','hof','tour','classement','joueurs','regles','confidentialite'];
 const TVIEWS=['tour','classement','joueurs','regles'];
-const curView=()=>{let h=location.hash.slice(1);if(h==='historique')h='tour';if(h==='hof')return 'hof';if(h==='referentiel')return canEdit?'referentiel':'tournois';if(h==='gymnases')return canEdit?'gymnases':'tournois';if(h==='tournois'||!S)return 'tournois';return views.includes(h)?h:'tour'};
+const curView=()=>{let h=location.hash.slice(1);if(h==='historique')h='tour';if(h==='hof')return 'hof';if(h==='confidentialite')return h;if(h==='referentiel')return canEdit?'referentiel':'tournois';if(h==='gymnases')return canEdit?'gymnases':'tournois';if(h==='tournois'||!S)return 'tournois';return views.includes(h)?h:'tour'};
 /* droits sur le tournoi ouvert : organisateur (sauf s'il est géré hors connexion ailleurs) ou tournoi en gestion locale sur cet appareil */
 const LOFF=KEY+'-offline';
 const offMap=()=>{try{return JSON.parse(lsGet(LOFF))||{}}catch(e){return {}}};
@@ -1398,7 +1474,7 @@ function renderHeader(){
     $('#backT').hidden=!S;if(S)$('#backT').textContent='← Revenir au tournoi « '+S.settings.name+' »';
   }
 }
-function route(){const v=curView();if(v==='tournois')renderList();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='gymnases')renderGyms();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
+function route(){const v=curView();if(v==='tournois')renderList();if(v==='confidentialite')loadInfo();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='gymnases')renderGyms();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
   views.forEach(x=>{$('#v-'+x).hidden=x!==v;document.querySelectorAll(`a[href="#${x}"]`).forEach(a=>{if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})});
   if(v==='classement'&&S&&isDefi())renderChart();
   scrollTo(0,0)}
@@ -1407,7 +1483,7 @@ addEventListener('hashchange',route);
 /* ---------- connexion ---------- */
 let lgType='player';
 function setLgType(t){lgType=t;document.querySelectorAll('[data-lt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lt===t));$('#lgP').hidden=t!=='player';$('#lgA').hidden=t!=='admin'}
-function openLogin(msg,t){if(!API)return;setLgType(t||(AUTH.pin?'admin':'player'));$('#lgMsg').textContent=msg||'Votre pseudo et votre code PIN vous sont donnés par l\'organisateur.';$('#lgN').value=AUTH.nick||'';$('#lgC').value='';$('#lgPin').value='';$('#logM').hidden=false;setTimeout(()=>(lgType==='admin'?$('#lgPin'):($('#lgN').value?$('#lgC'):$('#lgN'))).focus(),50)}
+function openLogin(msg,t){if(!API)return;setLgType(t||(AUTH.pin?'admin':'player'));$('#lgMsg').textContent=msg||'Votre pseudo et votre code provisoire vous sont donnés par l\'organisateur.';$('#lgN').value=AUTH.nick||'';$('#lgC').value='';$('#lgPin').value='';$('#logM').hidden=false;setTimeout(()=>(lgType==='admin'?$('#lgPin'):($('#lgN').value?$('#lgC'):$('#lgN'))).focus(),50)}
 document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>setLgType(b.dataset.lt));
 $('#lgX').onclick=()=>$('#logM').hidden=true;
 $('#logF').onsubmit=async e=>{e.preventDefault();
@@ -1416,9 +1492,39 @@ $('#logF').onsubmit=async e=>{e.preventDefault();
   const prev=AUTH;AUTH=cand;$('#lgMsg').textContent='Vérification…';
   try{const {j}=await call('GET',null,{list:1});
     if(j&&j.role===(lgType==='admin'?'admin':'player')){lsSet(KEY+'-auth',JSON.stringify(cand));lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload();return}
-    AUTH=prev;$('#lgMsg').textContent=j&&j.locked?j.error:lgType==='admin'?'Code organisateur incorrect.':'Pseudo ou code PIN incorrect.';
+    AUTH=prev;$('#lgMsg').textContent=j&&j.locked?j.error:lgType==='admin'?'Code organisateur incorrect.':'Pseudo ou code incorrect.';
   }catch(err){AUTH=prev;$('#lgMsg').textContent='Serveur injoignable, réessayez.'}};
 $('#pinBtn').onclick=async()=>{if(isPlayer()||(role==='admin'&&adminCodeSet&&AUTH.pin)){if(isPlayer())await pushOff(true);lsSet(KEY+'-auth','{}');lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload()}else openLogin()};
+/* ---------- mon code : choisi par le joueur (obligatoire après un code provisoire) ---------- */
+let codeForced=false;
+function openCode(force){if(!$('#codeM').hidden&&codeForced===!!force)return;codeForced=!!force;
+  $('#codeT').textContent=force?'Choisissez votre code':'Changer mon code';
+  $('#codeMsg').textContent=force?'Ce code provisoire vous a été donné par l\'organisateur : remplacez-le par un code personnel que vous seul connaissez.':'Votre nouveau code remplacera l\'ancien sur tous vos appareils.';
+  $('#cdX').textContent=force?'Se déconnecter':'Annuler';$('#cdN').value='';$('#cdN2').value='';$('#cdErr').textContent='';
+  $('#phM').hidden=true;$('#logM').hidden=true;$('#codeM').hidden=false;setTimeout(()=>$('#cdN').focus(),50)}
+$('#cdX').onclick=async()=>{if(!codeForced){$('#codeM').hidden=true;return}
+  await pushOff(true);lsSet(KEY+'-auth','{}');lsSet(KEY+'-cur','');location.reload()};
+$('#codeF').onsubmit=async e=>{e.preventDefault();const n=$('#cdN').value.trim(),n2=$('#cdN2').value.trim(),err=$('#cdErr');
+  if(n.length<6){err.textContent='Au moins 6 caractères.';return}
+  if(n!==n2){err.textContent='Les deux codes ne sont pas identiques.';return}
+  err.textContent='Enregistrement…';
+  try{const {status,j}=await call('POST',{code:n},{me:1,action:'code'});
+    if(status!==200){err.textContent=j.error||'Enregistrement impossible.';return}
+    AUTH={nick:AUTH.nick,code:n};lsSet(KEY+'-auth',JSON.stringify(AUTH));
+    if(codeForced){location.reload();return}
+    $('#codeM').hidden=true;toast('Votre nouveau code est enregistré.')}
+  catch(x){err.textContent='Serveur injoignable, réessayez.'}};
+$('#meCode').onclick=()=>openCode(false);
+/* droit d'accès : tout ce que le site garde sur moi, dans un fichier */
+$('#meData').onclick=async()=>{try{const {status,j}=await call('GET',null,{me:1});if(status!==200)return toast(j.error||'Téléchargement impossible.');
+  download('mes-donnees-'+(me&&me.nick||'joueur')+'.json',JSON.stringify(j.export,null,2),'application/json')}catch(e){toast('Serveur injoignable.')}};
+['#lgPriv','#mePriv'].forEach(id=>$(id).addEventListener('click',()=>{$('#logM').hidden=true;$('#phM').hidden=true}));
+/* mentions légales : éditeur et contact réglés dans config.php */
+let infoLoaded=false;
+async function loadInfo(){if(infoLoaded||!API)return;
+  try{const {status,j}=await call('GET',null,{info:1});if(status!==200||!j.site)return;infoLoaded=true;
+    if(j.site.editeur)document.querySelectorAll('.siteEd').forEach(x=>x.textContent=j.site.editeur);
+    if(j.site.contact)document.querySelectorAll('.siteCt').forEach(x=>{x.innerHTML='';const a=document.createElement('a');a.href='mailto:'+j.site.contact;a.textContent=j.site.contact;x.appendChild(a)})}catch(e){}}
 function renderWho(){const b=$('#pinBtn');$('#meBtn').hidden=!(API&&isPlayer());pushSync();renderPushTip();
   if(!API){b.hidden=true;return}
   if(isPlayer()){b.hidden=false;b.textContent=cap(me.nick||me.first)+' · Se déconnecter'}
@@ -1507,11 +1613,17 @@ const plain=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toL
 const CATS=['Poussin','Benjamin','Minime','Cadet','Junior','Senior','Vétéran'];
 function uniqueNick(base,taken){let b=plain(base).replace(/[^a-z0-9]+/g,'')||'joueur';b=b.slice(0,20);let n=b,k=2;while(taken.has(n))n=b+(k++);taken.add(n);return n}
 const okMail=m=>/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(m)&&m.length<=120;
-const stripReg=r=>({id:r.id,first:r.first||'',last:r.last||'',nick:(r.nick||'').toLowerCase(),gender:r.gender||'',category:r.category||'',pin:r.pin||'',email:r.email||''});
+/* le code d'un joueur ne passe jamais par ici : newCode demande au serveur un code provisoire, affiché une seule fois */
+const stripReg=r=>({id:r.id,first:r.first||'',last:r.last||'',nick:(r.nick||'').toLowerCase(),gender:r.gender||'',category:r.category||'',email:r.email||'',...(r.newCode?{newCode:true}:{})});
 const codesOn=()=>!!API&&adminCodeSet;
-const randPin=()=>{let n;try{n=crypto.getRandomValues(new Uint16Array(1))[0]%10000}catch(e){n=Math.floor(Math.random()*10000)}return String(n).padStart(4,'0')};
-function copyAccess(r){const t=`Bonjour ${r.first||cap(r.nick)}, voici ton accès aux tournois de badminton : ${location.origin+basePath}\nPseudo : ${r.nick}\nCode PIN : ${r.pin}`;
-  try{navigator.clipboard.writeText(t).then(()=>toast('Accès de '+cap(r.nick)+' copié : collez-le dans un SMS ou un e-mail.'),()=>toast(t))}catch(e){toast(t)}}
+/* codes provisoires renvoyés par le serveur ({id: code}) : montrés une seule fois, à transmettre aux joueurs */
+function showAccess(codes){const ids=Object.keys(codes||{});if(!ids.length)return;
+  const url=location.origin+basePath;
+  const lines=ids.map(id=>{const r=REG.players.find(x=>x.id===id)||{nick:'?'};return `${fullName(r)} : pseudo « ${r.nick} », code provisoire ${codes[id]}`});
+  $('#accTxt').value=(ids.length===1?`Bonjour ${(REG.players.find(x=>x.id===ids[0])||{}).first||''}, voici ton accès aux tournois de badminton : ${url}\n`:`Accès aux tournois de badminton : ${url}\n`)+lines.join('\n')+'\nÀ la première connexion, choisis ton propre code.';
+  $('#accM').hidden=false;$('#accTxt').select()}
+$('#accX').onclick=()=>{$('#accM').hidden=true;$('#accTxt').value=''};
+$('#accCopy').onclick=()=>{const t=$('#accTxt').value;try{navigator.clipboard.writeText(t).then(()=>toast('Copié : collez-le dans un SMS ou un e-mail.'),()=>{$('#accTxt').select();toast('Copie impossible : sélectionnez le texte.')})}catch(e){$('#accTxt').select()}};
 async function loadReg(){
   if(!API){try{const o=JSON.parse(lsGet(LREG));if(o&&Array.isArray(o.players))REG=o}catch(e){}regLoaded=true;return}
   const fromCache=()=>{try{const o=JSON.parse(lsGet(KEY+'-regcache'));if(o&&Array.isArray(o.players)){REG=o;regLoaded=true}}catch(e){}};
@@ -1521,7 +1633,7 @@ async function loadReg(){
 async function saveReg(players){
   if(!API){REG={version:REG.version+1,players:players.map(stripReg)};lsSet(LREG,JSON.stringify(REG));return true}
   try{const {status,j}=await call('POST',{base:REG.version,players:players.map(stripReg)},{reg:1});meta(j);
-    if(status===200){REG={version:j.version,players:j.players};return true}
+    if(status===200){REG={version:j.version,players:j.players};regCache();if(j.codes)showAccess(j.codes);return true}
     if(status===409){REG={version:j.version,players:j.players};renderReg();toast('Le référentiel a été modifié sur un autre appareil : rechargé, refaites votre modification.');return false}
     toast(j.error||'Enregistrement impossible.');return false;
   }catch(e){toast('Serveur injoignable : référentiel non enregistré.');return false}
@@ -1544,20 +1656,19 @@ function renderReg(){
   fillFilters($('#regG'),$('#regC'));
   const q=$('#regQ').value.trim(),g=$('#regG').value,c=$('#regC').value;
   const L=REG.players.filter(r=>regMatch(r,q,g,c)).sort((a,b)=>fullName(a).localeCompare(fullName(b),'fr'));
-  const codes=codesOn();$('#pinRow').hidden=!codes;rgPhShow();
+  const codes=codesOn();rgPhShow();
   $('#regCount').textContent=REG.players.length+' joueur'+(REG.players.length>1?'s':'');
-  $('#regHelp').textContent=codes?'Le joueur se connecte avec son pseudo (en minuscules, unique) et son code PIN à 4 chiffres : il voit ses tournois et saisit ses scores. Un PIN est créé automatiquement si vous le laissez vide.':API?'Définissez un code organisateur sur le serveur pour activer les comptes joueurs.':'Les comptes joueurs (pseudo + code) fonctionnent sur la version hébergée.';
-  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li>${API?avImg(r.id,fullName(r)):''}<div class="who"><strong>${esc(fullName(r))}</strong> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category,r.email].filter(Boolean).map(esc).join(' · ')||'—'}${codes?(r.pin?' · PIN <strong style="color:var(--ink);letter-spacing:.1em">'+esc(r.pin)+'</strong>':' · pas de PIN'):''}</small></div>
-    <div class="bar"><button class="ghost" data-redit="${esc(r.id)}">Modifier</button>${codes&&r.pin?`<button class="ghost" data-racc="${esc(r.id)}">Copier l'accès</button>`:''}<button class="del" data-rdel="${esc(r.id)}">Supprimer</button></div></li>`).join(''):
+  $('#regHelp').textContent=codes?'Le joueur se connecte avec son pseudo (en minuscules, unique) et un code provisoire créé à l\'enregistrement de sa fiche, puis choisit son propre code. Personne, pas même vous, ne peut lire son code : en cas d\'oubli, utilisez « Nouveau code ».':API?'Définissez un code organisateur sur le serveur pour activer les comptes joueurs.':'Les comptes joueurs (pseudo + code) fonctionnent sur la version hébergée.';
+  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li>${API?avImg(r.id,fullName(r)):''}<div class="who"><strong>${esc(fullName(r))}</strong> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category,r.email,codes?(r.hasCode?(r.temp?'code provisoire (pas encore changé)':'code personnel'):'pas de code'):''].filter(Boolean).map(esc).join(' · ')||'—'}</small></div>
+    <div class="bar"><button class="ghost" data-redit="${esc(r.id)}">Modifier</button>${codes&&r.nick?`<button class="ghost" data-rcode="${esc(r.id)}">Nouveau code</button>`:''}<button class="del" data-rdel="${esc(r.id)}">Supprimer</button></div></li>`).join(''):
     `<li>${REG.players.length?'Aucun joueur ne correspond.':'Aucun joueur : ajoutez-en avec le formulaire ou importez une liste.'}</li>`;
 }
 let rgPh=null;/* photo choisie pour un nouveau joueur, envoyée après l'enregistrement de sa fiche */
 function rgPhShow(){const k=regEdit?photoKey(regEdit):'',nm=[$('#rgFirst').value,$('#rgLast').value].join(' ').trim()||$('#rgNick').value;
-  $('#rgPhPrev').innerHTML=rgPh?`<img class="av avL" src="${esc(rgPh)}" alt="">`:avImg(regEdit,nm,'avL');$('#rgPhDel').hidden=!(rgPh||k);$('#phRow').hidden=!API}
+  $('#rgPhPrev').innerHTML=rgPh?`<img class="av avL" src="${esc(rgPh)}" alt="">`:avImg(regEdit,nm,'avL');$('#rgPhDel').hidden=!(rgPh||k);$('#phRow').hidden=!API;$('#rgPhOkRow').hidden=!API}
 function regFormFill(r){regEdit=r?r.id:null;rgPh=null;setTimeout(rgPhShow);$('#regFT').textContent=r?'Modifier '+fullName(r):'Nouveau joueur';$('#rgCancel').hidden=!r;
-  $('#rgFirst').value=r?r.first:'';$('#rgLast').value=r?r.last:'';$('#rgNick').value=r?r.nick:'';$('#rgGender').value=r?r.gender||'':'';$('#rgCat').value=r?r.category||'':'';$('#rgPin').value=r?r.pin||'':'';$('#rgMail').value=r?r.email||'':''}
-$('#rgGen').onclick=()=>{$('#rgPin').value=randPin()};
-$('#rgPhoto').onclick=()=>$('#rgFile').click();
+  $('#rgFirst').value=r?r.first:'';$('#rgLast').value=r?r.last:'';$('#rgNick').value=r?r.nick:'';$('#rgGender').value=r?r.gender||'':'';$('#rgCat').value=r?r.category||'':'';$('#rgPhOk').checked=false;$('#rgMail').value=r?r.email||'':''}
+$('#rgPhoto').onclick=()=>{if(!$('#rgPhOk').checked)return toast('Cochez d\'abord la case : il faut l\'accord du joueur pour publier sa photo.');$('#rgFile').click()};
 $('#rgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let img;try{img=await shrinkPhoto(f)}catch(err){return toast(err.message)}
   if(!regEdit){rgPh=img;rgPhShow();return toast('Photo prête : elle sera envoyée en enregistrant la fiche.')}
@@ -1633,43 +1744,44 @@ $('#pushTipGo').onclick=()=>{if(pushCan())pushOn();else{phShow();pushShow();$('#
 function phShow(){if(!me)return;$('#phPrev').innerHTML=avImg(me.id,me.first||me.nick,'avL');$('#phDel').hidden=!photoKey(me.id)}
 $('#phX').onclick=()=>{$('#phM').hidden=true};
 $('#phM').addEventListener('click',e=>{if(e.target.id==='phM')$('#phM').hidden=true});
-$('#phPick').onclick=()=>$('#phFile').click();
+$('#phPick').onclick=()=>{if(!$('#phOk').checked)return toast('Cochez d\'abord la case d\'accord pour la photo.');$('#phFile').click()};
 $('#phFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!me)return;
   let img;try{img=await shrinkPhoto(f)}catch(err){return toast(err.message)}
   $('#phPick').disabled=true;const k=await sendPhoto(me.id,img);$('#phPick').disabled=false;if(k)toast('Votre photo est enregistrée.');phShow()};
 $('#phDel').onclick=async()=>{if(!me)return;if(await sendPhoto(me.id,'')!==null)toast('Photo retirée.');phShow()};
-$('#rgPin').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4)});
 $('#rgNick').addEventListener('input',e=>{const el=e.target,p=el.selectionStart;el.value=el.value.toLowerCase().replace(/\s/g,'');try{el.setSelectionRange(p,p)}catch(err){}});
 $('#rgCancel').onclick=()=>regFormFill(null);
 ['#regQ','#regG','#regC'].forEach(id=>$(id).addEventListener('input',renderReg));
 $('#regF').onsubmit=async e=>{e.preventDefault();
-  const f={first:$('#rgFirst').value.trim(),last:$('#rgLast').value.trim(),nick:$('#rgNick').value.trim().toLowerCase(),gender:$('#rgGender').value,category:$('#rgCat').value.trim(),pin:$('#rgPin').value.trim(),email:$('#rgMail').value.trim()};
+  const f={first:$('#rgFirst').value.trim(),last:$('#rgLast').value.trim(),nick:$('#rgNick').value.trim().toLowerCase(),gender:$('#rgGender').value,category:$('#rgCat').value.trim(),email:$('#rgMail').value.trim()};
   if(f.email&&!okMail(f.email))return toast('Adresse e-mail invalide.');
-  if(f.pin&&!/^\d{4}$/.test(f.pin))return toast('Le code PIN doit faire 4 chiffres.');
-  if(!f.pin&&codesOn())f.pin=randPin();
   if(!f.first&&!f.last&&!f.nick)return toast('Indiquez au moins un prénom ou un nom.');
   const others=REG.players.filter(r=>r.id!==regEdit);
   if(f.nick&&others.some(r=>plain(r.nick)===plain(f.nick)))return toast('Ce pseudo est déjà pris.');
   if(!f.nick)f.nick=uniqueNick(f.first+(f.last?f.last[0]:''),new Set(others.map(r=>plain(r.nick))));
   const nid=regEdit||uid(),pend=regEdit?null:rgPh;
-  const list=regEdit?REG.players.map(r=>r.id===regEdit?{...r,...f}:r):[...REG.players,{id:nid,...f}];
-  if(await saveReg(list)){if(pend)await sendPhoto(nid,pend);toast(regEdit?'Fiche mise à jour.':'Joueur ajouté au référentiel'+(f.pin&&codesOn()?' (PIN '+f.pin+').':'.'));regFormFill(null);renderReg();syncFromReg();renderPicker()}};
+  const list=regEdit?REG.players.map(r=>r.id===regEdit?{...r,...f}:r):[...REG.players,{id:nid,...f,newCode:codesOn()}];
+  if(await saveReg(list)){if(pend)await sendPhoto(nid,pend);toast(regEdit?'Fiche mise à jour.':'Joueur ajouté au référentiel.');regFormFill(null);renderReg();syncFromReg();renderPicker()}};
 $('#regList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.redit){regFormFill(REG.players.find(r=>r.id===d.redit));$('#rgFirst').focus();$('#regF').scrollIntoView({block:'nearest'})}
   if(d.rdel){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Supprimer'}},4000);return}
-    if(await saveReg(REG.players.filter(r=>r.id!==d.rdel))){toast('Joueur retiré du référentiel (ses résultats restent dans les tournois).');renderReg();renderPicker()}}
-  if(d.racc)copyAccess(REG.players.find(r=>r.id===d.racc));});
+    if(await saveReg(REG.players.filter(r=>r.id!==d.rdel))){toast('Joueur effacé : fiche, photo et notifications supprimées, son nom devient « Ancien joueur » dans les tournois.');renderReg();renderPicker()}}
+  if(d.rcode){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Nouveau code'}},4000);return}
+    try{const {status,j}=await call('POST',{id:d.rcode},{reg:1,action:'code'});meta(j);
+      if(status!==200)return toast(j.error||'Création du code impossible.');
+      REG={version:j.version,players:j.players};regCache();renderReg();showAccess({[d.rcode]:j.code})}
+    catch(err){toast('Serveur injoignable.')}}});
 const normGender=g=>{const x=plain(g);return !x?'':/^(f|femme|feminin|fille|dame)/.test(x)?'Femme':/^(h|m|homme|masculin|garcon|monsieur)/.test(x)?'Homme':g.trim()};
 $('#regImport').onclick=async()=>{
   const lines=$('#regBulk').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   const taken=new Set(REG.players.map(r=>plain(r.nick)));const add=[];let skip=0;
   lines.forEach((l,i)=>{const c=l.split(/\t|;|,/).map(x=>x.trim());if(i===0&&/pr[ée]nom/i.test(c[0]||''))return;
-    const [first='',last='',gender='',category='',nick='',pin='',email='']=c;if(!first&&!last){skip++;return}
+    const [first='',last='',gender='',category='',nick='',,email='']=c;if(!first&&!last){skip++;return}
     let n=nick&&!taken.has(plain(nick))?nick.toLowerCase().replace(/\s/g,''):'';if(n)taken.add(plain(n));else n=uniqueNick(first+(last?last[0]:''),taken);
-    add.push({id:uid(),first,last,gender:normGender(gender),category,nick:n,pin:/^\d{4}$/.test(pin)?pin:(codesOn()?randPin():''),email:okMail(email)?email:''})});
+    add.push({id:uid(),first,last,gender:normGender(gender),category,nick:n,newCode:codesOn(),email:okMail(email)?email:''})});
   if(!add.length)return toast('Aucune ligne lisible.');
   if(await saveReg([...REG.players,...add])){$('#regBulk').value='';toast(add.length+' joueur(s) importé(s)'+(skip?', '+skip+' ligne(s) ignorée(s)':'')+'.');renderReg();renderPicker()}};
-$('#regCsv').onclick=()=>download('referentiel-joueurs-'+dateTag()+'.csv',toCsv([['Prénom','Nom','Genre','Catégorie','Pseudo','PIN','E-mail'],...REG.players.map(r=>[r.first,r.last,r.gender,r.category,r.nick,codesOn()?r.pin||'':'',r.email||''])]),'text/csv;charset=utf-8');
+$('#regCsv').onclick=()=>download('referentiel-joueurs-'+dateTag()+'.csv',toCsv([['Prénom','Nom','Genre','Catégorie','Pseudo','Code','E-mail'],...REG.players.map(r=>[r.first,r.last,r.gender,r.category,r.nick,!codesOn()?'':r.hasCode?(r.temp?'provisoire':'personnel'):'',r.email||''])]),'text/csv;charset=utf-8');
 
 /* ---------- gestion locale (sans connexion internet) ---------- */
 let offConflict=false;
@@ -1838,7 +1950,7 @@ $('#addF').onsubmit=e=>{e.preventDefault();const v=$('#addN').value.trim();if(!v
 $('#bulkAdd').onclick=()=>{const l=$('#bulk').value.split(/\n|;|,/).map(s=>s.trim()).filter(Boolean);l.forEach(n=>S.players.push({id:uid(),name:n,active:true}));$('#bulk').value='';touch();commit();render();toast(l.length+' joueur(s) ajouté(s).')};
 $('#plist').addEventListener('click',async e=>{const d=e.target.dataset;
   if(d.fiche){const p=S.players.find(x=>x.id===d.fiche);if(!p)return;if(!regLoaded)await loadReg();
-    const parts=p.name.trim().split(/\s+/),r={id:uid(),first:parts[0]||p.name,last:parts.slice(1).join(' '),gender:'',category:'',nick:uniqueNick(p.name,new Set(REG.players.map(x=>plain(x.nick)))),pin:codesOn()?randPin():''};
+    const parts=p.name.trim().split(/\s+/),r={id:uid(),first:parts[0]||p.name,last:parts.slice(1).join(' '),gender:'',category:'',nick:uniqueNick(p.name,new Set(REG.players.map(x=>plain(x.nick)))),newCode:codesOn()};
     if(await saveReg([...REG.players,r])){p.rid=r.id;p.name=dispName(r);touch();commit();render();toast('Fiche créée dans le référentiel : complétez-la si besoin.')}}
   if(d.del){const used=S.rounds.some(r=>r.rest.includes(d.del)||r.matches.some(m=>m.a.includes(d.del)||m.b.includes(d.del)))||(S.defis||[]).some(x=>x.a===d.del||x.b===d.del);
     if(used){S.players.find(p=>p.id===d.del).active=false;toast('Ce joueur a déjà joué : il est marqué absent pour garder ses scores.')}else{S.players=S.players.filter(p=>p.id!==d.del);S.pairs=(S.pairs||[]).filter(p=>!p.includes(d.del))}touch();commit();render()}

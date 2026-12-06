@@ -36,6 +36,8 @@ $PUBLIC_READ = (bool)$PUBLIC_READ;
 if (!isset($MAIL_FROM)) $MAIL_FROM = '';
 if (!isset($VAPID_PUBLIC)) $VAPID_PUBLIC = '';
 if (!isset($VAPID_PRIVATE)) $VAPID_PRIVATE = '';
+if (!isset($EDITEUR)) $EDITEUR = '';
+if (!isset($CONTACT)) $CONTACT = '';
 
 $dir = __DIR__ . '/data';
 $tdir = $dir . '/tournois';
@@ -56,7 +58,62 @@ function clip($s, $n = 60) {
 }
 function validId($id) { return is_string($id) && preg_match('/^[a-z0-9][a-z0-9-]{0,47}$/', $id); }
 function codeHash($salt, $code) { return hash('sha256', $salt . ':' . lower($code)); }
-function pubMe($p) { return $p ? ['id' => $p['id'], 'nick' => $p['nick'] ?? '', 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'photo' => $p['photo'] ?? ''] : null; }
+/*
+ * Codes des joueurs : jamais conservés en clair. On garde une empreinte HMAC-SHA256 (sel propre au joueur
+ * + clé secrète du site rangée dans data/secret.json). Rapide à vérifier (l'appli interroge le serveur toutes
+ * les 3 secondes), inutilisable sans la clé secrète, et les essais en ligne sont limités (voir authTx).
+ *   salt, h2        empreinte du code
+ *   temp = true     code provisoire donné par l'organisateur : le joueur doit le remplacer à la connexion
+ *   hash            ancienne empreinte (sha256, versions précédentes) : remplacée à la prochaine connexion
+ */
+function siteSecret() {
+    global $dir;
+    static $k = null;
+    if ($k !== null) return $k;
+    $f = $dir . '/secret.json';
+    $j = @json_decode((string)@file_get_contents($f), true);
+    if (!is_array($j) || empty($j['k'])) {
+        $fp = @fopen($f, 'c+');
+        if (!$fp) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
+        flock($fp, LOCK_EX);
+        $j = @json_decode((string)stream_get_contents($fp), true);
+        if (!is_array($j) || empty($j['k'])) {
+            $j = ['k' => bin2hex(random_bytes(32)), 'created' => nowMs()];
+            ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode($j)); fflush($fp);
+        }
+        flock($fp, LOCK_UN); fclose($fp);
+    }
+    return $k = (string)$j['k'];
+}
+function codeMac($salt, $code) { return hash_hmac('sha256', $salt . ':' . lower($code), siteSecret()); }
+/* fixe le code d'une fiche (provisoire ou choisi par le joueur) */
+function setCode(&$p, $code, $temp) {
+    unset($p['pin'], $p['hash'], $p['salt'], $p['h2'], $p['temp']);
+    $p['salt'] = bin2hex(random_bytes(8));
+    $p['h2'] = codeMac($p['salt'], $code);
+    if ($temp) $p['temp'] = true;
+}
+function hasCode($p) { return !empty($p['h2']) || !empty($p['hash']) || !empty($p['pin']); }
+function checkCode($p, $code) {
+    $code = trim((string)$code);
+    if ($code === '') return false;
+    if (!empty($p['h2'])) return hash_equals((string)$p['h2'], codeMac((string)($p['salt'] ?? ''), $code));
+    if (!empty($p['hash'])) return hash_equals((string)$p['hash'], codeHash($p['salt'] ?? '', $code));
+    if (!empty($p['pin'])) return hash_equals((string)$p['pin'], $code);
+    return false;
+}
+/* code provisoire : 6 chiffres tirés au hasard */
+function tempCode() { return str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT); }
+/* code choisi par le joueur : 6 caractères ou plus, pas trop évident */
+function weakCode($c) {
+    $c = lower($c);
+    if (strlen($c) < 6) return 'Votre code doit faire au moins 6 caractères (chiffres ou lettres).';
+    if (strlen($c) > 40) return 'Votre code est trop long (40 caractères au plus).';
+    if (preg_match('/^(.)\1+$/', $c)) return 'Code trop facile : évitez de répéter le même caractère.';
+    if (strpos('0123456789012345678909876543210', $c) !== false || strpos('abcdefghijklmnopqrstuvwxyz', $c) !== false || in_array($c, ['azerty', 'qwerty', 'badminton', 'password', 'motdepasse'], true)) return 'Code trop facile à deviner : choisissez-en un autre.';
+    return '';
+}
+function pubMe($p) { return $p ? ['id' => $p['id'], 'nick' => $p['nick'] ?? '', 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'photo' => $p['photo'] ?? '', 'mustChange' => !empty($p['temp'])] : null; }
 function validKey($k) { return is_string($k) && preg_match('/^[a-f0-9]{12}$/', $k); }
 function photoFile($rid, $k) { global $pdir; return $pdir . '/' . $rid . '-' . $k . '.jpg'; }
 /* clés des photos des joueurs d'un tournoi : { idRéférentiel: clé } */
@@ -72,7 +129,7 @@ function photosOf($d) {
 function out($code, $obj) {
     global $ADMIN_PIN, $PUBLIC_READ, $AUTH;
     if (!empty($AUTH['failed'])) usleep(400000); /* ralentit les essais de code */
-    if (!empty($AUTH['locked'])) $obj = ['locked' => true, 'error' => 'Trop d\'essais : ce pseudo est bloqué 15 minutes.'] + $obj;
+    if (!empty($AUTH['locked'])) $obj = ['locked' => true, 'error' => $AUTH['locked'] === 'admin' ? 'Trop d\'essais : la connexion organisateur est bloquée 15 minutes.' : 'Trop d\'essais : connexion bloquée 15 minutes pour ce pseudo.'] + $obj;
     $obj += ['now' => nowMs(), 'role' => $AUTH['role'], 'me' => pubMe($AUTH['me']), 'adminCodeSet' => $ADMIN_PIN !== '', 'publicRead' => $PUBLIC_READ];
     http_response_code($code);
     echo json_encode($obj, JSON_UNESCAPED_UNICODE);
@@ -106,7 +163,7 @@ function sanitizeReg($players, $withCode) {
     $o = [];
     foreach ($players as $p) {
         $x = ['id' => $p['id'], 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'nick' => $p['nick'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'email' => $p['email'] ?? '', 'photo' => $p['photo'] ?? ''];
-        if ($withCode) { $x['pin'] = $p['pin'] ?? ''; $x['hasCode'] = !empty($p['pin']) || !empty($p['hash']); }
+        if ($withCode) { $x['hasCode'] = hasCode($p); $x['temp'] = hasCode($p) && (!empty($p['temp']) || !empty($p['pin'])); }
         $o[] = $x;
     }
     return $o;
@@ -290,10 +347,104 @@ function defiMails($id, $old, $new) {
     }
 }
 
+/* droit à l'effacement (RGPD) : un joueur retiré du référentiel disparaît des notifications et des tournois.
+   Dans les tournois, son nom devient « Ancien joueur » : les scores des autres joueurs restent justes. */
+function forgetPlayers($gone) {
+    global $tdir;
+    $rids = $gone; $nicks = array_flip(array_filter(array_values($gone), 'strlen'));
+    locked(pushFile(), pushDef(), function ($p) use ($rids) {
+        $n = count($p['subs']);
+        $p['subs'] = array_values(array_filter($p['subs'], function ($s) use ($rids) { return !isset($rids[$s['rid'] ?? '']); }));
+        if (count($p['subs']) === $n) return null;
+        $p['version']++;
+        return $p;
+    });
+    foreach (glob($tdir . '/*.json') ?: [] as $f) {
+        locked($f, ['version' => 0, 'data' => null], function ($s) use ($rids, $nicks) {
+            $d = $s['data'];
+            if (!is_array($d) || !isset($d['players']) || !is_array($d['players'])) return null;
+            $ch = false;
+            foreach ($d['players'] as &$p) if (is_array($p) && isset($rids[$p['rid'] ?? ''])) {
+                $p = ['id' => $p['id'] ?? '', 'name' => 'Ancien joueur'] + array_diff_key($p, array_flip(['id', 'name', 'rid', 'gender', 'category', 'first', 'last', 'nick', 'email']));
+                $ch = true;
+            }
+            unset($p);
+            /* son pseudo, noté sur les scores qu'il a saisis, est retiré aussi */
+            $scrub = function (&$x) use ($nicks, &$ch) { if (!is_array($x)) return; foreach (['by', 'vby'] as $kk) if (isset($x[$kk]) && is_string($x[$kk]) && isset($nicks[lower($x[$kk])])) { unset($x[$kk]); $ch = true; } };
+            if (isset($d['rounds']) && is_array($d['rounds'])) foreach ($d['rounds'] as &$r) if (is_array($r) && isset($r['matches']) && is_array($r['matches'])) foreach ($r['matches'] as &$m) $scrub($m);
+            unset($r, $m);
+            if (isset($d['defis']) && is_array($d['defis'])) foreach ($d['defis'] as &$x) $scrub($x);
+            unset($x);
+            if (!$ch) return null;
+            $d['updated'] = nowMs();
+            return ['version' => $s['version'] + 1, 'data' => $d];
+        });
+    }
+}
+
+/* droit d'accès (RGPD) : tout ce que le site garde sur un joueur */
+function myData($me) {
+    global $tdir;
+    $fiche = sanitizeReg([$me], false)[0];
+    unset($fiche['photo']);
+    $fiche['photo'] = !empty($me['photo']) ? 'oui (visible par les joueurs de vos tournois)' : 'non';
+    $fiche['code'] = 'enregistré sous forme d\'empreinte : personne ne peut le lire, pas même l\'organisateur';
+    $ts = [];
+    foreach (glob($tdir . '/*.json') ?: [] as $f) {
+        $d = readJson($f, ['version' => 0, 'data' => null])['data'];
+        if (!isIn($d, $me)) continue;
+        $ids = []; foreach ($d['players'] as $p) if (is_array($p) && ($p['rid'] ?? null) === $me['id']) $ids[] = $p['id'];
+        $insc = array_values(array_filter($d['players'], function ($p) use ($ids) { return is_array($p) && in_array($p['id'] ?? null, $ids, true); }));
+        $m = [];
+        foreach ((isset($d['rounds']) && is_array($d['rounds'])) ? $d['rounds'] : [] as $ri => $r) foreach ((isset($r['matches']) && is_array($r['matches'])) ? $r['matches'] : [] as $x)
+            if (is_array($x) && array_intersect(array_merge((array)($x['a'] ?? []), (array)($x['b'] ?? [])), $ids)) $m[] = ['tour' => $ri + 1] + $x;
+        $df = [];
+        foreach ((isset($d['defis']) && is_array($d['defis'])) ? $d['defis'] : [] as $x) if (is_array($x) && (in_array($x['a'] ?? null, $ids, true) || in_array($x['b'] ?? null, $ids, true))) $df[] = $x;
+        $ts[] = ['tournoi' => (string)($d['settings']['name'] ?? basename($f, '.json')), 'inscription' => $insc, 'matchs' => $m, 'defis' => $df];
+    }
+    $subs = 0;
+    foreach (readJson(pushFile(), pushDef())['subs'] as $s) if (($s['rid'] ?? null) === $me['id']) $subs++;
+    return ['date' => date('c'), 'fiche' => $fiche, 'tournois' => $ts, 'appareils abonnés aux notifications' => $subs];
+}
+
 require __DIR__ . '/push.php';
 
 if (!is_dir($tdir) && !@mkdir($tdir, 0755, true)) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
 if (is_file($dir . '/tournoi.json') && !glob($tdir . '/*.json')) @rename($dir . '/tournoi.json', $tdir . '/principal.json');
+
+/* ---------- ménage quotidien (RGPD : durée de conservation limitée) ----------
+ *   corbeille : tournois supprimés effacés définitivement après 30 jours
+ *   notifications : abonnements des joueurs qui ne sont plus dans le référentiel
+ *   photos : fichiers qui ne correspondent plus à aucune fiche
+ */
+function dailyPurge() {
+    global $dir, $pdir, $regFile;
+    $mark = $dir . '/menage.json';
+    $last = (int)(@json_decode((string)@file_get_contents($mark), true)['t'] ?? 0);
+    if (nowMs() - $last < 86400000) return;
+    @file_put_contents($mark, json_encode(['t' => nowMs()]), LOCK_EX);
+    /* le nom du fichier porte la date de mise à la corbeille : <id>-<ms>.json */
+    foreach (glob($dir . '/corbeille/*.json') ?: [] as $f) if (preg_match('/-(\d{13})\.json$/', $f, $m) && (int)$m[1] < nowMs() - 30 * 86400000) @unlink($f);
+    $reg = readJson($regFile, ['version' => 0, 'players' => []])['players'];
+    $keep = []; foreach ($reg as $p) if (isset($p['id'])) $keep[$p['id']] = (string)($p['photo'] ?? '');
+    locked(pushFile(), pushDef(), function ($p) use ($keep) {
+        $n = count($p['subs']);
+        $p['subs'] = array_values(array_filter($p['subs'], function ($s) use ($keep) { return isset($keep[$s['rid'] ?? '']); }));
+        if (count($p['subs']) === $n) return null;
+        $p['version']++;
+        return $p;
+    });
+    foreach (glob($pdir . '/*.jpg') ?: [] as $f) {
+        if (!preg_match('/^(.+)-([a-f0-9]{12})\.jpg$/', basename($f), $m)) continue;
+        if (($keep[$m[1]] ?? '') !== $m[2] && filemtime($f) < time() - 3600) @unlink($f);
+    }
+}
+dailyPurge();
+
+/* ---------- mentions légales : éditeur et contact (config.php), lisibles par tous ---------- */
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['info'])) {
+    out(200, ['site' => ['editeur' => (string)$EDITEUR, 'contact' => okMail((string)$CONTACT) ? (string)$CONTACT : '']]);
+}
 
 /* ---------- photo de profil : lecture (la clé aléatoire tient lieu d'autorisation, une balise <img> n'envoie pas le code) ---------- */
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['photo'])) {
@@ -307,39 +458,93 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['photo'])) {
     exit;
 }
 
+/* ---------- anciens codes en clair (versions précédentes) : remplacés par une empreinte, et deviennent provisoires ---------- */
+if (strpos((string)@file_get_contents($regFile), '"pin":') !== false) {
+    locked($regFile, ['version' => 0, 'players' => []], function ($r) {
+        $ch = false;
+        foreach ($r['players'] as &$p) {
+            if (!empty($p['pin'])) { setCode($p, (string)$p['pin'], true); $ch = true; }
+            elseif (array_key_exists('pin', $p)) { unset($p['pin']); $ch = true; }
+        }
+        unset($p);
+        if (!$ch) return null;
+        $r['version']++;
+        return $r;
+    });
+}
+
 /* ---------- identité ---------- */
+/*
+ * Essais de code : le compteur est lu, vérifié et mis à jour sous verrou exclusif, avec la vérification du code.
+ * Des essais envoyés en même temps ne peuvent donc pas dépasser la limite.
+ *   organisateur : 5 essais ratés par adresse IP, et 50 au total, puis blocage 15 minutes
+ *   joueur       : 8 essais ratés par pseudo, et 30 par adresse IP, puis blocage 15 minutes
+ */
+function authTx($fn) {
+    global $failFile, $LOCK;
+    $fp = @fopen($failFile, 'c+');
+    if (!$fp) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
+    flock($fp, LOCK_EX);
+    $f = @json_decode((string)stream_get_contents($fp), true);
+    if (!is_array($f)) $f = [];
+    $before = json_encode($f);
+    $t = nowMs();
+    foreach ($f as $k => $e) if (!is_array($e) || !isset($e['n'], $e['t']) || $t - (int)$e['t'] >= $LOCK) unset($f[$k]);
+    $res = $fn($f, $t);
+    $after = json_encode($f);
+    if ($after !== $before) { ftruncate($fp, 0); rewind($fp); fwrite($fp, $after); fflush($fp); }
+    flock($fp, LOCK_UN); fclose($fp);
+    return $res;
+}
+function failHit(&$f, $keys, $t) { foreach ($keys as $k) $f[$k] = ['n' => (int)($f[$k]['n'] ?? 0) + 1, 't' => $t]; }
 $pin = (string)($_SERVER['HTTP_X_PIN'] ?? '');
 $nick = rawurldecode((string)($_SERVER['HTTP_X_PLAYER'] ?? ''));
 $code = (string)($_SERVER['HTTP_X_CODE'] ?? '');
+$ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
 $fallback = $PUBLIC_READ ? 'public' : 'anon';
-if ($ADMIN_PIN !== '' && $pin !== '' && hash_equals($ADMIN_PIN, $pin)) {
+$adm = '';
+if ($ADMIN_PIN !== '' && $pin !== '') {
+    $adm = authTx(function (&$f, $t) use ($pin, $ADMIN_PIN, $ip) {
+        $ki = 'admin@' . $ip;
+        if ((int)($f[$ki]['n'] ?? 0) >= 5 || (int)($f['admin']['n'] ?? 0) >= 50) return 'locked';
+        if (hash_equals($ADMIN_PIN, $pin)) { unset($f[$ki]); return 'ok'; }
+        failHit($f, [$ki, 'admin'], $t);
+        return 'bad';
+    });
+}
+if ($adm === 'ok') {
     $AUTH = ['role' => 'admin', 'me' => null, 'failed' => false];
+} elseif ($adm !== '') {
+    $AUTH = ['role' => $fallback, 'me' => null, 'failed' => true] + ($adm === 'locked' ? ['locked' => 'admin'] : []);
 } elseif ($nick !== '' && $code !== '') {
     $k = lower($nick);
-    $fails = @json_decode((string)@file_get_contents($failFile), true); if (!is_array($fails)) $fails = [];
-    $f = $fails[$k] ?? null; $t = nowMs();
     $deny2 = ['role' => $ADMIN_PIN === '' ? 'admin' : $fallback, 'me' => null, 'failed' => true];
-    if ($f && $f['n'] >= $MAXF && $t - $f['t'] < $LOCK) {
-        $AUTH = $deny2 + ['locked' => true];
-    } else {
+    $found = authTx(function (&$f, $t) use ($k, $code, $ip, $regFile, $MAXF) {
+        $kn = 'joueur:' . $k; $ki = 'joueur@' . $ip;
+        if ((int)($f[$kn]['n'] ?? 0) >= $MAXF || (int)($f[$ki]['n'] ?? 0) >= 30) return 'locked';
         $found = null;
         foreach (readJson($regFile, ['version' => 0, 'players' => []])['players'] as $p) {
             if (($p['nick'] ?? '') !== '' && lower($p['nick']) === $k) { $found = $p; break; }
         }
-        $ok = $found && ((!empty($found['pin']) && hash_equals((string)$found['pin'], trim($code)))
-            || (!empty($found['hash']) && hash_equals($found['hash'], codeHash($found['salt'] ?? '', $code))));
-        if ($ok) {
-            $AUTH = ['role' => 'player', 'me' => $found, 'failed' => false];
-            if ($f) { unset($fails[$k]); @file_put_contents($failFile, json_encode($fails), LOCK_EX); }
-        } else {
-            if ($found) { $fails[$k] = ['n' => (($f && $t - $f['t'] < $LOCK) ? $f['n'] : 0) + 1, 't' => $t]; @file_put_contents($failFile, json_encode($fails), LOCK_EX); }
-            $AUTH = $deny2;
-        }
+        if ($found && checkCode($found, $code)) { unset($f[$kn]); return $found; }
+        failHit($f, $found ? [$kn, $ki] : [$ki], $t);
+        return 'bad';
+    });
+    if (is_array($found)) {
+        $AUTH = ['role' => 'player', 'me' => $found, 'failed' => false];
+        /* ancienne empreinte : remplacée par la nouvelle, sans rien demander au joueur */
+        if (empty($found['h2'])) locked($regFile, ['version' => 0, 'players' => []], function ($r) use ($found, $code) {
+            foreach ($r['players'] as &$p) if ($p['id'] === $found['id'] && empty($p['h2'])) { $temp = !empty($p['temp']); setCode($p, $code, $temp); }
+            unset($p);
+            return $r;
+        });
+    } else {
+        $AUTH = $deny2 + ($found === 'locked' ? ['locked' => 'joueur'] : []);
     }
 } elseif ($ADMIN_PIN === '') {
     $AUTH = ['role' => 'admin', 'me' => null, 'failed' => false];
 } else {
-    $AUTH = ['role' => $fallback, 'me' => null, 'failed' => $pin !== ''];
+    $AUTH = ['role' => $fallback, 'me' => null, 'failed' => false];
 }
 $admin = $AUTH['role'] === 'admin';
 $player = $AUTH['role'] === 'player';
@@ -358,6 +563,34 @@ if ($method === 'POST') {
 $action = (string)($_GET['action'] ?? '');
 
 try {
+/* ---------- code provisoire : tant que le joueur n'a pas choisi son code, il ne peut rien faire d'autre ---------- */
+if ($player && !empty($AUTH['me']['temp']) && !isset($_GET['me']) && !(isset($_GET['push']) && $action === 'delete'))
+    out(403, ['error' => 'Choisissez d\'abord votre code personnel.', 'mustChange' => true]);
+
+/* ---------- mon compte (joueur) : changer de code, télécharger mes données ---------- */
+if (isset($_GET['me'])) {
+    if (!$player) out(401, ['error' => 'connexion']);
+    $rid = $AUTH['me']['id'];
+    if ($method === 'POST' && $action === 'code') {
+        $new = trim((string)($body['code'] ?? ''));
+        $e = weakCode($new);
+        if ($e !== '') out(400, ['error' => $e]);
+        if (checkCode($AUTH['me'], $new)) out(400, ['error' => 'Choisissez un code différent du code actuel.']);
+        locked($regFile, ['version' => 0, 'players' => []], function ($r) use ($rid, $new) {
+            $hit = false;
+            foreach ($r['players'] as &$p) if ($p['id'] === $rid) { setCode($p, $new, false); $hit = true; }
+            unset($p);
+            if (!$hit) throw new Reply(404, ['error' => 'Joueur introuvable dans le référentiel.']);
+            $r['version']++;
+            return $r;
+        });
+        unset($AUTH['me']['temp']);
+        out(200, ['ok' => true]);
+    }
+    if ($method === 'GET') out(200, ['export' => myData($AUTH['me'])]);
+    out(400, ['error' => 'Action inconnue.']);
+}
+
 /* ---------- notifications push : abonnement de l'appareil ---------- */
 if (isset($_GET['push'])) pushRoute($method, $action, $body);
 
@@ -368,6 +601,8 @@ if (isset($_GET['photo'])) {
     if (!$admin && !($player && $AUTH['me']['id'] === $rid)) $deny();
     $img = null;
     if ($action !== 'delete') {
+        /* RGPD : une photo n'est publiée qu'avec l'accord de la personne (ou de ses parents si elle a moins de 15 ans) */
+        if (empty($body['consent'])) out(400, ['error' => 'Cochez la case d\'accord pour la photo.']);
         $b64 = (string)($body['img'] ?? '');
         $b64 = preg_replace('/^data:image\/jpeg;base64,/', '', $b64);
         $img = base64_decode($b64, true);
@@ -385,12 +620,13 @@ if (isset($_GET['photo'])) {
     $key = $img === null ? '' : bin2hex(random_bytes(6));
     if ($img !== null && @file_put_contents(photoFile($rid, $key), $img, LOCK_EX) === false) out(500, ['error' => 'Enregistrement de la photo impossible']);
     $old = '';
-    $r = locked($regFile, ['version' => 0, 'players' => []], function ($r) use ($rid, $key, &$old) {
+    $by = $admin ? 'organisateur' : 'joueur';
+    $r = locked($regFile, ['version' => 0, 'players' => []], function ($r) use ($rid, $key, &$old, $by) {
         $i = null;
         foreach ($r['players'] as $n => $p) if ($p['id'] === $rid) $i = $n;
         if ($i === null) throw new Reply(404, ['error' => 'Joueur introuvable dans le référentiel.']);
         $old = (string)($r['players'][$i]['photo'] ?? '');
-        if ($key === '') unset($r['players'][$i]['photo']); else $r['players'][$i]['photo'] = $key;
+        if ($key === '') unset($r['players'][$i]['photo'], $r['players'][$i]['photoOk']); else { $r['players'][$i]['photo'] = $key; $r['players'][$i]['photoOk'] = ['at' => nowMs(), 'by' => $by]; }
         $r['version']++;
         return $r;
     });
@@ -432,17 +668,18 @@ if (isset($_GET['reg'])) {
             if ($i === null) throw new Reply(404, ['error' => 'joueur']);
             if ($action === 'code') {
                 if (($r['players'][$i]['nick'] ?? '') === '') throw new Reply(400, ['error' => 'Un pseudo est nécessaire pour se connecter.']);
-                $newCode = str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT);
-                $r['players'][$i]['pin'] = $newCode;
-                unset($r['players'][$i]['salt'], $r['players'][$i]['hash']);
-            } else { unset($r['players'][$i]['pin'], $r['players'][$i]['salt'], $r['players'][$i]['hash']); }
+                /* code provisoire : montré une seule fois à l'organisateur, le joueur le remplace à sa connexion */
+                $newCode = tempCode();
+                setCode($r['players'][$i], $newCode, true);
+            } else { unset($r['players'][$i]['pin'], $r['players'][$i]['salt'], $r['players'][$i]['hash'], $r['players'][$i]['h2'], $r['players'][$i]['temp']); }
             $r['version']++;
             return $r;
         });
         out(200, ['version' => $r['version'], 'code' => $newCode, 'players' => sanitizeReg($r['players'], true)]);
     }
     if (!isset($body['players']) || !is_array($body['players'])) out(400, ['error' => 'données']);
-    $r = locked($regFile, $def, function ($r) use ($body) {
+    $codes = []; $gone = [];
+    $r = locked($regFile, $def, function ($r) use ($body, &$codes, &$gone) {
         if ((int)($body['base'] ?? -1) !== (int)$r['version']) throw new Reply(409, ['version' => $r['version'], 'players' => sanitizeReg($r['players'], true)]);
         $old = []; foreach ($r['players'] as $p) $old[$p['id']] = $p;
         $seen = []; $nicks = []; $outp = [];
@@ -454,22 +691,22 @@ if (isset($_GET['reg'])) {
             $mail = trim((string)($p['email'] ?? ''));
             if ($mail !== '' && !okMail($mail)) throw new Reply(400, ['error' => 'Adresse e-mail invalide : ' . clip($mail, 60)]);
             if ($mail !== '') $o['email'] = $mail;
-            $pin = isset($p['pin']) ? (string)$p['pin'] : null;
-            if ($pin !== null && $pin !== '' && !preg_match('/^\d{4}$/', $pin)) throw new Reply(400, ['error' => 'Le code PIN doit faire 4 chiffres.']);
-            if ($pin !== null && $pin !== '') $o['pin'] = $pin;
             if ($o['first'] === '' && $o['last'] === '' && $o['nick'] === '') throw new Reply(400, ['error' => 'joueur sans nom']);
             if ($o['nick'] !== '') { $k = lower($o['nick']); if (isset($nicks[$k])) throw new Reply(400, ['error' => 'Pseudo en double : ' . $o['nick']]); $nicks[$k] = 1; }
             $prev = $old[$id] ?? null;
-            if (empty($o['pin']) && $pin === null && $prev && !empty($prev['pin'])) $o['pin'] = $prev['pin'];
-            if (empty($o['pin']) && $prev && !empty($prev['hash']) && $o['nick'] !== '' && lower($prev['nick'] ?? '') === lower($o['nick'])) { $o['salt'] = $prev['salt']; $o['hash'] = $prev['hash']; }
-            if ($prev && !empty($prev['photo'])) $o['photo'] = $prev['photo']; /* la photo s'envoie à part (?photo=) */
+            /* le code ne transite jamais par ici : on garde l'empreinte existante, ou on crée un code provisoire si demandé (newCode) */
+            if ($prev) foreach (['salt', 'h2', 'temp', 'hash'] as $kk) if (isset($prev[$kk])) $o[$kk] = $prev[$kk];
+            if (!empty($p['newCode']) && $o['nick'] !== '') { $c = tempCode(); setCode($o, $c, true); $codes[$id] = $c; }
+            if ($prev && !empty($prev['photo'])) { $o['photo'] = $prev['photo']; if (isset($prev['photoOk'])) $o['photoOk'] = $prev['photoOk']; } /* la photo s'envoie à part (?photo=) */
             $outp[] = $o;
         }
         /* joueur retiré du référentiel : sa photo est supprimée */
-        foreach ($old as $oid => $p) if (!isset($seen[$oid]) && !empty($p['photo']) && validKey($p['photo'])) @unlink(photoFile($oid, $p['photo']));
+        foreach ($old as $oid => $p) if (!isset($seen[$oid])) { $gone[$oid] = lower($p['nick'] ?? ''); if (!empty($p['photo']) && validKey($p['photo'])) @unlink(photoFile($oid, $p['photo'])); }
         return ['version' => $r['version'] + 1, 'players' => $outp];
     });
-    out(200, ['version' => $r['version'], 'players' => sanitizeReg($r['players'], true)]);
+    /* joueur retiré : on efface aussi ses abonnements aux notifications et son nom dans les tournois (droit à l'effacement) */
+    if ($gone) forgetPlayers($gone);
+    out(200, ['version' => $r['version'], 'players' => sanitizeReg($r['players'], true)] + ($codes ? ['codes' => $codes] : []));
 }
 
 /* ---------- liste ---------- */

@@ -25,6 +25,9 @@ Installation
 Code organisateur et lecture publique (config.php)
   $ADMIN_PIN = '4821';     code de l'organisateur (obligatoire pour activer les comptes joueurs)
   $PUBLIC_READ = false;    true = les spectateurs voient tous les tournois sans se connecter
+  $EDITEUR = '...';        éditeur du site (mentions légales), $CONTACT = '...' e-mail pour les demandes RGPD
+  Choisissez un code organisateur long (8 caractères ou plus) : après 5 essais ratés depuis une même
+  connexion, ou 50 au total, la connexion organisateur est bloquée 15 minutes.
 Menu
   En haut : Tournois (liste, création, import), Joueurs (référentiel, organisateur) et Hall of Fame.
   Dans un tournoi ouvert : Tours (tour en cours, chrono, tours précédents), Classement (+ exports),
@@ -50,25 +53,37 @@ Sans connexion internet (gymnase sans réseau)
 Référentiel des joueurs et rôles
   Rôle organisateur (administrateur) : bouton « Se connecter » > Organisateur > code organisateur.
     Gère le référentiel, les tournois, les tours, les scores et les codes des joueurs.
-  Rôle joueur : bouton « Se connecter » > Joueur > pseudo + code PIN à 4 chiffres.
+  Rôle joueur : bouton « Se connecter » > Joueur > pseudo + code personnel.
     Ne voit que les tournois où il est inscrit et ne peut saisir que le score de son propre match
     (le serveur le vérifie). Le classement indique sa ligne « (vous) ».
   Référentiel (onglet Tournois > « Référentiel des joueurs ») : prénom, nom, genre, catégorie, pseudo.
-    Ajout un par un ou import d'une liste copiée depuis Excel (Prénom;Nom;Genre;Catégorie;Pseudo;PIN).
+    Ajout un par un ou import d'une liste copiée depuis Excel (Prénom;Nom;Genre;Catégorie;Pseudo;Code;E-mail,
+    la colonne Code est ignorée).
     Les pseudos sont enregistrés en minuscules et affichés dans les tournois avec une majuscule
-    (« evam » -> « Evam »). Le code PIN (4 chiffres) est visible et modifiable par l'organisateur
-    (« Modifier » > Code PIN, bouton « Générer ») ; il est créé automatiquement s'il est laissé vide.
-    « Copier l'accès » prépare un message (adresse, pseudo, PIN) à envoyer au joueur.
-    Sécurité : après 8 essais ratés, le pseudo est bloqué 15 minutes.
+    (« evam » -> « Evam »).
+    Codes : à l'enregistrement d'une fiche, le serveur crée un code provisoire à 6 chiffres, affiché
+    une seule fois à l'organisateur (bouton « Copier » pour l'envoyer par SMS ou e-mail). À sa première
+    connexion, le joueur doit choisir son propre code (6 caractères ou plus) ; il peut le changer
+    ensuite dans « Mon profil ». En cas d'oubli : bouton « Nouveau code » dans le référentiel.
+    Personne, pas même l'organisateur, ne peut lire un code : seule une empreinte est enregistrée.
+    Sécurité : après 8 essais ratés sur un pseudo (ou 30 depuis une même connexion), blocage 15 minutes.
   Inscriptions : onglet Inscrits > « Ajouter depuis le référentiel » (recherche, filtres genre et
     catégorie, « Ajouter tous les résultats »). Un invité hors référentiel reste possible ;
     « Créer la fiche » le rattache au référentiel.
-  Les PIN sont enregistrés dans data/joueurs.json (dossier protégé, jamais servi au navigateur).
+  Les empreintes des codes sont dans data/joueurs.json, la clé secrète qui va avec dans data/secret.json
+  (dossier protégé, jamais servi au navigateur, jamais écrasé par le déploiement).
+  Les anciens codes PIN à 4 chiffres restent valables une fois, puis le joueur doit choisir son code.
   Photo de profil : menu Joueurs > Modifier > « Choisir une photo » (organisateur), ou bouton
   « Ma photo » en haut de l'écran pour le joueur connecté. La photo est recadrée en carré et réduite
   dans le navigateur (320 px, JPEG) ; elle s'affiche en vignette dans les inscrits, les terrains,
-  le classement et les défis.
-  Les anciens codes à 6 caractères restent valides tant qu'aucun PIN n'est défini.
+  le classement et les défis. Une case d'accord doit être cochée avant d'envoyer une photo.
+
+RGPD
+  Page « Confidentialité et mentions légales » (lien en bas de page) : renseignez $EDITEUR et $CONTACT.
+  Supprimer un joueur du référentiel efface sa fiche, sa photo et ses notifications ; dans les tournois
+  son nom devient « Ancien joueur ». Le joueur peut télécharger ses données (« Mon profil »).
+  Ménage automatique une fois par jour : corbeille de plus de 30 jours, notifications et photos orphelines.
+  Les polices sont hébergées sur le site (dossier fonts/) : rien n'est demandé à Google.
 
   IMPORTANT : sans code organisateur, tout le monde est administrateur. Définissez-le avant la mise
   en ligne. Par défaut, il faut se connecter pour voir les tournois ; pour laisser les spectateurs
