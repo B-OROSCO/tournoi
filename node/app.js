@@ -186,6 +186,16 @@ function defiErr(d, a, b) {
 }
 /* score d'un défi set par set : 1, 3 ou 5 sets, le gagnant d'un set marque au moins defiPoints (21 par défaut) */
 function defiSets(raw, d) {
+  /* ou match en temps limité (defiMode 'duree', defiMin minutes, 15 par défaut) : un seul score, le plus de points à la fin gagne */
+  if (d.settings && d.settings.defiMode === 'duree') {
+    let M = Math.floor(Number(d.settings.defiMin)); M = M >= 1 ? Math.min(90, M) : 15;
+    const v = n => (n === null || n === '' || n === undefined || isNaN(Number(n))) ? null : Math.max(0, Math.min(999, Math.round(Number(n))));
+    const r = Array.isArray(raw) && Array.isArray(raw[0]) ? raw[0] : [], x = v(r[0]), y = v(r[1]);
+    if (x === null && y === null) return 'Saisissez le score du match.';
+    if (x === null || y === null) return 'Saisissez les deux scores.';
+    if (x === y) return 'Égalité : il faut un vainqueur (jouez un point décisif).';
+    return { sets: null, min: M, sa: x, sb: y };
+  }
   let N = Number(d.settings && d.settings.defiSets); if (![1, 3, 5].includes(N)) N = 3;
   let P = Math.floor(Number(d.settings && d.settings.defiPoints)); P = P >= 1 ? Math.min(99, P) : 21;
   const need = (N >> 1) + 1, sets = []; let wa = 0, wb = 0;
@@ -474,7 +484,8 @@ function api(req, res, url) {
           const c = defiSets(j.sets, d);
           if (typeof c === 'string') return fail(400, c);
           const sa = c.sa, sb = c.sb, L = d.ladder, ra = L.indexOf(x.a), rb = L.indexOf(x.b);
-          Object.assign(x, { sets: c.sets, sa, sb, done: true, doneAt: t, ra: ra + 1, rb: rb + 1, up: sa > sb && ra >= 0 && rb >= 0 && ra > rb });
+          if (!c.sets) delete x.sets;
+          Object.assign(x, { ...(c.sets ? { sets: c.sets } : { min: c.min }), sa, sb, done: true, doneAt: t, ra: ra + 1, rb: rb + 1, up: sa > sb && ra >= 0 && rb >= 0 && ra > rb });
           if (player) x.vby = a.me.nick;
           if (x.up) { L.splice(ra, 1); L.splice(rb, 0, x.a); }
         } else return fail(400, 'Action inconnue.');
