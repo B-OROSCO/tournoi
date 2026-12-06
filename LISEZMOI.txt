@@ -4,13 +4,15 @@ TOURNOI DE BADMINTON — VERSION PHP (hébergement LWS mutualisé, formule domai
 Contenu
   index.html            la page (téléphone et ordinateur)
   api.php, api-core.php l'API du serveur (les deux fichiers sont nécessaires)
+  push.php              l'envoi des notifications push
   config.php            code organisateur (facultatif)
   data/                 les tournois y sont enregistrés (un fichier par tournoi dans data/tournois/),
                         inaccessible depuis le web ; un tournoi supprimé va dans data/corbeille/
                         ; les photos de profil des joueurs vont dans data/photos/
   .htaccess             réglages Apache (protection de config.php)
-  manifest.webmanifest, icon.svg   pour « Ajouter à l'écran d'accueil »
-  sw.js                 garde la page disponible sans internet
+  manifest.webmanifest, icon.svg, icon-192.png, icon-512.png, apple-touch-icon.png
+                        pour « Ajouter à l'écran d'accueil »
+  sw.js                 garde la page disponible sans internet et affiche les notifications
 
 Installation
   1. Dans le panneau LWS, ouvrez le Gestionnaire de fichiers (ou connectez-vous en FTP).
@@ -85,7 +87,7 @@ Gymnases
   aucun contrôle. L'e-mail d'avis de défi indique le lieu.
 
 Mise à jour
-  Remplacez index.html, api.php, api-core.php et sw.js, sans écraser le dossier data/ (il contient les tournois
+  Remplacez index.html, api.php, api-core.php, push.php, sw.js, le manifeste et les icônes, sans écraser le dossier data/ (il contient les tournois
   et le référentiel). Ajoutez la ligne $PUBLIC_READ dans votre config.php si elle manque.
 
 Tournois en simple
@@ -111,6 +113,25 @@ Exports en fichier
 
 Sauvegarde
   Onglet Historique > « Copier la sauvegarde », ou téléchargez le dossier data/ en FTP.
+
+Notifications push (défis)
+  Un joueur connecté peut recevoir une notification sur son téléphone, comme un SMS, même
+  appli fermée : quand un joueur le défie, et quand son adversaire choisit le créneau. En plus de
+  l'e-mail et de l'avis dans l'appli. Gratuit : le serveur envoie lui-même les notifications
+  (norme Web Push, clés VAPID), sans service payant ni compte à créer.
+  Activation par le joueur : bouton « Mon profil » > Notifications > « Activer les notifications »
+  (ou le bandeau « Activer » en haut des défis), puis accepter la demande du téléphone.
+  « Envoyer un essai » vérifie que tout marche. À la déconnexion, l'appareil est désabonné.
+  - Android : Chrome suffit, appli installée ou non.
+  - iPhone / iPad : iOS 16.4 ou plus récent, et l'appli doit être ajoutée à l'écran d'accueil
+    depuis Safari (Partager > Sur l'écran d'accueil), puis ouverte depuis son icône.
+  - Ordinateur : Chrome, Edge, Firefox ou Safari.
+  Le site doit être en https (c'est le cas chez LWS avec le certificat SSL).
+  Les clés du site sont créées toutes seules au premier usage dans data/push-vapid.json et
+  les abonnements sont dans data/push.json (jamais écrasés par le déploiement). Ne supprimez
+  pas les clés : les joueurs devraient tout réactiver.
+  Diagnostic : api.php?diag=1 indique si l'hébergement peut envoyer les notifications
+  (extension openssl ; PHP 7.3 ou plus pour le texte du message).
 
 Plusieurs tournois
   Onglet « Tournois » : créer (en reprenant éventuellement les inscrits et les règles d'un autre),

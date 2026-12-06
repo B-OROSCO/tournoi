@@ -25,6 +25,10 @@ if (isset($_GET['diag'])) {
     $c['Extension json'] = array(function_exists('json_encode'), '');
     $c['Extension mbstring (facultative)'] = array(true, extension_loaded('mbstring') ? 'présente' : 'absente, remplacée');
     $c['Fichier api-core.php présent'] = array(is_file($dir . '/api-core.php'), '');
+    $c['Fichier push.php présent'] = array(is_file($dir . '/push.php'), '');
+    $okSsl = function_exists('openssl_pkey_new') && defined('OPENSSL_KEYTYPE_EC');
+    $okNet = function_exists('curl_init') || ini_get('allow_url_fopen');
+    $c['Notifications push (facultatives)'] = array(true, !$okSsl ? 'impossibles : extension openssl absente' : (!$okNet ? 'impossibles : ni curl ni allow_url_fopen' : (function_exists('openssl_pkey_derive') ? 'possibles, avec le texte du message' : 'possibles, sans texte (PHP 7.3 ou plus pour le texte)')));
     $c['Fichier config.php présent'] = array(is_file($dir . '/config.php'), '');
     $c['Dossier data accessible en écriture'] = array(badminton_writable($dir . '/data'), $dir . '/data');
     $c['Dossier data/tournois accessible en écriture'] = array(badminton_writable($dir . '/data/tournois'), '');

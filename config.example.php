@@ -17,3 +17,12 @@ $PUBLIC_READ = false;
  * Laissée vide : noreply@<votre domaine>. Chez LWS, utilisez une adresse de votre propre domaine.
  */
 $MAIL_FROM = '';
+
+/*
+ * Notifications push (facultatif) : rien à faire, les clés VAPID sont créées automatiquement
+ * dans data/push-vapid.json. Pour imposer vos propres clés (par exemple générées sur un autre
+ * serveur), renseignez les deux lignes ci-dessous (format base64url des générateurs Web Push).
+ * Changer de clés oblige chaque joueur à réactiver les notifications.
+ */
+$VAPID_PUBLIC = '';
+$VAPID_PRIVATE = '';
