@@ -139,6 +139,8 @@ function defiSets(raw, d) {
 }
 const okMail = m => m.length <= 120 && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(m);
 /* Les e-mails d'avis de défi ne sont envoyés que par la version PHP (fonction mail() de l'hébergement). */
+/* créneaux proposés : 1 à 3 dates (ms), dans les 90 jours, à la minute */
+const defiSlots = (raw, now) => [...new Set((Array.isArray(raw) ? raw : []).map(Number).filter(v => Number.isFinite(v)).map(v => Math.round(v / 60000) * 60000).filter(v => v > now - 3600e3 && v < now + 90 * 864e5))].sort((x, y) => x - y).slice(0, 3);
 function sanitizeReg(players, withCode) {
   return players.map(p => {
     const o = { id: p.id, first: p.first, last: p.last, nick: p.nick, gender: p.gender, category: p.category, email: p.email || '' };
@@ -311,11 +313,18 @@ function api(req, res, url) {
         const ca = String(j.a || ''), cb = String(j.b || '');
         if (player && !mine.includes(ca)) return fail(403, 'Vous ne pouvez lancer un défi que pour vous-même.');
         const e = defiErr(d, ca, cb); if (e) return fail(409, e);
-        d.defis.push({ id: crypto.randomBytes(5).toString('hex').slice(0, 9), a: ca, b: cb, sa: null, sb: null, at: t, done: false, by: player ? a.me.nick : '' });
+        const sl = defiSlots(j.slots, t);
+        if (player && !sl.length) return fail(400, 'Proposez au moins un créneau.');
+        d.defis.push({ id: crypto.randomBytes(5).toString('hex').slice(0, 9), a: ca, b: cb, sa: null, sb: null, at: t, done: false, by: player ? a.me.nick : '', slots: sl, slot: null });
       } else {
         const x = d.defis.find(z => z.id === j.d && !z.done);
         if (!x) return fail(409, 'Ce défi n\'existe plus.');
-        if (j.op === 'cancel') {
+        if (j.op === 'slot') {
+          if (player && !mine.includes(x.b)) return fail(403, 'Seul le joueur défié choisit le créneau.');
+          const ts = Number(j.t);
+          if (!(x.slots || []).includes(ts)) return fail(400, 'Ce créneau n\'est pas proposé.');
+          x.slot = ts; x.slotAt = t;
+        } else if (j.op === 'cancel') {
           if (player && !mine.includes(x.a)) return fail(403, 'Seul le joueur qui a lancé le défi peut l\'annuler.');
           d.defis = d.defis.filter(z => z !== x);
         } else if (j.op === 'result') {
