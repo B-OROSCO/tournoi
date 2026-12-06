@@ -91,6 +91,10 @@ Gymnases
   Défis : les créneaux proposés doivent tomber pendant une plage d'ouverture du gymnase (heure de
   Paris). La page signale un créneau hors horaires et le serveur le refuse. Sans plage renseignée,
   aucun contrôle.
+  Au lancement d'un défi, le challenger (ou l'organisateur) choisit le gymnase (par défaut celui du
+  tournoi), puis chaque créneau parmi les jours et heures d'ouverture de ce gymnase (départs toutes
+  les 30 minutes, 60 jours à l'avance) : plus de saisie libre hors horaires. Le gymnase choisi
+  s'affiche sur la carte du défi et dans l'avis au joueur défié.
 
 Mise à jour
   Remplacez app.js et public/ (dont sw.js), sans toucher au dossier data/ (tournois et référentiel),
