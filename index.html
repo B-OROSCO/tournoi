@@ -230,6 +230,34 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 .dslotin .bad-t{color:var(--bad);font-size:13px;font-weight:500}
 .dpick{display:flex;gap:6px}.dpick select{flex:3 1 0;min-width:0;width:auto}.dpick .dslot{flex:2 1 0}
 .dgym{display:grid;gap:4px;font-weight:600;margin-top:12px}.dgym select{width:100%}
+/* défis : étapes, aperçu du score, choix de l'adversaire */
+.court.defi{display:flex;flex-direction:column}.court.defi .side{flex:1 0 auto}.court.defi .net{height:6px;flex:none}
+.dstep{display:flex;gap:6px;margin:0;padding:8px 12px 0;list-style:none;counter-reset:s;font-size:13px;font-weight:600}
+.dstep li{flex:1 1 0;min-width:0;counter-increment:s;padding:2px 0 6px;border-bottom:4px solid rgba(255,255,255,.25);color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dstep li::before{content:counter(s) ". "}
+.dstep li.ok{border-color:rgba(255,255,255,.85);color:#fff}.dstep li.ok::before{content:"✓ "}
+.dstep li.on{border-color:var(--acc);color:var(--acc)}
+.court .dmeta{padding:6px 12px 8px;font-size:14px;color:#d7ecdf;border-bottom:2px solid rgba(255,255,255,.6)}
+.court .dwarn{display:block;margin-top:4px;color:var(--acc);font-weight:600}
+.court .dprev{padding:8px 12px;font-size:14px;border-top:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.15);color:#d7ecdf}
+.court .dprev.ok{color:var(--acc);font-weight:600}
+.court .dsl button:disabled{opacity:.5}
+.dgh{grid-column:1/-1;margin:6px 0 -6px}
+.dme{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.dme-rk{display:grid;place-items:center;align-content:center;min-width:64px;height:64px;border-radius:14px;background:var(--court);color:#fff;font:800 30px/1 "Barlow Condensed",sans-serif}
+.dme-rk small{font:600 12px/1.2 Barlow,sans-serif;opacity:.85}
+.dalert{margin:0 0 12px}
+.dtgt{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px;margin-top:10px}
+.dtc{display:flex;align-items:center;gap:10px;text-align:left;min-height:64px;padding:10px 14px;border-color:var(--bd)}
+.dtc:hover,.dtc:focus-visible{border-color:var(--court);background:light-dark(#e3f1e8,#14301f)}
+.dtn{flex:1;min-width:0;display:grid}.dtn small{color:var(--mute);font-weight:500;font-size:13px}
+.dtc .go{color:var(--court);font-weight:700;white-space:nowrap}
+:root[data-theme=dark] .dtc .go{color:#5fe39a}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .dtc .go{color:#5fe39a}}
+.dform{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:16px;counter-reset:f}
+.dform>li{counter-increment:f;padding-left:40px;position:relative}
+.dform>li::before{content:counter(f);position:absolute;left:0;top:-2px;width:28px;height:28px;border-radius:50%;background:var(--court);color:#fff;display:grid;place-items:center;font-weight:700}
+.dform.one>li{padding-left:0}.dform.one>li::before{display:none}
+.dform .dgym{margin-top:6px}.dform .dgym>span{display:none}
 /* téléphone */
 @media(max-width:700px){
   h2{font-size:26px}
@@ -264,6 +292,9 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   .hist .r{grid-template-columns:minmax(0,1fr) 64px;row-gap:4px}
   .hist .r .vs{display:none}.hist .r .b{text-align:left}
   .toast{bottom:calc(84px + var(--sb))}
+  .dgo button{flex:1 1 100%;min-height:52px}
+  .court .dact button{flex:1 1 auto;min-height:48px}
+  .court .dsl .dtg button{flex:1 1 100%;min-height:44px}
 }
 </style>
 </head>
@@ -379,7 +410,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   </div>
   <div class="scroll"><table id="rank"></table></div>
   <div class="bar edit defionly" style="margin-top:12px"><button class="ghost" id="dShuffle">Mélanger le classement au hasard</button></div>
-  <p class="note defionly">Classement par défis : chaque inscrit peut défier un joueur classé jusqu'à <span class="dRangeTxt">3</span> rangs au-dessus de lui. S'il gagne, il prend sa place et les joueurs entre les deux reculent d'un rang ; s'il perd, rien ne change. Un joueur ne peut avoir qu'un défi en cours à la fois. Les nouveaux inscrits arrivent en bas du classement.</p>
+  <p class="note defionly">Classement par défis : chaque inscrit peut défier un joueur classé jusqu'à <span class="dRangeTxt">3</span> rangs au-dessus de lui. S'il gagne, il prend sa place et les joueurs entre les deux reculent d'un rang ; s'il perd, rien ne change. Un joueur peut recevoir plusieurs défis en même temps, mais n'en lance qu'un à la fois. Les défis comptent dans l'ordre où leur score est validé : si le challenger est déjà passé devant entre-temps, sa victoire ne change plus le classement. Les nouveaux inscrits arrivent en bas du classement.</p>
   <p class="note nodefi">Chaque joueur marque les points de son côté du filet (ceux de sa paire en double), plus la prime s'il gagne (la moitié en cas d'égalité). Égalité au classement : départagée par victoires, puis par différence de points.</p>
   <div class="card defionly" id="dChartCard" style="margin-top:28px">
     <h3>Évolution du classement</h3>
@@ -882,7 +913,13 @@ function ladder(T){T=T||S;const ids=T.players.map(p=>p.id);
   const l=(Array.isArray(T.ladder)?T.ladder:[]).filter((x,i,a)=>ids.includes(x)&&a.indexOf(x)===i);
   ids.forEach(x=>{if(!l.includes(x))l.push(x)});return l}
 const openDefis=T=>{T=T||S;return T&&Array.isArray(T.defis)?T.defis.filter(d=>!d.done):[]};
-const busy=(T,id)=>openDefis(T).some(d=>d.a===id||d.b===id);
+/* un joueur peut recevoir plusieurs défis à la fois, mais n'en lance qu'un à la fois, et deux joueurs n'ont qu'un défi en cours entre eux */
+const launched=(T,id)=>openDefis(T).some(d=>d.a===id);
+const pairOpen=(T,a,b)=>openDefis(T).some(d=>(d.a===a&&d.b===b)||(d.a===b&&d.b===a));
+const received=(T,id)=>openDefis(T).filter(d=>d.b===id);
+/* créneau déjà retenu par l'un des deux joueurs pour un autre de leurs défis en cours */
+const slotTaken=(T,d,t)=>openDefis(T).some(x=>x.id!==d.id&&[x.a,x.b].some(id=>id===d.a||id===d.b)&&+x.slot===+t);
+const defiTag=id=>{const r=received(S,id).length,l=launched(S,id);return [l?'défi lancé':'',r?r+' défi'+(r>1?'s':'')+' reçu'+(r>1?'s':''):''].filter(Boolean).join(', ')};
 const ord=n=>n===1?'1re':n+'e';/* place */
 const rkTxt=n=>n===1?'1er':n+'e';/* rang */
 function defiErr(T,a,b){
@@ -891,7 +928,8 @@ function defiErr(T,a,b){
   if(!pa.active||!pb.active)return 'Un des deux joueurs est absent.';
   if(rb>=ra)return 'On ne peut défier qu\'un joueur mieux classé.';
   if(ra-rb>n)return 'On peut défier au plus '+n+' rang'+(n>1?'s':'')+' au-dessus.';
-  if(busy(T,a)||busy(T,b))return 'Un des deux joueurs a déjà un défi en cours.';
+  if(pairOpen(T,a,b))return 'Ces deux joueurs ont déjà un défi en cours l\'un contre l\'autre.';
+  if(launched(T,a))return 'Ce joueur a déjà lancé un défi : il doit le jouer (ou l\'annuler) avant d\'en lancer un autre.';
   return '';
 }
 const defiTargets=(T,a)=>ladder(T).filter(b=>!defiErr(T,a,b));
@@ -922,7 +960,7 @@ function applyDefi(T,op,b,by){
     T.defis.push({id:uid(),a:b.a,b:b.b,sa:null,sb:null,at:now(),done:false,by:by||'',slots:sl,slot:null,...(gid?{gym:gid}:{})});return ''}
   const d=T.defis.find(x=>x.id===b.d&&!x.done);if(!d)return 'Ce défi n\'existe plus.';
   if(op==='cancel'){T.defis=T.defis.filter(x=>x!==d);return ''}
-  if(op==='slot'){const t=+b.t;if(!(d.slots||[]).includes(t))return 'Ce créneau n\'est pas proposé.';d.slot=t;d.slotAt=now();return ''}
+  if(op==='slot'){const t=+b.t;if(!(d.slots||[]).includes(t))return 'Ce créneau n\'est pas proposé.';if(slotTaken(T,d,t))return 'Un des deux joueurs joue déjà un autre défi à cette heure-là : choisissez un autre créneau.';d.slot=t;d.slotAt=now();return ''}
   if(op==='result'){
     const c=checkSets(T,b.sets);if(c.err)return c.err;
     const sa=c.sa,sb=c.sb,L=T.ladder,ra=L.indexOf(d.a),rb=L.indexOf(d.b);
@@ -966,7 +1004,7 @@ function defiToast(op,b){
   if(op==='cancel')return toast('Défi annulé.');
   if(op==='slot')return toast('Créneau choisi : '+fmtSlot(+b.t)+'.');
   const d=S.defis.find(x=>x.id===b.d);if(!d)return;
-  toast((d.up?`${name(d.a)} gagne et prend la ${ord(d.rb)} place !`:d.sa>d.sb?`${name(d.a)} gagne.`:`${name(d.b)} gagne et garde sa place.`)+setsTxt(d));
+  toast((d.up?`${name(d.a)} gagne et prend la ${ord(d.rb)} place !`:d.sa>d.sb?`${name(d.a)} gagne${d.ra<d.rb?' (déjà devant au classement : rien ne change)':''}.`:`${name(d.b)} gagne et garde sa place.`)+setsTxt(d));
 }
 /* organisateur (ou tournoi géré sur cet appareil) : modifié ici puis enregistré ; joueur : demandé au serveur */
 async function defiOp(op,b){
@@ -989,40 +1027,62 @@ function renderDefis(){
   if(!isDefi())return;
   if(API&&!gymsLoaded&&!renderDefis.gl){renderDefis.gl=1;loadGyms().then(()=>{if(gymsLoaded)renderDefis()})}
   const L=ladder(),ed=ED(),mineIds=myIds(),me1=myLadderId(),lk=lockedElsewhere(),rk=id=>L.indexOf(id)+1,od=openDefis();
-  $('#dInfo').textContent=ed?'Choisissez le joueur qui lance le défi et celui qu\'il défie. Le score est ensuite saisi par l\'organisateur ou par l\'un des deux joueurs.':
-    isPlayer()?'Lancez un défi contre un joueur mieux classé. Après le match, l\'un des deux joueurs saisit le score et valide.':'';
+  $('#dInfo').textContent=ed?'Choisissez le joueur qui lance le défi et celui qu\'il défie (un joueur peut recevoir plusieurs défis). Le score est ensuite saisi par l\'organisateur ou par l\'un des deux joueurs.':
+    isPlayer()?'Défiez un joueur mieux classé, il choisit le créneau, puis l\'un de vous deux saisit le score après le match.':'';
   let h='';
   if(ed){
     const chal=L.filter(id=>defiTargets(S,id).length);
     const a=chal.includes(renderDefis.a)?renderDefis.a:chal[0];
     h='<h3>Lancer un défi</h3>'+(chal.length?`<div class="bar"><select id="dA" aria-label="Joueur qui lance le défi">${chal.map(id=>`<option value="${esc(id)}"${id===a?' selected':''}>${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select><span>défie</span><select id="dB" aria-label="Joueur défié">${defiTargets(S,a).map(id=>`<option value="${esc(id)}"${id===renderDefis.b?' selected':''}>${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select></div>${gymPick()}<p class="note" style="margin:12px 0 0">Créneaux proposés au joueur défié (facultatif) :</p><div id="dSlots">${slotInputs()}</div><div class="bar" style="margin-top:12px"><button class="pri" id="dGo">Lancer le défi</button></div>`:
-      '<p class="note">Aucun défi possible pour l\'instant : il faut au moins 2 joueurs présents et sans défi en cours.</p>');
+      '<p class="note">Aucun défi possible pour l\'instant : il faut au moins 2 joueurs présents, et chacun ne lance qu\'un défi à la fois.</p>');
   }else if(isPlayer()&&me1&&!lk){
-    const t=defiTargets(S,me1),vs=od.filter(d=>mineIds.includes(d.b));
+    const t=defiTargets(S,me1),vs=od.filter(d=>mineIds.includes(d.b)),out=od.find(d=>mineIds.includes(d.a)),n1=rk(me1);
     /* avis : défis reçus, signalés une fois par une bulle */
     const seen=(()=>{try{return JSON.parse(lsGet(KEY+'-dseen'))||[]}catch(e){return []}})(),fresh=vs.filter(d=>!seen.includes(d.id));
-    if(fresh.length){toast(`${name(fresh[0].a)} vous a défié !`);lsSet(KEY+'-dseen',JSON.stringify([...seen,...fresh.map(d=>d.id)].slice(-50)))}
-    h=vs.map(d=>`<p class="lock" style="margin:0 0 12px">⚔️ <strong>${esc(name(d.a))}</strong> (${rkTxt(rk(d.a))}) vous a défié le ${esc(fmtDate(d.at))}.${defiGym(d)?' Lieu : '+esc(defiGym(d).name)+'.':''} ${d.slot?'Match prévu le '+esc(fmtSlot(d.slot))+'.':(d.slots||[]).length?'Choisissez un créneau dans la carte du défi.':'Convenez d\'un horaire ensemble.'} Après le match, saisissez le score ci-dessous.</p>`).join('')+
-      `<h3>Vous êtes au ${rkTxt(rk(me1))} rang</h3>`+(busy(S,me1)?'<p class="note">Vous avez un défi en cours : jouez-le avant d\'en lancer un autre.</p>':
-      t.includes(renderDefis.tgt)?`<p style="margin:0 0 4px"><strong>Défier ${esc(name(renderDefis.tgt))}</strong> (${rkTxt(rk(renderDefis.tgt))}) : choisissez le gymnase et proposez des créneaux, ${esc(name(renderDefis.tgt))} choisira celui qui lui convient.</p>${gymPick()}<div id="dSlots">${slotInputs()}</div><div class="bar" style="margin-top:12px"><button class="pri" id="dSend">Envoyer le défi</button><button class="ghost" id="dBack">Retour</button></div>`:
-      t.length?`<p class="note" style="margin-top:0">Choisissez le joueur à défier :</p><div class="dtg">${t.map(id=>`<button class="pri" data-dch="${esc(id)}">Défier ${esc(name(id))} (${rkTxt(rk(id))})</button>`).join('')}</div>`:
-      rk(me1)===1?'<p class="note">Vous êtes en tête : à vous de défendre votre place !</p>':'<p class="note">Personne n\'est disponible à défier pour l\'instant (joueurs déjà en défi ou absents).</p>');
+    if(fresh.length){toast(fresh.length>1?`${fresh.length} nouveaux défis reçus !`:`${name(fresh[0].a)} vous a défié !`);lsSet(KEY+'-dseen',JSON.stringify([...seen,...fresh.map(d=>d.id)].slice(-50)))}
+    const todo=vs.filter(d=>!d.slot&&(d.slots||[]).length).length,pl=(k,w)=>k+' '+w+(k>1?'s':'');
+    h=`<div class="dme"><div class="dme-rk">${n1}<small>sur ${L.length}</small></div><div><strong>Vous êtes ${rkTxt(n1)} au classement</strong><br><span class="note" style="margin:0">${[vs.length?pl(vs.length,'défi')+' reçu'+(vs.length>1?'s':''):'',out?'1 défi lancé':''].filter(Boolean).join(' · ')||'Aucun défi en cours'}</span></div></div>`+
+      (todo?`<p class="lock dalert">⚔️ ${todo>1?todo+' défis attendent':'Un défi attend'} votre choix de créneau : touchez l'horaire qui vous convient sur ${todo>1?'chaque':'la'} carte ci-dessous.</p>`:'');
+    if(out)h+=`<p class="note">Votre défi contre <strong>${esc(name(out.b))}</strong> est en cours : jouez-le (ou annulez-le) avant d'en lancer un autre.</p>`;
+    else if(t.includes(renderDefis.tgt)){const g=gymPick(),x=esc(name(renderDefis.tgt)),nb=received(S,renderDefis.tgt).length;
+      h+=`<h3 style="margin-top:6px">Défier ${x} <span class="note">(${rkTxt(rk(renderDefis.tgt))})</span></h3>${nb?`<p class="note" style="margin-top:0">${x} a déjà ${pl(nb,'défi')} en cours : proposez plusieurs créneaux pour lui laisser le choix.</p>`:''}<ol class="dform${g?'':' one'}">${g?`<li><strong>Le lieu</strong>${g}</li>`:''}<li><strong>Proposez 1 à 3 créneaux</strong><span class="note" style="display:block;margin:2px 0 0">${x} choisira celui qui lui convient.</span><div id="dSlots">${slotInputs()}</div></li></ol><div class="bar dgo" style="margin-top:14px"><button class="pri" id="dSend">Envoyer le défi</button><button class="ghost" id="dBack">Retour</button></div>`}
+    else if(t.length)h+=`<h3 style="margin-top:6px">Qui voulez-vous défier ?</h3><div class="dtgt">${t.map(id=>{const nb=received(S,id).length,up=n1-rk(id);
+      return `<button class="dtc" data-dch="${esc(id)}">${av(id)}<span class="dtn"><strong>${esc(name(id))}</strong><small>${rkTxt(rk(id))} · ${up} rang${up>1?'s':''} au-dessus${nb?' · '+pl(nb,'défi')+' reçu'+(nb>1?'s':''):''}</small></span><span class="go">Défier ›</span></button>`}).join('')}</div>`;
+    else h+=`<p class="note">${n1===1?'Vous êtes en tête : à vous de défendre votre place !':'Personne n\'est disponible à défier pour l\'instant (joueurs absents).'}</p>`;
   }
   $('#dNew').hidden=!h;$('#dNew').innerHTML=h;
-  Object.keys(dDraft).forEach(k=>{if(!od.some(d=>k.startsWith(d.id)))delete dDraft[k]});
-  $('#dOpen').innerHTML=od.length?od.map(d=>{const my=mineIds.includes(d.a)||mineIds.includes(d.b),can=ed||(my&&!lk);
-    const side=(id,k)=>`<div class="side"><div class="names"><span class="rkb">${rkTxt(rk(id))}</span>${av(id)}${esc(name(id))}</div><div class="score sets">${Array.from({length:dSets()},(_,i)=>{const ds=d.id+'_'+k+'_'+i,sv=Array.isArray(d.sets)&&d.sets[i]?d.sets[i][k]:'';return `<input type="number" inputmode="numeric" min="0" data-dd="${esc(d.id)}" data-k="${k}" data-i="${i}" value="${esc(dDraft[ds]??sv??'')}" placeholder="${i+1}" aria-label="Set ${i+1}, score de ${esc(name(id))}" ${can?'':'disabled'}>`}).join('')}</div></div>`;
-    return `<div class="court defi${dSets()>3?' many':''}${my?' mine':''}"><div class="hd"><span>Défi${my?' <span class="you">Votre défi</span>':''}</span><span class="st">${esc(fmtTxt())}</span></div>${slotRow(d,ed||(mineIds.includes(d.b)&&!lk))}${side(d.a,0)}<div class="net"></div>${side(d.b,1)}`+
-      (can?`<div class="dact"><button class="acc" data-dres="${esc(d.id)}">Valider le résultat</button>${ed||mineIds.includes(d.a)?`<button data-dcan="${esc(d.id)}">Annuler le défi</button>`:''}</div>`:'')+'</div>'}).join(''):'<p class="note" style="grid-column:1/-1">Aucun défi en cours.</p>';
+  Object.keys(dDraft).forEach(k=>{if(k.includes('_')&&!od.some(d=>k.startsWith(d.id+'_')))delete dDraft[k]});
+  const isMy=d=>mineIds.includes(d.a)||mineIds.includes(d.b);
+  const prio=d=>mineIds.includes(d.b)&&!d.slot&&(d.slots||[]).length?0:isMy(d)?1:2;
+  const sorted=[...od].sort((x,y)=>prio(x)-prio(y)||(x.slot||9e15)-(y.slot||9e15)||(x.at||0)-(y.at||0));
+  const card=d=>{const my=isMy(d),can=ed||(my&&!lk),recv=mineIds.includes(d.b),nb=od.filter(x=>x.b===d.b).length,ahead=rk(d.a)<rk(d.b);
+    const side=(id,k)=>`<div class="side"><div class="names"><span class="rkb">${rkTxt(rk(id))}</span>${av(id)}${esc(name(id))}</div><div class="score sets">${Array.from({length:dSets()},(_,i)=>{const ds=d.id+'_'+k+'_'+i,sv=Array.isArray(d.sets)&&d.sets[i]?d.sets[i][k]:'';return `<input type="number" inputmode="numeric" enterkeyhint="next" min="0" data-dd="${esc(d.id)}" data-k="${k}" data-i="${i}" value="${esc(dDraft[ds]??sv??'')}" placeholder="${i+1}" aria-label="Set ${i+1}, score de ${esc(name(id))}" ${can?'':'disabled'}>`}).join('')}</div></div>`;
+    const cur=d.slot||!(d.slots||[]).length?2:1,steps=['Lancé',d.slot?'Créneau fixé':(d.slots||[]).length?'Créneau':'Horaire à convenir','Score'];
+    const pv=can?dPrev(d.id):null;
+    return `<div class="court defi${dSets()>3?' many':''}${my?' mine':''}"><div class="hd"><span>⚔️ Défi${my?` <span class="you">${recv?'Défi reçu':'Votre défi'}</span>`:''}</span><span class="st">${esc(fmtTxt())}</span></div>`+
+      `<ol class="dstep" aria-label="Étapes du défi">${steps.map((x,i)=>`<li class="${i<cur?'ok':i===cur?'on':''}"${i===cur?' aria-current="step"':''}>${x}</li>`).join('')}</ol>`+
+      `<div class="dmeta">${esc(name(d.a))} défie ${esc(name(d.b))} · lancé le ${esc(fmtDate(d.at))}${nb>1?` · ${esc(name(d.b))} a ${nb} défis en cours`:''}${ahead?`<span class="dwarn">${esc(name(d.a))} est passé devant ${esc(name(d.b))} depuis le lancement : une victoire ne changera plus le classement.</span>`:''}</div>`+
+      `${slotRow(d,ed||(recv&&!lk))}${side(d.a,0)}<div class="net"></div>${side(d.b,1)}`+
+      (can?`<div class="dprev${pv.ok?' ok':''}" data-dprev="${esc(d.id)}" aria-live="polite">${esc(pv.t)}</div><div class="dact"><button class="acc" data-dres="${esc(d.id)}">Valider le résultat</button>${ed||mineIds.includes(d.a)?`<button data-dcan="${esc(d.id)}">Annuler le défi</button>`:''}</div>`:'')+'</div>'};
+  const mineC=sorted.filter(isMy),others=sorted.filter(d=>!isMy(d));
+  $('#dOpen').innerHTML=!od.length?'<p class="note" style="grid-column:1/-1">Aucun défi en cours.</p>':
+    isPlayer()&&mineC.length&&others.length?`<h3 class="dgh">Vos défis</h3>${mineC.map(card).join('')}<h3 class="dgh">Autres défis en cours</h3>${others.map(card).join('')}`:sorted.map(card).join('');
   const done=S.defis.filter(d=>d.done).sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
   $('#dHist').innerHTML=done.length?done.map(d=>{const w=d.sa>d.sb;
-    return `<div class="dhl"><strong>${esc(name(w?d.a:d.b))}</strong> bat ${esc(name(w?d.b:d.a))} ${Array.isArray(d.sets)?(w?d.sa:d.sb)+' set'+((w?d.sa:d.sb)>1?'s':'')+' à '+(w?d.sb:d.sa)+esc(setsTxt(d)):(w?d.sa:d.sb)+' à '+(w?d.sb:d.sa)}<br><span class="note">${d.up?`${esc(name(d.a))} passe de la ${ord(d.ra)} à la ${ord(d.rb)} place`:w?'Classement inchangé':`${esc(name(d.b))} garde sa ${ord(d.rb)} place`} · ${esc(fmtDate(d.doneAt))}</span></div>`}).join(''):'<p class="note" style="margin:0">Aucun défi joué pour l\'instant.</p>';
+    return `<div class="dhl"><strong>${esc(name(w?d.a:d.b))}</strong> bat ${esc(name(w?d.b:d.a))} ${Array.isArray(d.sets)?(w?d.sa:d.sb)+' set'+((w?d.sa:d.sb)>1?'s':'')+' à '+(w?d.sb:d.sa)+esc(setsTxt(d)):(w?d.sa:d.sb)+' à '+(w?d.sb:d.sa)}<br><span class="note">${d.up?`${esc(name(d.a))} passe de la ${ord(d.ra)} à la ${ord(d.rb)} place`:w?(d.ra<d.rb?`Classement inchangé (${esc(name(d.a))} était déjà devant)`:'Classement inchangé'):`${esc(name(d.b))} garde sa ${ord(d.rb)} place`} · ${esc(fmtDate(d.doneAt))}</span></div>`}).join(''):'<p class="note" style="margin:0">Aucun défi joué pour l\'instant.</p>';
 }
+/* aperçu du résultat pendant la saisie du score : erreur à corriger, ou vainqueur et effet sur le classement */
+function dPrev(id){const d=S.defis.find(x=>x.id===id);if(!d)return {t:''};
+  const raw=Array.from({length:dSets()},(_,i)=>[0,1].map(k=>dDraft[id+'_'+k+'_'+i]??''));
+  if(raw.every(r=>r.every(v=>v==='')))return {t:'Après le match, saisissez les points de chaque set puis validez.'};
+  const c=checkSets(S,raw);if(c.err)return {t:'✎ '+c.err};
+  const w=c.sa>c.sb,L=ladder(),ra=L.indexOf(d.a),rb=L.indexOf(d.b),hi=Math.max(c.sa,c.sb),lo=Math.min(c.sa,c.sb);
+  return {ok:true,t:`✓ ${name(w?d.a:d.b)} gagne ${hi} set${hi>1?'s':''} à ${lo} : `+(w&&ra>rb?`${name(d.a)} prendra la ${ord(rb+1)} place.`:w?'classement inchangé (déjà devant).':`${name(d.b)} garde sa place.`)+' Validez pour enregistrer.'}}
 function slotRow(d,pick){const g=defiGym(d);return (g?`<div class="dsl">📍 ${esc(g.name)}${g.address?' · '+mapLink(g.address):''}</div>`:'')+slotRow1(d,pick)}
 function slotRow1(d,pick){
   if(d.slot)return `<div class="dsl">📅 Match prévu le <strong>${esc(fmtSlot(d.slot))}</strong>${pick&&d.slots.length>1?` <button data-dslc="${esc(d.id)}">Changer</button>`:''}</div>`;
   const sl=d.slots||[];if(!sl.length)return '<div class="dsl">Pas de créneau proposé : horaire à convenir.</div>';
-  return `<div class="dsl">${pick?'Choisissez un créneau :':'Créneaux proposés :'}<div class="dtg" style="margin-top:6px">${sl.map(t=>pick?`<button class="acc" data-dslot="${esc(d.id)}" data-t="${t}">${esc(fmtSlot(t))}</button>`:`<span class="chip">${esc(fmtSlot(t))}</span>`).join('')}</div></div>`}
+  return `<div class="dsl">${pick?'Choisissez un créneau :':'Créneaux proposés :'}<div class="dtg" style="margin-top:6px">${sl.map(t=>{const tk=slotTaken(S,d,t);return pick?`<button class="acc" data-dslot="${esc(d.id)}" data-t="${t}"${tk?' disabled title="Déjà pris par un autre défi"':''}>${esc(fmtSlot(t))}${tk?' (déjà pris)':''}</button>`:`<span class="chip">${esc(fmtSlot(t))}</span>`}).join('')}</div></div>`}
 function renderLadder(){
   renderChart();
   const L=ladder(),{st}=stats(),mineIds=myIds(),ed=ED(),me1=myLadderId();
@@ -1031,7 +1091,7 @@ function renderLadder(){
   document.querySelectorAll('.dRangeTxt').forEach(x=>x.textContent=dRange());
   $('#rank').innerHTML=`<thead><tr><th class="num">Rang</th><th>Joueur</th><th class="num hm">Défis joués</th><th class="num hm">Victoires</th><th class="num"><span class="hm">${ed?'Ordre':''}</span></th></tr></thead><tbody>`+
     (L.length?L.map((id,i)=>{const p=S.players.find(x=>x.id===id),s=st[id],me=mineIds.includes(id);
-      return `<tr class="${i===0?'p1':''}${me?' me':''}"><td class="num rk">${i+1}</td><td>${av(id)}<strong>${esc(p.name)}</strong>${me?' <span class="note">(vous)</span>':''}${p.active?'':' <span class="note">(absent)</span>'}${busy(S,id)?' <span class="note">· défi en cours</span>':''}<span class="mob">${s.games} défi${s.games>1?'s':''} · ${s.wins} V</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num">`+
+      return `<tr class="${i===0?'p1':''}${me?' me':''}"><td class="num rk">${i+1}</td><td>${av(id)}<strong>${esc(p.name)}</strong>${me?' <span class="note">(vous)</span>':''}${p.active?'':' <span class="note">(absent)</span>'}${defiTag(id)?' <span class="note">· '+esc(defiTag(id))+'</span>':''}<span class="mob">${s.games} défi${s.games>1?'s':''} · ${s.wins} V</span></td><td class="num hm">${s.games}</td><td class="num hm">${s.wins}</td><td class="num">`+
         (tg.includes(id)?`<button class="pri" data-dch="${esc(id)}" style="min-height:36px;padding:4px 12px">Défier</button>`:'')+
         (ed?`<button class="ghost mv" data-mv="${i}" data-dir="-1" aria-label="Monter ${esc(p.name)}" ${i?'':'disabled'}>↑</button> <button class="ghost mv" data-mv="${i}" data-dir="1" aria-label="Descendre ${esc(p.name)}" ${i<L.length-1?'':'disabled'}>↓</button>`:'')+'</td></tr>'}).join(''):
       '<tr><td colspan="5">Aucun inscrit pour l\'instant.</td></tr>')+'</tbody>';
@@ -1873,7 +1933,12 @@ $('#dNew').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(b.id==='dSend'){const a=myLadderId(),sl=readSlots();if(!sl.length)return toast('Proposez au moins un créneau.');{const ge=gymSlotErr(dGym(),normSlots(sl));if(ge)return toast(ge)}if(a)defiOp('create',{a,b:renderDefis.tgt,gym:dGymId(),slots:sl}).then(ok=>{if(ok){renderDefis.tgt=null;clearSlots();renderDefis()}})}
   if(b.id==='dBack'){renderDefis.tgt=null;renderDefis()}
   if(b.dataset.dch)challenge(b.dataset.dch)});
-$('#dOpen').addEventListener('input',e=>{const d=e.target.dataset;if(d.dd)dDraft[d.dd+'_'+d.k+'_'+d.i]=e.target.value});
+$('#dOpen').addEventListener('input',e=>{const d=e.target.dataset;if(!d.dd)return;dDraft[d.dd+'_'+d.k+'_'+d.i]=e.target.value;
+  const p=document.querySelector(`#dOpen [data-dprev="${CSS.escape(d.dd)}"]`);if(p){const v=dPrev(d.dd);p.textContent=v.t;p.classList.toggle('ok',!!v.ok)}});
+/* touche Entrée / Suivant du clavier : passe au score suivant (set 1 haut, set 1 bas, set 2 haut…) */
+$('#dOpen').addEventListener('keydown',e=>{const d=e.target.dataset;if(e.key!=='Enter'||!d.dd)return;e.preventDefault();
+  const k=+d.k,i=+d.i,nx=k?[0,i+1]:[1,i],x=document.querySelector(`#dOpen input[data-dd="${CSS.escape(d.dd)}"][data-k="${nx[0]}"][data-i="${nx[1]}"]`);
+  if(x)x.focus();else{const b=document.querySelector(`#dOpen [data-dres="${CSS.escape(d.dd)}"]`);if(b)b.focus()}});
 $('#dOpen').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.dres){const id=b.dataset.dres,v=(k,i)=>{const x=document.querySelector(`#dOpen input[data-dd="${CSS.escape(id)}"][data-k="${k}"][data-i="${i}"]`);return x?x.value:''};
     defiOp('result',{d:id,sets:Array.from({length:dSets()},(_,i)=>[v(0,i),v(1,i)])})}

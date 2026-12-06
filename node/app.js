@@ -168,7 +168,11 @@ function ladderOf(d) {
   return l;
 }
 const defiRange = d => { const n = Math.floor(Number(d.settings && d.settings.defiRange)); return n >= 1 ? Math.min(50, n) : 3; };
-const defiBusy = (d, id) => d.defis.some(x => !x.done && (x.a === id || x.b === id));
+/* un joueur peut recevoir plusieurs défis à la fois, mais n'en lance qu'un à la fois, et deux joueurs n'ont qu'un défi en cours entre eux */
+const defiLaunched = (d, id) => d.defis.some(x => !x.done && x.a === id);
+const defiPair = (d, a, b) => d.defis.some(x => !x.done && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
+/* créneau déjà retenu par ce joueur pour un autre de ses défis en cours */
+const defiSlotTaken = (d, id, ts, not) => d.defis.some(x => !x.done && x.id !== not && (x.a === id || x.b === id) && Number(x.slot) === ts);
 function defiErr(d, a, b) {
   const L = ladderOf(d), ra = L.indexOf(a), rb = L.indexOf(b);
   const pa = d.players.find(p => p && p.id === a), pb = d.players.find(p => p && p.id === b), n = defiRange(d);
@@ -176,7 +180,8 @@ function defiErr(d, a, b) {
   if (!pa.active || !pb.active) return 'Un des deux joueurs est absent.';
   if (rb >= ra) return 'On ne peut défier qu\'un joueur mieux classé.';
   if (ra - rb > n) return 'On peut défier au plus ' + n + ' rang' + (n > 1 ? 's' : '') + ' au-dessus.';
-  if (defiBusy(d, a) || defiBusy(d, b)) return 'Un des deux joueurs a déjà un défi en cours.';
+  if (defiPair(d, a, b)) return 'Ces deux joueurs ont déjà un défi en cours l\'un contre l\'autre.';
+  if (defiLaunched(d, a)) return 'Ce joueur a déjà lancé un défi : il doit le jouer (ou l\'annuler) avant d\'en lancer un autre.';
   return '';
 }
 /* score d'un défi set par set : 1, 3 ou 5 sets, le gagnant d'un set marque au moins defiPoints (21 par défaut) */
@@ -459,6 +464,7 @@ function api(req, res, url) {
           if (player && !mine.includes(x.b)) return fail(403, 'Seul le joueur défié choisit le créneau.');
           const ts = Number(j.t);
           if (!(x.slots || []).includes(ts)) return fail(400, 'Ce créneau n\'est pas proposé.');
+          if (defiSlotTaken(d, x.b, ts, x.id) || defiSlotTaken(d, x.a, ts, x.id)) return fail(409, 'Un des deux joueurs joue déjà un autre défi à cette heure-là : choisissez un autre créneau.');
           x.slot = ts; x.slotAt = t;
         } else if (j.op === 'cancel') {
           if (player && !mine.includes(x.a)) return fail(403, 'Seul le joueur qui a lancé le défi peut l\'annuler.');
