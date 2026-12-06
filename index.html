@@ -181,6 +181,7 @@ tr.me td{background:light-dark(#fff6cc,#3a3205)}
 .who small{display:block;color:var(--mute);font-size:13px}
 .pk{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .pk input[type=search]{flex:1 1 180px}
+.regsort{align-items:center;margin-top:0}.regsort label{margin:0;font-weight:500}.regsort select{flex:0 1 auto}
 .pklist{max-height:340px;overflow:auto}
 @media(max-width:600px){.grid2f{grid-template-columns:minmax(0,1fr)}}
 .btnlike{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--court);background:var(--card);color:var(--ink);font:600 16px Barlow,sans-serif;cursor:pointer}
@@ -531,8 +532,15 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   <div class="tgrid">
     <div>
       <div class="pk">
-        <input type="search" id="regQ" placeholder="Rechercher (nom, pseudo, catégorie)" aria-label="Rechercher un joueur">
+        <input type="search" id="regQ" placeholder="Rechercher un joueur" aria-label="Rechercher un joueur">
+        <select id="regIn" aria-label="Rechercher dans"><option value="">Partout</option><option value="first">Prénom</option><option value="last">Nom</option><option value="nick">Pseudo</option></select>
         <select id="regG" aria-label="Genre"></select><select id="regC" aria-label="Catégorie"></select>
+      </div>
+      <div class="pk regsort">
+        <label for="regS">Trier par</label>
+        <select id="regS"><option value="first">Prénom</option><option value="last">Nom</option><option value="category">Catégorie</option><option value="gender">Genre</option></select>
+        <button type="button" class="ghost" id="regDir" aria-label="Ordre croissant" title="Inverser l'ordre">A → Z</button>
+        <button type="button" class="ghost" id="regReset" hidden>Effacer les filtres</button>
       </div>
       <ul class="rlist" id="regList"></ul>
     </div>
@@ -1742,16 +1750,28 @@ function fillFilters(gSel,cSel){
   for(const [el,list,all] of [[gSel,gs,'Tous genres'],[cSel,cs,'Toutes catégories']]){const v=el.value;el.innerHTML=`<option value="">${all}</option>`+list.map(x=>`<option>${esc(x)}</option>`).join('');el.value=list.includes(v)?v:''}
   $('#catList').innerHTML=[...new Set([...CATS,...cs])].map(x=>`<option value="${esc(x)}">`).join('');
 }
-const regMatch=(r,q,g,c)=>(!g||r.gender===g)&&(!c||r.category===c)&&(!q||plain([r.first,r.last,r.nick,r.category].join(' ')).includes(plain(q)));
+/* f : champ où chercher (first, last, nick) ; vide = partout */
+const regMatch=(r,q,g,c,f)=>(!g||r.gender===g)&&(!c||r.category===c)&&(!q||plain(f?r[f]:[r.first,r.last,r.nick,r.category].join(' ')).includes(plain(q)));
+/* tri du référentiel : choix gardé sur l'appareil ; les fiches sans valeur passent en dernier */
+let regSort=(()=>{try{const o=JSON.parse(lsGet(KEY+'-regsort'));if(o&&['first','last','category','gender'].includes(o.by))return {by:o.by,desc:!!o.desc}}catch(e){}return {by:'first',desc:false}})();
+const catRank=c=>{const i=CATS.findIndex(x=>plain(x)===plain(c));return i<0?CATS.length:i};
+function regCmp(by,desc){const cmp=(x,y)=>String(x||'').localeCompare(String(y||''),'fr',{sensitivity:'base'});
+  const tie=(a,b)=>cmp(a.first,b.first)||cmp(a.last,b.last)||cmp(a.nick,b.nick);
+  const key=by==='last'?(a,b)=>cmp(a.last,b.last)||tie(a,b):by==='category'?(a,b)=>catRank(a.category)-catRank(b.category)||cmp(a.category,b.category):by==='gender'?(a,b)=>cmp(a.gender,b.gender):(a,b)=>cmp(a.first,b.first)||cmp(a.last,b.last);
+  return (a,b)=>{const ea=!a[by],eb=!b[by];if(ea!==eb)return ea?1:-1;return (desc?-1:1)*key(a,b)||tie(a,b)}}
 function renderReg(){
   if(!regLoaded){$('#regList').innerHTML='<li>Chargement…</li>';loadReg().then(()=>regLoaded&&renderReg());return}
   fillFilters($('#regG'),$('#regC'));
-  const q=$('#regQ').value.trim(),g=$('#regG').value,c=$('#regC').value;
-  const L=REG.players.filter(r=>regMatch(r,q,g,c)).sort((a,b)=>fullName(a).localeCompare(fullName(b),'fr'));
+  const q=$('#regQ').value.trim(),g=$('#regG').value,c=$('#regC').value,f=$('#regIn').value;
+  $('#regS').value=regSort.by;$('#regDir').textContent=regSort.desc?'Z → A':'A → Z';$('#regDir').setAttribute('aria-label',regSort.desc?'Ordre décroissant':'Ordre croissant');
+  $('#regReset').hidden=!(q||g||c||f);
+  $('#regQ').placeholder=f?'Rechercher par '+{first:'prénom',last:'nom',nick:'pseudo'}[f]:'Rechercher un joueur';
+  const L=REG.players.filter(r=>regMatch(r,q,g,c,f)).sort(regCmp(regSort.by,regSort.desc));
   const codes=codesOn();rgPhShow();
-  $('#regCount').textContent=REG.players.length+' joueur'+(REG.players.length>1?'s':'');
+  const n=REG.players.length;
+  $('#regCount').textContent=(L.length<n?L.length+' sur ':'')+n+' joueur'+(n>1?'s':'');
   $('#regHelp').textContent=codes?'Le joueur se connecte avec son pseudo (en minuscules, unique) et un code provisoire créé à l\'enregistrement de sa fiche, puis choisit son propre code. Personne, pas même vous, ne peut lire son code : en cas d\'oubli, utilisez « Nouveau code ».':API?'Définissez un code organisateur sur le serveur pour activer les comptes joueurs.':'Les comptes joueurs (pseudo + code) fonctionnent sur la version hébergée.';
-  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li>${API?avImg(r.id,fullName(r)):''}<div class="who"><button type="button" class="pn" data-pf="${esc(r.id)}"><strong>${esc(fullName(r))}</strong></button> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category,r.licence?'licence '+r.licence:'',r.email,codes?(r.hasCode?(r.temp?'code provisoire (pas encore changé)':'code personnel'):'pas de code'):''].filter(Boolean).map(esc).join(' · ')||'—'}</small></div>
+  $('#regList').innerHTML=L.length?L.slice(0,400).map(r=>`<li>${API?avImg(r.id,fullName(r)):''}<div class="who"><button type="button" class="pn" data-pf="${esc(r.id)}"><strong>${esc(regSort.by==='last'&&r.last?[r.last,r.first].filter(Boolean).join(' '):fullName(r))}</strong></button> <span class="note">@${esc(r.nick||'—')}</span><small>${[r.gender,r.category,r.licence?'licence '+r.licence:'',r.email,codes?(r.hasCode?(r.temp?'code provisoire (pas encore changé)':'code personnel'):'pas de code'):''].filter(Boolean).map(esc).join(' · ')||'—'}</small></div>
     <div class="bar"><button class="ghost" data-redit="${esc(r.id)}">Modifier</button>${codes&&r.nick?`<button class="ghost" data-rcode="${esc(r.id)}">Nouveau code</button>`:''}<button class="del" data-rdel="${esc(r.id)}">Supprimer</button></div></li>`).join(''):
     `<li>${REG.players.length?'Aucun joueur ne correspond.':'Aucun joueur : ajoutez-en avec le formulaire ou importez une liste.'}</li>`;
 }
@@ -1844,7 +1864,11 @@ $('#phFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 $('#phDel').onclick=async()=>{if(!me)return;if(await sendPhoto(me.id,'')!==null)toast('Photo retirée.');phShow()};
 $('#rgNick').addEventListener('input',e=>{const el=e.target,p=el.selectionStart;el.value=el.value.toLowerCase().replace(/\s/g,'');try{el.setSelectionRange(p,p)}catch(err){}});
 $('#rgCancel').onclick=()=>regFormFill(null);
-['#regQ','#regG','#regC'].forEach(id=>$(id).addEventListener('input',renderReg));
+['#regQ','#regIn','#regG','#regC'].forEach(id=>$(id).addEventListener('input',renderReg));
+const regSortSave=()=>{lsSet(KEY+'-regsort',JSON.stringify(regSort));renderReg()};
+$('#regS').addEventListener('change',e=>{regSort={by:e.target.value,desc:false};regSortSave()});
+$('#regDir').onclick=()=>{regSort.desc=!regSort.desc;regSortSave()};
+$('#regReset').onclick=()=>{['#regQ','#regIn','#regG','#regC'].forEach(id=>$(id).value='');renderReg()};
 $('#regF').onsubmit=async e=>{e.preventDefault();
   const f={first:$('#rgFirst').value.trim(),last:$('#rgLast').value.trim(),nick:$('#rgNick').value.trim().toLowerCase(),gender:$('#rgGender').value,category:$('#rgCat').value.trim(),email:$('#rgMail').value.trim(),licence:licNorm($('#rgLic').value)};
   if(f.email&&!okMail(f.email))return toast('Adresse e-mail invalide.');
