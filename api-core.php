@@ -10,7 +10,7 @@
  * GET  ?t=<id>[&since=N]            un tournoi
  * POST ?t=<id> {base,data}          enregistre un tournoi (admin)
  * POST ?t=<id>&action=score {round,match,sa,sb}   score d'un match du tour en cours (admin, ou joueur sur son match)
- * POST ?t=<id>&action=defi {op,...}  mode défi : op=create {a,b,slots} | slot {d,t} | result {d,sets:[[a,b],…]} | cancel {d} (admin, ou joueur concerné)
+ * POST ?t=<id>&action=defi {op,...}  mode défi : op=create {a,b,slots} | slot {d,t} | result {d,sets:[[a,b],…]} (en temps limité, settings.defiMode="duree" : un seul [a,b]) | cancel {d} (admin, ou joueur concerné)
  * POST ?t=<id>&action=delete        met le tournoi à la corbeille (admin)
  * GET  ?reg=1                       référentiel (admin) ou sa propre fiche (joueur)
  * POST ?reg=1 {base,players}        enregistre le référentiel (admin)
@@ -297,6 +297,17 @@ function defiErr($d, $a, $b) {
 }
 /* score d'un défi set par set : 1, 3 ou 5 sets, le gagnant d'un set marque au moins defiPoints (21 par défaut) */
 function defiSets($raw, $d) {
+    /* ou match en temps limité (defiMode 'duree', defiMin minutes, 15 par défaut) : un seul score, le plus de points à la fin gagne */
+    if (($d['settings']['defiMode'] ?? '') === 'duree') {
+        $M = (int)floor((float)($d['settings']['defiMin'] ?? 15)); $M = $M < 1 ? 15 : min(90, $M);
+        $r = (is_array($raw) && isset($raw[0]) && is_array($raw[0])) ? array_values($raw[0]) : [];
+        $v = function ($n) { return ($n === null || $n === '' || !is_numeric($n)) ? null : max(0, min(999, (int)round((float)$n))); };
+        $x = $v($r[0] ?? null); $y = $v($r[1] ?? null);
+        if ($x === null && $y === null) return 'Saisissez le score du match.';
+        if ($x === null || $y === null) return 'Saisissez les deux scores.';
+        if ($x === $y) return 'Égalité : il faut un vainqueur (jouez un point décisif).';
+        return ['sets' => null, 'min' => $M, 'sa' => $x, 'sb' => $y];
+    }
     $N = (int)($d['settings']['defiSets'] ?? 3); if (!in_array($N, [1, 3, 5], true)) $N = 3;
     $P = (int)floor((float)($d['settings']['defiPoints'] ?? 21)); $P = $P < 1 ? 21 : min(99, $P);
     $need = intdiv($N, 2) + 1; $sets = []; $wa = 0; $wb = 0;
@@ -347,6 +358,7 @@ function defiMails($id, $old, $new) {
     $N = (int)($new['settings']['defiSets'] ?? 3); if (!in_array($N, [1, 3, 5], true)) $N = 3;
     $P = (int)($new['settings']['defiPoints'] ?? 21); if ($P < 1 || $P > 99) $P = 21;
     $fmt = $N === 1 ? '1 set de ' . $P . ' points' : (intdiv($N, 2) + 1) . ' sets gagnants de ' . $P . ' points';
+    if (($new['settings']['defiMode'] ?? '') === 'duree') { $M = (int)($new['settings']['defiMin'] ?? 15); if ($M < 1 || $M > 90) $M = 15; $fmt = 'temps limité (' . $M . ' minutes, le plus de points à la fin du temps gagne)'; }
     $tname = (string)($new['settings']['name'] ?? 'Tournoi');
     $link = $base . '?t=' . rawurlencode($id) . '#tour';
     $headers = "From: Tournois de badminton <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
@@ -914,7 +926,8 @@ if ($action === 'defi') {
                 if ($player && !in_array($x['a'], $mine, true) && !in_array($x['b'], $mine, true)) $fail(403, 'Ce n\'est pas votre défi.');
                 $c = defiSets($body['sets'] ?? null, $d);
                 if (is_string($c)) $fail(400, $c);
-                $sa = $c['sa']; $sb = $c['sb']; $x['sets'] = $c['sets'];
+                $sa = $c['sa']; $sb = $c['sb'];
+                if ($c['sets'] === null) { unset($x['sets']); $x['min'] = $c['min']; } else $x['sets'] = $c['sets'];
                 $L = $d['ladder']; $ra = array_search($x['a'], $L, true); $rb = array_search($x['b'], $L, true);
                 $up = $ra !== false && $rb !== false && $sa > $sb && $ra > $rb;
                 $x['sa'] = $sa; $x['sb'] = $sb; $x['done'] = true; $x['doneAt'] = $t; $x['ra'] = $ra + 1; $x['rb'] = $rb + 1; $x['up'] = $up;
