@@ -15,6 +15,9 @@
  * GET  ?reg=1                       référentiel (admin) ou sa propre fiche (joueur)
  * POST ?reg=1 {base,players}        enregistre le référentiel (admin)
  * POST ?reg=1&action=code {id}      crée un nouveau code personnel (admin) ; action=nocode le retire
+ * GET  ?gyms=1                      les gymnases (tout compte qui peut lire)
+ * POST ?gyms=1 {base,gyms}          enregistre les gymnases (admin)
+ *   data/gymnases.json             les gymnases : nom, adresse, plages d'ouverture {d:0-6 (0 = dimanche), from:'HH:MM', to:'HH:MM'}
  * GET  ?photo=<joueur>&k=<clé>      photo de profil (JPEG) ; la clé, aléatoire, change à chaque nouvelle photo
  * POST ?photo=<joueur> {img}        enregistre la photo (admin, ou le joueur pour lui-même) ; action=delete la retire
  *   data/photos/<joueur>-<clé>.jpg   les photos (jamais écrasées par le déploiement)
@@ -35,6 +38,7 @@ $tdir = $dir . '/tournois';
 $regFile = $dir . '/joueurs.json';
 $failFile = $dir . '/echecs.json';
 $pdir = $dir . '/photos';
+$gymFile = $dir . '/gymnases.json';
 $MAXF = 8; $LOCK = 15 * 60 * 1000; /* 8 essais ratés = pseudo bloqué 15 minutes */
 $AUTH = ['role' => 'anon', 'me' => null, 'failed' => false];
 
@@ -122,7 +126,51 @@ function summary($id, $d) {
         'rounds' => $done + $dDone,
         'live' => ($last !== null && empty($last['done'])) || $dOpen,
         'updated' => isset($d['updated']) ? (int)$d['updated'] : 0,
+        'gym' => (string)(gymOf($d)['name'] ?? ''),
     ];
+}
+
+/* ---------- gymnases (même logique que dans index.html et node/app.js) ---------- */
+function loadGyms() { global $gymFile; static $g = null; if ($g === null) $g = readJson($gymFile, ['version' => 0, 'gyms' => []]); return $g; }
+/* le gymnase d'un tournoi (settings.gym), ou null */
+function gymOf($d) {
+    $gid = is_array($d) ? (string)($d['settings']['gym'] ?? '') : '';
+    if ($gid === '') return null;
+    foreach (loadGyms()['gyms'] as $g) if (($g['id'] ?? null) === $gid) return $g;
+    return null;
+}
+function hm($s) { return (is_string($s) && preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $s, $m)) ? (int)$m[1] * 60 + (int)$m[2] : -1; }
+function sanitizeGyms($list) {
+    $o = []; $seen = [];
+    foreach (is_array($list) ? $list : [] as $g) {
+        $id = is_array($g) ? (string)($g['id'] ?? '') : '';
+        if (!validId($id) || isset($seen[$id])) throw new Reply(400, ['error' => 'identifiant de gymnase invalide']);
+        $seen[$id] = 1;
+        $name = clip($g['name'] ?? '', 80);
+        if ($name === '') throw new Reply(400, ['error' => 'Chaque gymnase doit avoir un nom.']);
+        $h = [];
+        foreach ((isset($g['hours']) && is_array($g['hours'])) ? array_slice($g['hours'], 0, 40) : [] as $x) {
+            $d = is_array($x) && is_numeric($x['d'] ?? null) ? (int)$x['d'] : -1; $f = hm($x['from'] ?? ''); $t = hm($x['to'] ?? '');
+            if ($d < 0 || $d > 6 || $f < 0 || $t < 0) throw new Reply(400, ['error' => $name . ' : plage d\'ouverture invalide.']);
+            if ($t <= $f) throw new Reply(400, ['error' => $name . ' : l\'heure de fermeture doit suivre l\'heure d\'ouverture.']);
+            $h[] = ['d' => $d, 'from' => $x['from'], 'to' => $x['to']];
+        }
+        usort($h, function ($a, $b) { return [($a['d'] + 6) % 7, $a['from']] <=> [($b['d'] + 6) % 7, $b['from']]; });
+        $o[] = ['id' => $id, 'name' => $name, 'address' => clip($g['address'] ?? '', 200), 'hours' => $h];
+    }
+    return $o;
+}
+/* un créneau (ms) tombe-t-il pendant une plage d'ouverture (heure de Paris) ? Sans plage : toujours ouvert. */
+function gymOpenAt($g, $ms) {
+    if (!$g || empty($g['hours'])) return true;
+    $dt = new DateTime('@' . intdiv((int)$ms, 1000)); $dt->setTimezone(new DateTimeZone('Europe/Paris'));
+    $d = (int)$dt->format('w'); $m = (int)$dt->format('G') * 60 + (int)$dt->format('i');
+    foreach ($g['hours'] as $x) if ((int)$x['d'] === $d && hm($x['from']) <= $m && $m < hm($x['to'])) return true;
+    return false;
+}
+function gymSlotErr($g, $slots) {
+    foreach ($slots as $v) if (!gymOpenAt($g, $v)) return 'Le créneau du ' . frDate($v) . ' tombe en dehors des horaires d\'ouverture de « ' . $g['name'] . ' ».';
+    return '';
 }
 
 /* ---------- mode défi (même logique que applyDefi dans index.html et node/app.js) ---------- */
@@ -201,6 +249,8 @@ function defiMails($id, $old, $new) {
     $fmt = $N === 1 ? '1 set de ' . $P . ' points' : (intdiv($N, 2) + 1) . ' sets gagnants de ' . $P . ' points';
     $tname = (string)($new['settings']['name'] ?? 'Tournoi');
     $link = $base . '?t=' . rawurlencode($id) . '#tour';
+    $g = gymOf($new);
+    $where = $g ? "Lieu : " . $g['name'] . ($g['address'] !== '' ? ', ' . $g['address'] : '') . "\n" : '';
     $headers = "From: Tournois de badminton <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
     $mailOf = function ($p) use (&$reg, $regFile) {
         if (!$p || empty($p['rid'])) return '';
@@ -219,11 +269,11 @@ function defiMails($id, $old, $new) {
             /* nouveau défi : on écrit au joueur défié, avec les créneaux proposés */
             $sl = array_map('frDate', array_filter((array)($x['slots'] ?? []), 'is_numeric'));
             $slTxt = $sl ? "\nCréneaux proposés par $an :\n- " . implode("\n- ", $sl) . "\nChoisissez celui qui vous convient dans l'appli.\n" : "\nConvenez d'un horaire avec $an.\n";
-            $send($mailOf($b), 'Défi : ' . $an . ' vous défie', "Bonjour $bn,\n\n$an vous lance un défi dans « $tname ».\nLe match se joue en $fmt. En cas de victoire, $an prend votre place au classement.\n$slTxt\n"
+            $send($mailOf($b), 'Défi : ' . $an . ' vous défie', "Bonjour $bn,\n\n$an vous lance un défi dans « $tname ».\nLe match se joue en $fmt. En cas de victoire, $an prend votre place au classement.\n$where$slTxt\n"
                 . "Voir le défi, choisir le créneau et saisir le score après le match :\n$link\n\nÀ bientôt sur les terrains !\n");
         } elseif (!empty($x['slot']) && (int)$x['slot'] !== (int)($prev['slot'] ?? 0)) {
             /* créneau choisi par le joueur défié : on prévient le challenger */
-            $send($mailOf($a), 'Défi : ' . $bn . ' a choisi le créneau', "Bonjour $an,\n\n$bn a choisi le créneau de votre défi dans « $tname » :\n" . frDate($x['slot']) . "\n\nLe match se joue en $fmt.\nVoir le défi :\n$link\n\nÀ bientôt sur les terrains !\n");
+            $send($mailOf($a), 'Défi : ' . $bn . ' a choisi le créneau', "Bonjour $an,\n\n$bn a choisi le créneau de votre défi dans « $tname » :\n" . frDate($x['slot']) . "\n$where\nLe match se joue en $fmt.\nVoir le défi :\n$link\n\nÀ bientôt sur les terrains !\n");
         }
     }
 }
@@ -331,6 +381,23 @@ if (isset($_GET['photo'])) {
     out(200, ['version' => $r['version'], 'photo' => $key]);
 }
 
+/* ---------- gymnases ---------- */
+if (isset($_GET['gyms'])) {
+    $def = ['version' => 0, 'gyms' => []];
+    if ($method === 'GET') {
+        if (!$canRead) out(401, ['error' => 'connexion']);
+        $g = readJson($gymFile, $def); out(200, ['version' => (int)$g['version'], 'gyms' => $g['gyms']]);
+    }
+    if (!$admin) $deny();
+    if (!isset($body['gyms']) || !is_array($body['gyms'])) out(400, ['error' => 'données']);
+    $clean = sanitizeGyms($body['gyms']);
+    $g = locked($gymFile, $def, function ($g) use ($body, $clean) {
+        if ((int)($body['base'] ?? -1) !== (int)$g['version']) throw new Reply(409, ['version' => $g['version'], 'gyms' => $g['gyms']]);
+        return ['version' => $g['version'] + 1, 'gyms' => $clean];
+    });
+    out(200, ['version' => $g['version'], 'gyms' => $g['gyms']]);
+}
+
 /* ---------- référentiel ---------- */
 if (isset($_GET['reg'])) {
     $def = ['version' => 0, 'players' => []];
@@ -414,7 +481,7 @@ if ($method === 'GET') {
     $cur = readJson($file, $defT);
     if ($player && $cur['data'] && !isIn($cur['data'], $AUTH['me'])) out(403, ['error' => 'pas votre tournoi']);
     $same = isset($_GET['since']) && (int)$_GET['since'] === (int)$cur['version'];
-    out(200, ['version' => (int)$cur['version'], 'data' => $same ? null : $cur['data'], 'photos' => photosOf($cur['data'])]);
+    out(200, ['version' => (int)$cur['version'], 'data' => $same ? null : $cur['data'], 'photos' => photosOf($cur['data']), 'gym' => gymOf($cur['data'])]);
 }
 
 if ($action === 'score') {
@@ -470,6 +537,7 @@ if ($action === 'defi') {
             $e = defiErr($d, $a, $b); if ($e !== '') $fail(409, $e);
             $sl = defiSlots($body['slots'] ?? null, $t);
             if ($player && !$sl) $fail(400, 'Proposez au moins un créneau.');
+            $ge = gymSlotErr(gymOf($d), $sl); if ($ge !== '') $fail(400, $ge);
             $d['defis'][] = ['id' => substr(bin2hex(random_bytes(6)), 0, 9), 'a' => $a, 'b' => $b, 'sa' => null, 'sb' => null, 'at' => $t, 'done' => false, 'by' => $player ? $me['nick'] : '', 'slots' => $sl, 'slot' => null];
         } else {
             $k = null;

@@ -6,6 +6,7 @@
  *   data/joueurs.json         le référentiel des joueurs (codes personnels hachés)
  *   data/corbeille/           les tournois supprimés
  *   data/photos/<joueur>-<clé>.jpg  les photos de profil (la clé aléatoire change à chaque nouvelle photo)
+ *   data/gymnases.json        les gymnases : nom, adresse, plages d'ouverture {d:0-6 (0 = dimanche), from:'HH:MM', to:'HH:MM'}
  * Rôles : admin (code organisateur), joueur (pseudo + code personnel), public (lecture seule, si autorisé).
  * Compatible « Setup Node.js App » (Passenger) de cPanel chez LWS : fichier de démarrage app.js.
  */
@@ -22,6 +23,7 @@ const TRASH = path.join(DIR, 'corbeille');
 const REG = path.join(DIR, 'joueurs.json');
 const FAILS = path.join(DIR, 'echecs.json');
 const PDIR = path.join(DIR, 'photos');
+const GYMS = path.join(DIR, 'gymnases.json');
 const validKey = k => typeof k === 'string' && /^[a-f0-9]{12}$/.test(k);
 const photoFile = (rid, k) => path.join(PDIR, rid + '-' + k + '.jpg');
 const MAXF = 8, LOCK = 15 * 60 * 1000; /* 8 essais ratés = pseudo bloqué 15 minutes */
@@ -110,9 +112,50 @@ function summary(id, d) {
     format: (d && d.settings && ['simple', 'paires', 'defi'].includes(d.settings.format)) ? d.settings.format : 'melee',
     players: d && Array.isArray(d.players) ? d.players.length : 0,
     rounds: r.filter(x => x && x.done).length + df.filter(x => x.done).length, live: !!(last && !last.done) || df.some(x => !x.done),
-    updated: (d && d.updated) || 0
+    updated: (d && d.updated) || 0,
+    gym: (gymOf(d) || {}).name || ''
   };
 }
+/* ---------- gymnases (même logique que dans public/index.html et api-core.php) ---------- */
+const loadGyms = () => readJson(GYMS, { version: 0, gyms: [] });
+const gymOf = d => { const gid = d && d.settings && d.settings.gym; return gid ? loadGyms().gyms.find(g => g.id === gid) || null : null; };
+const hm = s => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(typeof s === 'string' ? s : ''); return m ? +m[1] * 60 + +m[2] : -1; };
+function sanitizeGyms(list) {
+  const out = [], seen = new Set();
+  for (const g of Array.isArray(list) ? list : []) {
+    const id = g ? String(g.id || '') : '';
+    if (!validId(id) || seen.has(id)) return 'identifiant de gymnase invalide';
+    seen.add(id);
+    const name = clip(g.name, 80);
+    if (!name) return 'Chaque gymnase doit avoir un nom.';
+    const h = [];
+    for (const x of (Array.isArray(g.hours) ? g.hours.slice(0, 40) : [])) {
+      const d = x && Number.isInteger(Number(x.d)) && x.d !== '' && x.d !== null ? Number(x.d) : -1, f = hm(x && x.from), t = hm(x && x.to);
+      if (d < 0 || d > 6 || f < 0 || t < 0) return name + ' : plage d\'ouverture invalide.';
+      if (t <= f) return name + ' : l\'heure de fermeture doit suivre l\'heure d\'ouverture.';
+      h.push({ d, from: x.from, to: x.to });
+    }
+    h.sort((p, q) => ((p.d + 6) % 7) - ((q.d + 6) % 7) || (p.from < q.from ? -1 : p.from > q.from ? 1 : 0));
+    out.push({ id, name, address: clip(g.address, 200), hours: h });
+  }
+  return out;
+}
+/* jour (0 = dimanche) et minute du jour, heure de Paris */
+function parisDM(ms) {
+  const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+  return { d: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), m: +p.hour * 60 + +p.minute };
+}
+/* un créneau tombe-t-il pendant une plage d'ouverture ? Sans plage : toujours ouvert. */
+function gymOpenAt(g, ms) {
+  if (!g || !Array.isArray(g.hours) || !g.hours.length) return true;
+  const { d, m } = parisDM(ms);
+  return g.hours.some(x => x.d === d && hm(x.from) <= m && m < hm(x.to));
+}
+function frDate(ms) {
+  const s = new Date(ms).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return s.replace(/,? (?:à )?(\d\d:\d\d)$/, ' à $1');
+}
+const gymSlotErr = (g, slots) => { const v = slots.find(t => !gymOpenAt(g, t)); return v === undefined ? '' : 'Le créneau du ' + frDate(v) + ' tombe en dehors des horaires d\'ouverture de « ' + g.name + ' ».'; };
 /* ---------- mode défi (même logique que applyDefi dans public/index.html et api-core.php) ---------- */
 function ladderOf(d) {
   const ids = d.players.filter(p => p && p.id).map(p => p.id);
@@ -246,6 +289,26 @@ function api(req, res, url) {
     });
   }
 
+  /* gymnases */
+  if (q.has('gyms')) {
+    if (req.method === 'GET') {
+      if (!canRead) return send(res, 401, { error: 'connexion' }, a);
+      const g = loadGyms(); return send(res, 200, { version: g.version, gyms: g.gyms }, a);
+    }
+    if (req.method !== 'POST') return send(res, 405, { error: 'méthode' }, a);
+    if (!admin) return send(res, a.role === 'anon' || a.failed ? 401 : 403, { error: 'admin' }, a);
+    return readBody(req, res, a, j => {
+      const g = loadGyms();
+      if (Number(j.base) !== g.version) return send(res, 409, { version: g.version, gyms: g.gyms }, a);
+      if (!Array.isArray(j.gyms)) return send(res, 400, { error: 'données' }, a);
+      const clean = sanitizeGyms(j.gyms);
+      if (typeof clean === 'string') return send(res, 400, { error: clean }, a);
+      const next = { version: g.version + 1, gyms: clean };
+      try { writeJson(GYMS, next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
+      send(res, 200, next, a);
+    });
+  }
+
   /* référentiel des joueurs */
   if (q.has('reg')) {
     if (req.method === 'GET') {
@@ -318,7 +381,7 @@ function api(req, res, url) {
     if (player && s.data && !isIn(s.data, a.me)) return send(res, 403, { error: 'pas votre tournoi' }, a);
     const since = q.get('since');
     const same = since !== null && Number(since) === s.version;
-    return send(res, 200, { version: s.version, data: same ? null : s.data, photos: photosOf(s.data) }, a);
+    return send(res, 200, { version: s.version, data: same ? null : s.data, photos: photosOf(s.data), gym: gymOf(s.data) }, a);
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'méthode' }, a);
   const action = q.get('action');
@@ -370,6 +433,7 @@ function api(req, res, url) {
         const e = defiErr(d, ca, cb); if (e) return fail(409, e);
         const sl = defiSlots(j.slots, t);
         if (player && !sl.length) return fail(400, 'Proposez au moins un créneau.');
+        const ge = gymSlotErr(gymOf(d), sl); if (ge) return fail(400, ge);
         d.defis.push({ id: crypto.randomBytes(5).toString('hex').slice(0, 9), a: ca, b: cb, sa: null, sb: null, at: t, done: false, by: player ? a.me.nick : '', slots: sl, slot: null });
       } else {
         const x = d.defis.find(z => z.id === j.d && !z.done);

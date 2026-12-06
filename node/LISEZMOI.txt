@@ -81,6 +81,17 @@ Référentiel des joueurs et rôles
   en ligne. Par défaut, il faut se connecter pour voir les tournois ; pour laisser les spectateurs
   les consulter sans compte, activez la lecture publique (voir ci-dessous).
 
+Gymnases
+  Menu Gymnases (organisateur) : nom, adresse et horaires d'ouverture (une ou plusieurs plages
+  par jour, par exemple « Lundi 18h00–22h00 »). Enregistrés dans data/gymnases.json.
+  Chaque tournoi (mêlée, paires, simple ou défis) se rattache à un gymnase : à la création
+  (« Nouveau tournoi » > Gymnase) ou dans Règles > Gymnase. Le nom s'affiche sous le titre du
+  tournoi et dans la liste des tournois ; la carte « Gymnase » des Règles donne l'adresse (lien vers
+  la carte) et les horaires, visibles aussi des joueurs.
+  Défis : les créneaux proposés doivent tomber pendant une plage d'ouverture du gymnase (heure de
+  Paris). La page signale un créneau hors horaires et le serveur le refuse. Sans plage renseignée,
+  aucun contrôle.
+
 Mise à jour
   Remplacez app.js et public/ (dont sw.js), sans toucher au dossier data/ (tournois et référentiel),
   puis « Restart ».
