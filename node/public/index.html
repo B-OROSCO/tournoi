@@ -76,11 +76,22 @@ label{font-weight:600}
 .clock .t.end{color:var(--acc);animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){.clock .t.end{animation:none}}
+.clock:not(.big) .t{cursor:zoom-in}
 .clock .lbl{font:700 22px "Barlow Condensed",sans-serif;color:#d4ecdf}
 .clock .bar button{border-color:#fff;background:transparent;color:#fff}
 .clock .bar button.acc{background:var(--acc);border-color:var(--acc);color:#1d1a05}
-.clock:fullscreen{display:grid;place-content:center;border-radius:0}
-.clock:fullscreen .t{font-size:30vw}
+.clock #tFull svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px;margin-right:6px}
+.clock #tExit{display:none}
+/* chrono en grand : plein écran natif quand le navigateur le permet, sinon calque fixe (iPhone) */
+.clock.big{position:fixed;inset:0;z-index:55;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;text-align:center;padding:calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl))}
+.clock.big>div:first-child{display:flex;flex-direction:column;align-items:center}
+.clock.big .lbl{font-size:clamp(24px,6vmin,72px)}
+.clock.big .t{font-size:min(40vw,62vh);line-height:.85}
+.clock.big .bar{justify-content:center}
+.clock.big .bar button{font-size:clamp(18px,3.5vmin,34px);padding:.45em 1.3em}
+.clock.big #tReset,.clock.big #tFull{display:none}
+.clock.big #tExit{display:block;position:absolute;top:calc(12px + var(--st));right:calc(12px + var(--sr));font-size:clamp(18px,3.2vmin,30px);padding:.4em 1em;border:2px solid #fff;background:rgba(0,0,0,.25);color:#fff}
+body.bigclock{overflow:hidden}
 .head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:26px}
 .stepc{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .stepc output{font:800 26px "Barlow Condensed",sans-serif;min-width:2ch;text-align:center}
@@ -278,7 +289,8 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   .clock .lbl{font-size:16px}
   .clock .bar{gap:6px;flex-wrap:nowrap}
   .clock .bar button{padding:8px 12px}
-  .clock #tFull{display:none}
+  .clock #tFull{width:44px;padding:0}.clock #tFull span{display:none}.clock #tFull svg{margin:0}
+  .clock{column-gap:10px}.clock .bar button#tStart{padding:8px 10px}
   .clock #tReset{font-size:0;width:44px;padding:0}.clock #tReset::before{content:"↺";font-size:22px}
   .courts{gap:14px}
   .side{padding:10px}
@@ -296,6 +308,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   .court .dact button{flex:1 1 auto;min-height:48px}
   .court .dsl .dtg button{flex:1 1 100%;min-height:44px}
 }
+@media(max-width:370px){.clock .t{font-size:40px}.clock .bar{gap:4px}.clock #tReset,.clock #tFull{width:38px}}
 </style>
 </head>
 <body>
@@ -366,11 +379,12 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 <section id="v-tour" hidden>
   <div class="clock nodefi" id="clock">
     <div><div class="lbl" id="clockLbl">Tour 1</div><div class="t" id="time">12:00</div></div>
-    <div class="bar edit">
-      <button class="acc" id="tStart">Démarrer</button>
-      <button id="tReset" aria-label="Remettre le chrono à zéro">Remettre à zéro</button>
-      <button id="tFull">Plein écran</button>
+    <div class="bar">
+      <button class="acc edit" id="tStart">Démarrer</button>
+      <button class="edit" id="tReset" aria-label="Remettre le chrono à zéro">Remettre à zéro</button>
+      <button id="tFull" aria-label="Afficher le chrono en plein écran" title="Afficher le chrono en plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Plein écran</span></button>
     </div>
+    <button id="tExit" aria-label="Quitter le plein écran">✕ Quitter</button>
   </div>
   <div class="head nodefi">
     <h2 id="roundTitle">Tour en cours</h2>
@@ -1122,7 +1136,7 @@ function tick(){
   t.classList.toggle('end',ended||(!S.timer.endAt&&S.timer.left<=0));
   $('#tStart').textContent=running()?'Pause':(ended||ms<=0?'Rejouer':(ms<S.settings.duration*60000?'Reprendre':'Démarrer'));
   if(ended&&rangFor!==S.timer.endAt){rangFor=S.timer.endAt;if(Date.now()+off-S.timer.endAt<15000){beep();try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}toast('Temps écoulé : fin des matchs !')}}
-  wake(running());
+  wake(running()||bigOn());
 }
 setInterval(tick,250);
 
@@ -1130,6 +1144,7 @@ setInterval(tick,250);
 function render(){
   renderWho();applyRO();renderHeader();
   document.body.classList.toggle('defi',isDefi());
+  if(isDefi()&&bigOn())bigClock(false);
   if(!S){showNet();return}
   const se=S.settings,ed=ED();
   const lk=lockedElsewhere();$('#lockNote').hidden=!lk;
@@ -1845,7 +1860,20 @@ $('#tStart').onclick=()=>{try{actx=actx||new (window.AudioContext||window.webkit
   else{const l=left()>0?left():S.settings.duration*60000;S.timer={left:l,endAt:now()+l}}
   commit(true);tick()};
 $('#tReset').onclick=()=>{S.timer={left:S.settings.duration*60000,endAt:null};commit(true);tick()};
-$('#tFull').onclick=()=>{const c=$('#clock');try{const p=document.fullscreenElement?document.exitFullscreen():c.requestFullscreen();p&&p.catch&&p.catch(()=>toast('Plein écran indisponible ici.'))}catch(e){toast('Plein écran indisponible ici.')}};
+/* chrono en grand : le calque couvre l'écran partout ; le plein écran natif s'y ajoute quand il est permis (pas sur iPhone) */
+const bigOn=()=>$('#clock').classList.contains('big');
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function bigClock(on){
+  if(bigOn()===on)return;
+  $('#clock').classList.toggle('big',on);document.body.classList.toggle('bigclock',on);
+  const d=document,r=d.documentElement;
+  try{const p=on?(r.requestFullscreen||r.webkitRequestFullscreen||(()=>{})).call(r):(fsEl()?(d.exitFullscreen||d.webkitExitFullscreen).call(d):null);p&&p.catch&&p.catch(()=>{})}catch(e){}
+  $(on?'#tExit':'#tFull').focus();wake(on||running());
+}
+$('#tFull').onclick=$('#time').onclick=()=>bigClock(true);
+$('#tExit').onclick=()=>bigClock(false);
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!fsEl())bigClock(false)}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&bigOn())bigClock(false)});
 $('#addF').onsubmit=e=>{e.preventDefault();const v=$('#addN').value.trim();if(!v)return;S.players.push({id:uid(),name:v,active:true});$('#addN').value='';touch();commit();render();$('#addN').focus()};
 $('#bulkAdd').onclick=()=>{const l=$('#bulk').value.split(/\n|;|,/).map(s=>s.trim()).filter(Boolean);l.forEach(n=>S.players.push({id:uid(),name:n,active:true}));$('#bulk').value='';touch();commit();render();toast(l.length+' joueur(s) ajouté(s).')};
 $('#plist').addEventListener('click',async e=>{const d=e.target.dataset;
