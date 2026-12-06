@@ -211,6 +211,15 @@ i.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:
 .dhl{padding:10px 0;border-bottom:1px solid var(--bd)}
 .dhl:last-child{border-bottom:0}
 td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
+/* gymnases */
+.gyh{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.gyh li{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.newt .gyh select{width:auto;flex:1 1 120px}.newt .gyh input{width:auto;flex:0 1 120px}
+.gyhrs{margin:4px 0 0;padding:0;list-style:none;font-size:14px;color:var(--mute)}
+.rlist .gyhrs li{background:none;border:0;border-radius:0;padding:0;display:block}
+.gyhrs b{display:inline-block;min-width:78px;color:var(--ink);font-weight:600}
+.dslot.bad{border-color:var(--bad)}
+.dslotin .bad-t{color:var(--bad);font-size:13px;font-weight:500}
 /* téléphone */
 @media(max-width:700px){
   h2{font-size:26px}
@@ -252,7 +261,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 <header class="band top"><div class="wrap">
   <div class="row">
     <nav class="gnav" aria-label="Menu principal">
-      <a href="#tournois" id="navT">Tournois</a><a href="#referentiel" class="adm" id="navJ">Joueurs</a><a href="#hof">Hall of Fame</a>
+      <a href="#tournois" id="navT">Tournois</a><a href="#referentiel" class="adm" id="navJ">Joueurs</a><a href="#gymnases" class="adm" id="navG">Gymnases</a><a href="#hof">Hall of Fame</a>
     </nav>
     <div class="tools">
       <span class="pill" id="net" hidden><i></i><span></span></span>
@@ -289,6 +298,8 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
       <select id="ntFrom"><option value="">Aucun : tournoi vierge</option></select>
       <label for="ntFmt">Format</label>
       <select id="ntFmt"><option value="melee">Mêlée (matchs tirés au sort à chaque tour)</option><option value="paires">Double à paires fixes</option><option value="simple">Simple (1 contre 1)</option><option value="defi">Défis : classement à échelle (simple, 1 contre 1)</option></select>
+      <label for="ntGym">Gymnase</label>
+      <select id="ntGym"><option value="">Non précisé</option></select>
       <button class="pri" style="width:100%;margin-top:14px">Créer et ouvrir</button>
     </form>
   </div>
@@ -422,6 +433,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
       <div class="set nodefi"><label for="sCourts">Terrains disponibles</label><input id="sCourts" type="number" inputmode="numeric" min="1" max="30"></div>
       <div class="set nodefi"><label for="sDur">Durée d'un match (min)</label><input id="sDur" type="number" inputmode="numeric" min="1" max="90"></div>
       <div class="set"><label for="sBonus">Prime au gagnant (points)</label><input id="sBonus" type="number" inputmode="numeric" min="0" max="100"></div>
+      <div class="set"><label for="sGym">Gymnase</label><select id="sGym"></select></div>
       <div class="set"><label for="sFmt">Format</label><select id="sFmt"><option value="melee">Mêlée</option><option value="paires">Double à paires fixes</option><option value="simple">Simple</option><option value="defi">Défis (classement à échelle)</option></select></div>
       <div class="set defionly"><label for="sRange">Défi possible jusqu'à combien de rangs au-dessus</label><input id="sRange" type="number" inputmode="numeric" min="1" max="50"></div>
       <div class="set defionly"><label for="sSets">Matchs de défi</label><select id="sSets"><option value="1">1 set</option><option value="3">2 sets gagnants</option><option value="5">3 sets gagnants</option></select></div>
@@ -433,6 +445,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
       <p class="note" id="fmtHelp"></p>
     </div>
     <div>
+      <div class="card" id="gymCard" hidden style="margin-bottom:20px"><h3>Gymnase</h3><div id="gymBody"></div></div>
       <div class="card offbox" id="offCard" hidden><h3>Sans connexion internet</h3><div id="offBody"></div></div>
   <div class="card edit" style="margin-top:20px" id="backupCard">
     <h3>Données du tournoi</h3>
@@ -486,6 +499,25 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
         <button id="regImport" style="margin-top:8px">Importer</button>
       </details>
     </div>
+  </div>
+</section>
+
+<section id="v-gymnases" hidden>
+  <div class="bar" style="justify-content:space-between;margin-bottom:14px">
+    <h2>Gymnases <span class="note" id="gymCount"></span></h2>
+  </div>
+  <div class="tgrid">
+    <ul class="rlist" id="gymList" style="margin-top:0"></ul>
+    <form class="card newt" id="gymF" autocomplete="off">
+      <h3 id="gymFT">Nouveau gymnase</h3>
+      <label for="gyName">Nom</label><input id="gyName" placeholder="Ex. Gymnase Jean Moulin" maxlength="80">
+      <label for="gyAddr">Adresse</label><textarea id="gyAddr" maxlength="200" placeholder="Rue, code postal, ville" style="min-height:70px"></textarea>
+      <label>Horaires d'ouverture</label>
+      <ul class="gyh" id="gyHours"></ul>
+      <button type="button" class="ghost" id="gyAdd">Ajouter une plage</button>
+      <p class="note">Une plage par jour d'ouverture (plusieurs possibles le même jour). Les créneaux proposés pour les défis doivent tomber pendant ces plages ; sans plage, aucun contrôle.</p>
+      <div class="bar" style="margin-top:14px"><button class="pri" style="flex:1">Enregistrer</button><button type="button" class="ghost" id="gyCancel" hidden>Annuler</button></div>
+    </form>
   </div>
 </section>
 
@@ -625,7 +657,7 @@ async function push(){
   saving=false;showNet();
   if(again){again=false;push()}
 }
-async function reload(){if(!API)return render();try{const {status,j}=await call('GET',null,TID?{t:TID}:{list:1});if(status===200){meta(j);if(TID){setPH(j.photos);if(j.data){S=norm(j.data);ver=j.version}}render()}}catch(e){}}
+async function reload(){if(!API)return render();try{const {status,j}=await call('GET',null,TID?{t:TID}:{list:1});if(status===200){meta(j);if(TID){setPH(j.photos);setTGym(j.gym);if(j.data){S=norm(j.data);ver=j.version}}render()}}catch(e){}}
 async function flush(){if(!API)return;clearTimeout(saveT);if(dirty&&!saving)await push();for(let i=0;i<40&&saving;i++)await new Promise(r=>setTimeout(r,100))}
 let lastInput=0;document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('main'))lastInput=Date.now()},true);
 /* scores du tour en cours : envoyés match par match (joueur sur son match, ou organisateur) */
@@ -663,7 +695,7 @@ async function poll(){
   try{
     const tid=TID,{status,j}=await call('GET',null,{t:tid,since:ver});if(status!==200)throw 0;
     if(tid!==TID)return;
-    const ce=canEdit;meta(j);setOnline(true);const phCh=setPH(j.photos);
+    const ce=canEdit;meta(j);setOnline(true);const phCh=setPH(j.photos)|setTGym(j.gym);
     if(j.version===0&&!j.data&&ver>0){closeT();toast('Ce tournoi a été supprimé depuis un autre appareil.');return}
     if(j.data&&j.version!==ver){
       const a=document.activeElement;if(a&&a.matches('main input,main textarea,main select')&&Date.now()-lastInput<5000)return;
@@ -867,7 +899,7 @@ const setsTxt=d=>Array.isArray(d.sets)&&d.sets.length?' ('+d.sets.map(x=>x[0]+'-
 /* même logique que le serveur (api-core.php et node/app.js) : renvoie un message d'erreur, ou '' si tout va bien */
 function applyDefi(T,op,b,by){
   T.defis=Array.isArray(T.defis)?T.defis:[];T.ladder=ladder(T);
-  if(op==='create'){const e=defiErr(T,b.a,b.b);if(e)return e;const sl=normSlots(b.slots);if(by&&!sl.length)return 'Proposez au moins un créneau.';
+  if(op==='create'){const e=defiErr(T,b.a,b.b);if(e)return e;const sl=normSlots(b.slots);if(by&&!sl.length)return 'Proposez au moins un créneau.';{const ge=gymSlotErr(curGym(),sl);if(ge)return ge}
     T.defis.push({id:uid(),a:b.a,b:b.b,sa:null,sb:null,at:now(),done:false,by:by||'',slots:sl,slot:null});return ''}
   const d=T.defis.find(x=>x.id===b.d&&!x.done);if(!d)return 'Ce défi n\'existe plus.';
   if(op==='cancel'){T.defis=T.defis.filter(x=>x!==d);return ''}
@@ -884,8 +916,10 @@ function applyDefi(T,op,b,by){
 /* créneaux proposés par le challenger : 1 à 3 dates (ms), dans les 90 jours */
 function normSlots(raw){const t=now();return [...new Set((Array.isArray(raw)?raw:[]).map(Number).filter(x=>Number.isFinite(x)&&x>t-3600e3&&x<t+90*864e5).map(x=>Math.round(x/60000)*60000))].sort((x,y)=>x-y).slice(0,3)}
 const fmtSlot=t=>{const d=new Date(t);return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
-function slotInputs(){const mn=new Date(now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
-  return `<div class="dslotin">${[0,1,2].map(i=>`<label><span>Créneau ${i+1}${i?' <span class="note">(facultatif)</span>':''}</span><input type="datetime-local" class="dslot" data-sl="${i}" min="${mn}" value="${esc(dDraft['slot'+i]||'')}"></label>`).join('')}</div>`}
+function slotInputs(){const mn=new Date(now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16),g=curGym();
+  const hint=g?`<p class="note" style="margin:8px 0 0">📍 ${esc(g.name)}${g.address?' · '+esc(g.address):''}${(g.hours||[]).length?'<br>Créneaux à choisir pendant les horaires d\'ouverture : '+esc(hoursLine(g)):''}</p>`:'';
+  return hint+`<div class="dslotin">${[0,1,2].map(i=>{const v=dDraft['slot'+i]||'',bad=v&&!gymOpenAt(g,new Date(v).getTime());
+    return `<label><span>Créneau ${i+1}${i?' <span class="note">(facultatif)</span>':''}</span><input type="datetime-local" class="dslot${bad?' bad':''}" data-sl="${i}" min="${mn}" value="${esc(v)}"><span class="bad-t"${bad?'':' hidden'}>Gymnase fermé à cette heure</span></label>`}).join('')}</div>`}
 const readSlots=()=>[...document.querySelectorAll('#dNew .dslot')].map(i=>i.value?new Date(i.value).getTime():null).filter(x=>x!=null);
 function defiToast(op,b){
   if(op==='create')return toast(`Défi lancé : ${name(b.a)} contre ${name(b.b)}.`);
@@ -1036,6 +1070,7 @@ function renderPlayers(){
   for(const [id,k] of [['#sName','name'],['#sCourts','courts'],['#sDur','duration'],['#sBonus','bonus'],['#sTie','tie']]){const el=$(id);if(document.activeElement!==el)el.value=se[k];el.disabled=!ed}
   $('#sFill').value=mixOf(se);$('#qFill').value=mixOf(se);$('#qFill').hidden=fmtOf(se)!=='melee';$('#sFill').disabled=!ed;renderCourtNames();
   $('#sFmt').value=fmtOf(se);$('#sFmt').disabled=!ed;
+  gymOptions($('#sGym'),se.gym||'','Non précisé');$('#sGym').disabled=!ed;renderGymCard();
   {const el=$('#sRange');if(document.activeElement!==el)el.value=dRange();el.disabled=!ed}
   if(isDefi()){$('#sSets').value=dSets();$('#sSets').disabled=!ed;const el=$('#sPts');if(document.activeElement!==el)el.value=dPts();el.disabled=!ed}$('#fillRow').hidden=fmtOf(se)!=='melee';
   $('#fmtHelp').textContent={melee:'Mêlée : les matchs sont tirés au sort à chaque tour, en évitant de rejouer avec le même partenaire ou contre les mêmes adversaires. '+({no:'Doubles seulement : il faut 4 joueurs par terrain, les autres attendent.',single:'Simples seulement : 2 joueurs par terrain.',mix:'Simples et doubles : chaque terrain est occupé par un double, ou par un simple s\'il manque des joueurs, pour faire jouer le plus de monde ; les simples tournent entre les joueurs.',yes:'Simples, doubles et 1 contre 2 : comme « simples et doubles », avec un 1 contre 2 si le nombre de joueurs est impair, pour que personne n\'attende tant qu\'il y a de la place.'})[mixOf(se)]+' Classement individuel.',
@@ -1053,7 +1088,7 @@ function renderHist(){
 }
 
 /* ---------- tournois ---------- */
-const summary=(id,d)=>{const r=d&&Array.isArray(d.rounds)?d.rounds:[],l=r[r.length-1],df=d&&Array.isArray(d.defis)?d.defis:[];return {id,format:(d&&d.settings&&d.settings.format)||'double',name:(d&&d.settings&&d.settings.name)||'Tournoi',players:d&&Array.isArray(d.players)?d.players.length:0,rounds:r.filter(x=>x.done).length+df.filter(x=>x&&x.done).length,live:!!(l&&!l.done)||df.some(x=>x&&!x.done),updated:(d&&d.updated)||0}};
+const summary=(id,d)=>{const r=d&&Array.isArray(d.rounds)?d.rounds:[],l=r[r.length-1],df=d&&Array.isArray(d.defis)?d.defis:[];return {id,format:(d&&d.settings&&d.settings.format)||'double',name:(d&&d.settings&&d.settings.name)||'Tournoi',players:d&&Array.isArray(d.players)?d.players.length:0,rounds:r.filter(x=>x.done).length+df.filter(x=>x&&x.done).length,live:!!(l&&!l.done)||df.some(x=>x&&!x.done),updated:(d&&d.updated)||0,gym:((d&&d.settings&&GYMS.gyms.find(g=>g.id===d.settings.gym))||{}).name||''}};
 function srvError(e){
   if(!e||!e.status)return 'Le serveur ne répond pas : vérifiez la connexion internet, ou que les fichiers sont bien en ligne à cette adresse.';
   if(e.status===404)return 'Le fichier de l\'API est introuvable (erreur 404) : vérifiez que '+(API_REL==='api.php'?'api.php et api-core.php sont':'l\'application Node.js est')+' bien déposés à côté de la page.';
@@ -1069,7 +1104,7 @@ async function listT(){
 async function fetchT(id){
   if(!API){const d=lAll()[id];return d?{version:0,data:d}:null}
   if(isLocalT(id)){let d=null;try{d=JSON.parse(lsGet(cacheKey(id)))}catch(e){}if(d)return {version:offMap()[id].base,data:d,local:true}}
-  try{const {status,j}=await call('GET',null,{t:id});meta(j);if(status===200)setPH(j.photos);if(status===401||status===403){setOnline(true);return null}if(status!==200)throw 0;setOnline(true);return j.data?{version:j.version,data:j.data}:null}
+  try{const {status,j}=await call('GET',null,{t:id});meta(j);if(status===200){setPH(j.photos);setTGym(j.gym)}if(status===401||status===403){setOnline(true);return null}if(status!==200)throw 0;setOnline(true);return j.data?{version:j.version,data:j.data}:null}
   catch(e){setOnline(false);let c=null;try{c=JSON.parse(lsGet(cacheKey(id)))}catch(err){}return c?{version:-1,data:c,offline:true}:null}
 }
 function setURL(){if(!API)return;try{const u=new URL(location.href);if(TID)u.searchParams.set('t',TID);else u.searchParams.delete('t');history.replaceState(null,'',u.pathname+u.search+u.hash)}catch(e){}}
@@ -1083,13 +1118,14 @@ async function openT(id,view){
   render();syncFromReg();return true;
 }
 const goView=v=>{if(location.hash==='#'+v)return;try{history.replaceState(null,'',location.pathname+location.search+'#'+v);if(location.hash!=='#'+v)throw 0}catch(e){location.hash=v}};
-function closeT(){TID=null;S=null;PH={};ver=0;dirty=false;lsSet(KEY+'-cur','');setURL();goView('tournois');route();render()}
-async function createT(nm,from,fmt,imported,view){
+function closeT(){TID=null;S=null;PH={};TGYM=null;ver=0;dirty=false;lsSet(KEY+'-cur','');setURL();goView('tournois');route();render()}
+async function createT(nm,from,fmt,imported,view,gym){
   await flush();
   let d=empty();d.settings.name=nm;
   if(imported){d=norm(imported);d.sample=false}
   else if(from){const src=await fetchT(from);if(src){const o=norm(src.data);d.settings={...o.settings,name:nm,offline:null};d.players=o.players.map(p=>({...p,active:true}));d.pairs=(o.pairs||[]).map(p=>p.slice());d.timer.left=d.settings.duration*60000}}
   if(fmt&&!imported)d.settings.format=fmt;
+  if(gym!=null&&!imported)d.settings.gym=gym;
   TID=slug(nm);S=d;ver=0;lsSet(KEY+'-cur',TID);setURL();
   commit(true);goView(view||'joueurs');route();render();if(!imported)toast('Tournoi créé.');
 }
@@ -1116,7 +1152,7 @@ function renderListItems(L,offlineOnly){
   const ed=canEdit&&!offlineOnly;
   $('#tTitle').textContent=isPlayer()?'Mes tournois':'Tournois';$('#navT').textContent=isPlayer()?'Mes tournois':'Tournois';
   $('#tlist').innerHTML=L.length?L.map(t=>`<li class="${t.id===TID?'cur':''}"><div><div class="nm">${esc(t.name)}${t.local?'<span class="bd" style="background:var(--acc)">Sur cet appareil</span>':''}${t.live?'<span class="bd">'+(t.format==='defi'?'Défi en cours':'Tour en cours')+'</span>':''}${t.id===TID?'<span class="bd cur">Ouvert</span>':''}</div>
-    <div class="note" style="margin:4px 0 0">${FMT_SHORT[t.format]||'Mêlée'} · ${t.players} inscrit${t.players>1?'s':''} · ${t.rounds} ${t.format==='defi'?'défi':'tour'}${t.rounds>1?'s':''} joué${t.rounds>1?'s':''}${t.updated?' · modifié le '+esc(fmtDate(t.updated)):''}</div></div>
+    <div class="note" style="margin:4px 0 0">${FMT_SHORT[t.format]||'Mêlée'} · ${t.players} inscrit${t.players>1?'s':''} · ${t.rounds} ${t.format==='defi'?'défi':'tour'}${t.rounds>1?'s':''} joué${t.rounds>1?'s':''}${t.gym?' · '+esc(t.gym):''}${t.updated?' · modifié le '+esc(fmtDate(t.updated)):''}</div></div>
     <div class="bar"><button class="pri" data-open="${esc(t.id)}">${t.id===TID?'Revenir au tournoi':'Ouvrir'}</button><button class="ghost" data-rank="${esc(t.id)}">Classement</button><button class="ghost" data-exp="${esc(t.id)}">Exporter</button>${API?`<button class="ghost" data-link="${esc(t.id)}">Copier le lien</button>`:''}${ed?`<button class="del" data-rm="${esc(t.id)}">Supprimer</button>`:''}</div></li>`).join(''):
     `<li>${offlineOnly?'Hors connexion.':ed?'Aucun tournoi pour l\'instant : créez le premier avec le formulaire.':isPlayer()?'Vous n\'êtes inscrit à aucun tournoi pour l\'instant.':'Aucun tournoi pour l\'instant.'}</li>`;
   if(offlineOnly){$('#tlist').insertAdjacentHTML('afterbegin','<li><p class="note" style="margin:0">Pas de connexion : seuls les tournois gérés sur cet appareil sont affichés.</p></li>');return}
@@ -1124,6 +1160,7 @@ function renderListItems(L,offlineOnly){
   const sel=$('#ntFrom'),v=sel.value;
   sel.innerHTML='<option value="">Aucun : tournoi vierge</option>'+L.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} (${t.players} inscrits)</option>`).join('');
   sel.value=L.some(t=>t.id===v)?v:'';
+  gymOptions($('#ntGym'),$('#ntGym').value,'Non précisé');
 }
 $('#tlist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.login)openLogin();
@@ -1134,8 +1171,8 @@ $('#tlist').addEventListener('click',async e=>{const b=e.target.closest('button'
   if(d.rank)openT(d.rank,'classement');
   if(d.link){const u=new URL(location.href);u.searchParams.set('t',d.link);u.hash='classement';const t=u.toString();try{navigator.clipboard.writeText(t).then(()=>toast('Lien copié : à partager avec les joueurs.'),()=>toast(t))}catch(err){toast(t)}}
   if(d.rm){if(b.dataset.c){deleteT(d.rm)}else{b.dataset.c=1;b.textContent='Confirmer la suppression';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Supprimer'}},4000)}}});
-$('#newT').onsubmit=e=>{e.preventDefault();const n=$('#ntName').value.trim();if(!n)return;$('#ntName').value='';createT(n,$('#ntFrom').value,$('#ntFmt').value)};
-$('#ntFrom').addEventListener('change',async e=>{if(!e.target.value)return;const g=await fetchT(e.target.value);if(g&&g.data&&g.data.settings)$('#ntFmt').value=fmtOf(g.data.settings)});
+$('#newT').onsubmit=e=>{e.preventDefault();const n=$('#ntName').value.trim();if(!n)return;$('#ntName').value='';createT(n,$('#ntFrom').value,$('#ntFmt').value,null,null,$('#ntGym').value)};
+$('#ntFrom').addEventListener('change',async e=>{if(!e.target.value)return;const g=await fetchT(e.target.value);if(g&&g.data&&g.data.settings){$('#ntFmt').value=fmtOf(g.data.settings);gymOptions($('#ntGym'),g.data.settings.gym||'','Non précisé')}});
 /* import : fichier exporté (tournoi seul) ou fichier du serveur ({version, data}) */
 function parseTournament(txt){
   let o=JSON.parse(txt);
@@ -1234,9 +1271,9 @@ $('#mCsv').onclick=()=>{if(!mRows.length)return toast('Rien à exporter.');
   download('classement-'+mNames.length+'-tournois-'+dateTag()+'.csv',toCsv([['Tournois : '+mNames.join(', ')],['Rang','Joueur','Tournois joués','Matchs','Victoires','Nuls','Points marqués','Points encaissés','Primes','Total','Moyenne par match'],...mRows.map((s,i)=>[i+1,s.name,s.tours,s.games,s.wins,s.ties,s.scored,s.conceded,dec(s.bonus),dec(s.total),dec(s.avg)])]),'text/csv;charset=utf-8')};
 
 /* ---------- navigation ---------- */
-const views=['tournois','referentiel','hof','tour','classement','joueurs','regles'];
+const views=['tournois','referentiel','gymnases','hof','tour','classement','joueurs','regles'];
 const TVIEWS=['tour','classement','joueurs','regles'];
-const curView=()=>{let h=location.hash.slice(1);if(h==='historique')h='tour';if(h==='hof')return 'hof';if(h==='referentiel')return canEdit?'referentiel':'tournois';if(h==='tournois'||!S)return 'tournois';return views.includes(h)?h:'tour'};
+const curView=()=>{let h=location.hash.slice(1);if(h==='historique')h='tour';if(h==='hof')return 'hof';if(h==='referentiel')return canEdit?'referentiel':'tournois';if(h==='gymnases')return canEdit?'gymnases':'tournois';if(h==='tournois'||!S)return 'tournois';return views.includes(h)?h:'tour'};
 /* droits sur le tournoi ouvert : organisateur (sauf s'il est géré hors connexion ailleurs) ou tournoi en gestion locale sur cet appareil */
 const LOFF=KEY+'-offline';
 const offMap=()=>{try{return JSON.parse(lsGet(LOFF))||{}}catch(e){return {}}};
@@ -1251,7 +1288,7 @@ function renderHeader(){
   $('#navT').textContent=isPlayer()?'Mes tournois':'Tournois';
   if(S&&tv){const se=S.settings;
     $('#title').innerHTML=esc(se.name)+' <span>'+fmtLabel(se)+'</span>';document.title=se.name;
-    $('#rules').textContent=(isDefi()?`Défi jusqu'à ${dRange()} rang${dRange()>1?'s':''} au-dessus · ${openDefis().length} défi${openDefis().length>1?'s':''} en cours`:`${se.courts} terrain${se.courts>1?'s':''} · ${se.duration} min · prime +${se.bonus} pts`)+(isLocalT(TID)?' · géré sur cet appareil':'')+(S.sample?' · exemple à remplacer':'');
+    $('#rules').textContent=(isDefi()?`Défi jusqu'à ${dRange()} rang${dRange()>1?'s':''} au-dessus · ${openDefis().length} défi${openDefis().length>1?'s':''} en cours`:`${se.courts} terrain${se.courts>1?'s':''} · ${se.duration} min · prime +${se.bonus} pts`)+(curGym()?' · '+curGym().name:'')+(isLocalT(TID)?' · géré sur cet appareil':'')+(S.sample?' · exemple à remplacer':'');
     $('#backT').hidden=true;
   }else{
     $('#title').textContent='Tournois de badminton';document.title='Tournois de badminton';
@@ -1259,7 +1296,7 @@ function renderHeader(){
     $('#backT').hidden=!S;if(S)$('#backT').textContent='← Revenir au tournoi « '+S.settings.name+' »';
   }
 }
-function route(){const v=curView();if(v==='tournois')renderList();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
+function route(){const v=curView();if(v==='tournois')renderList();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='gymnases')renderGyms();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
   views.forEach(x=>{$('#v-'+x).hidden=x!==v;document.querySelectorAll(`a[href="#${x}"]`).forEach(a=>{if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})});
   if(v==='classement'&&S&&isDefi())renderChart();
   scrollTo(0,0)}
@@ -1286,6 +1323,73 @@ function renderWho(){const b=$('#pinBtn');$('#meBtn').hidden=!(API&&isPlayer());
   else if(role==='admin'){b.hidden=!(adminCodeSet&&AUTH.pin);b.textContent='Organisateur · Se déconnecter'}
   else{b.hidden=false;b.textContent='Se connecter'}
 }
+
+/* ---------- gymnases : nom, adresse, plages d'ouverture {d:0-6 (0 = dimanche), from, to} ---------- */
+const DAYS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'],WEEK=[1,2,3,4,5,6,0];
+let GYMS={version:0,gyms:[]},gymsLoaded=false,TGYM=null,gymEdit=null,gymDraft=[];
+const LGYM=KEY+'-gyms';
+/* gymnase du tournoi ouvert donné par le serveur (utile aux joueurs, qui ne chargent pas la liste) */
+function setTGym(g){g=g&&typeof g==='object'?g:null;if(JSON.stringify(g)===JSON.stringify(TGYM))return false;TGYM=g;return true}
+const curGym=()=>{const id=S&&S.settings&&S.settings.gym;if(!id)return null;return (gymsLoaded&&GYMS.gyms.find(g=>g.id===id))||(TGYM&&TGYM.id===id?TGYM:null)};
+const hm=s=>{const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(s||'');return m?+m[1]*60+ +m[2]:-1};
+/* jour et minute à l'heure de Paris, comme le serveur */
+const parisFmt=(()=>{try{return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}catch(e){return null}})();
+function parisDM(t){const x=new Date(t);if(!parisFmt)return {d:x.getDay(),m:x.getHours()*60+x.getMinutes()};const p={};parisFmt.formatToParts(x).forEach(o=>p[o.type]=o.value);return {d:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.weekday),m:+p.hour*60+ +p.minute}}
+const gymOpenAt=(g,t)=>{if(!g||!(g.hours||[]).length||!Number.isFinite(t))return true;const {d,m}=parisDM(t);return g.hours.some(x=>x.d===d&&hm(x.from)<=m&&m<hm(x.to))};
+const gymSlotErr=(g,sl)=>{const v=(sl||[]).find(t=>!gymOpenAt(g,t));return v===undefined?'':`Le créneau du ${fmtSlot(v)} tombe en dehors des horaires d'ouverture de « ${g.name} ».`};
+const byDay=g=>WEEK.map(d=>({d,h:(g.hours||[]).filter(x=>x.d===d).sort((a,b)=>hm(a.from)-hm(b.from))})).filter(x=>x.h.length);
+const span=x=>x.from.replace(':','h')+'–'+x.to.replace(':','h');
+const hoursLine=g=>byDay(g).map(x=>DAYS[x.d]+' '+x.h.map(span).join(', ')).join(' ; ');
+const hoursList=g=>byDay(g).length?`<ul class="gyhrs">${byDay(g).map(x=>`<li><b>${cap(DAYS[x.d])}</b>${x.h.map(span).join(', ')}</li>`).join('')}</ul>`:'<p class="note" style="margin:4px 0 0">Horaires d\'ouverture non renseignés.</p>';
+const mapLink=a=>`<a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(a)}" target="_blank" rel="noopener">${esc(a)}</a>`;
+function gymOptions(sel,v,none){const L=[...GYMS.gyms].sort((a,b)=>a.name.localeCompare(b.name,'fr'));if(v&&!L.some(g=>g.id===v)){const g=curGym();L.push(g&&g.id===v?g:{id:v,name:'Gymnase supprimé'})}
+  sel.innerHTML=`<option value="">${esc(none)}</option>`+L.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');sel.value=v||''}
+function renderGymCard(){const g=curGym();$('#gymCard').hidden=!g;if(!g)return;
+  $('#gymBody').innerHTML=`<p style="margin:0;font-weight:600">${esc(g.name)}</p>${g.address?`<p class="note" style="margin:2px 0 8px">${mapLink(g.address)}</p>`:''}${hoursList(g)}`}
+async function loadGyms(){
+  const fromCache=k=>{try{const o=JSON.parse(lsGet(k));if(o&&Array.isArray(o.gyms)){GYMS=o;gymsLoaded=true}}catch(e){}};
+  if(!API){fromCache(LGYM);gymsLoaded=true;return}
+  try{const {status,j}=await call('GET',null,{gyms:1});meta(j);if(status===200){GYMS={version:j.version,gyms:j.gyms||[]};gymsLoaded=true;lsSet(KEY+'-gymcache',JSON.stringify(GYMS))}else fromCache(KEY+'-gymcache')}catch(e){fromCache(KEY+'-gymcache')}
+}
+async function saveGyms(gyms){
+  if(!API){GYMS={version:GYMS.version+1,gyms};lsSet(LGYM,JSON.stringify(GYMS));return true}
+  try{const {status,j}=await call('POST',{base:GYMS.version,gyms},{gyms:1});meta(j);
+    if(status===200||status===409){GYMS={version:j.version,gyms:j.gyms||[]};lsSet(KEY+'-gymcache',JSON.stringify(GYMS))}
+    if(status===200)return true;
+    if(status===409){renderGyms();toast('Les gymnases ont été modifiés sur un autre appareil : rechargés, refaites votre modification.');return false}
+    toast(j.error||'Enregistrement impossible.');return false;
+  }catch(e){toast('Serveur injoignable : gymnase non enregistré.');return false}
+}
+function renderGyms(){
+  if(!gymsLoaded){$('#gymList').innerHTML='<li>Chargement…</li>';loadGyms().then(()=>gymsLoaded&&renderGyms());return}
+  const L=[...GYMS.gyms].sort((a,b)=>a.name.localeCompare(b.name,'fr'));
+  $('#gymCount').textContent=L.length?L.length+' gymnase'+(L.length>1?'s':''):'';
+  $('#gymList').innerHTML=L.length?L.map(g=>`<li><div class="who"><strong>${esc(g.name)}</strong>${g.address?`<small style="display:block">${mapLink(g.address)}</small>`:''}${hoursList(g)}</div>
+    <div class="bar"><button class="ghost" data-gedit="${esc(g.id)}">Modifier</button><button class="del" data-gdel="${esc(g.id)}">Supprimer</button></div></li>`).join(''):
+    '<li>Aucun gymnase : ajoutez le premier avec le formulaire. Chaque tournoi peut ensuite être rattaché à un gymnase (Règles, ou à la création).</li>';
+  renderGyHours();
+}
+const dayOpts=v=>WEEK.map(d=>`<option value="${d}"${d===v?' selected':''}>${cap(DAYS[d])}</option>`).join('');
+function renderGyHours(){$('#gyHours').innerHTML=gymDraft.length?gymDraft.map((x,i)=>`<li><select data-gh="${i}" data-k="d" aria-label="Jour">${dayOpts(x.d)}</select><input type="time" data-gh="${i}" data-k="from" value="${esc(x.from)}" aria-label="Ouverture" step="300"><span>à</span><input type="time" data-gh="${i}" data-k="to" value="${esc(x.to)}" aria-label="Fermeture" step="300"><button type="button" class="del" data-ghx="${i}" aria-label="Retirer cette plage">✕</button></li>`).join(''):'<li class="note">Aucune plage : horaires libres.</li>'}
+function gymFormFill(g){gymEdit=g?g.id:null;$('#gymFT').textContent=g?'Modifier '+g.name:'Nouveau gymnase';$('#gyCancel').hidden=!g;
+  $('#gyName').value=g?g.name:'';$('#gyAddr').value=g?g.address||'':'';gymDraft=g?(g.hours||[]).map(x=>({...x})):[];renderGyHours()}
+$('#gyHours').addEventListener('input',e=>{const d=e.target.dataset;if(d.gh==null)return;const x=gymDraft[+d.gh];if(x)x[d.k]=d.k==='d'?+e.target.value:e.target.value});
+$('#gyHours').addEventListener('click',e=>{const b=e.target.closest('[data-ghx]');if(!b)return;gymDraft.splice(+b.dataset.ghx,1);renderGyHours()});
+/* nouvelle plage : jour suivant, mêmes horaires que la dernière */
+$('#gyAdd').onclick=()=>{const l=gymDraft[gymDraft.length-1];gymDraft.push(l?{d:WEEK[(WEEK.indexOf(l.d)+1)%7],from:l.from,to:l.to}:{d:1,from:'18:00',to:'22:00'});renderGyHours();const s=$('#gyHours').querySelectorAll('select');if(s.length)s[s.length-1].focus()};
+$('#gyCancel').onclick=()=>gymFormFill(null);
+$('#gymF').onsubmit=async e=>{e.preventDefault();
+  const name=$('#gyName').value.trim(),address=$('#gyAddr').value.trim().replace(/\s*\n\s*/g,', ');
+  if(!name)return toast('Indiquez le nom du gymnase.');
+  if(GYMS.gyms.some(g=>g.id!==gymEdit&&plain(g.name)===plain(name)))return toast('Un gymnase porte déjà ce nom.');
+  for(const x of gymDraft){if(hm(x.from)<0||hm(x.to)<0)return toast('Renseignez les heures de chaque plage.');if(hm(x.to)<=hm(x.from))return toast(cap(DAYS[x.d])+' : la fermeture doit suivre l\'ouverture.')}
+  const g={id:gymEdit||uid(),name,address,hours:gymDraft.map(x=>({d:+x.d,from:x.from,to:x.to}))};
+  const list=gymEdit?GYMS.gyms.map(x=>x.id===gymEdit?g:x):[...GYMS.gyms,g];
+  if(await saveGyms(list)){toast(gymEdit?'Gymnase mis à jour.':'Gymnase ajouté.');gymFormFill(null);renderGyms();if(S)render()}};
+$('#gymList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.gedit){gymFormFill(GYMS.gyms.find(g=>g.id===d.gedit));$('#gyName').focus();$('#gymF').scrollIntoView({block:'nearest'})}
+  if(d.gdel){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Supprimer'}},4000);return}
+    if(await saveGyms(GYMS.gyms.filter(g=>g.id!==d.gdel))){if(gymEdit===d.gdel)gymFormFill(null);toast('Gymnase supprimé (les tournois qui y étaient rattachés n\'ont plus de gymnase).');renderGyms();if(S)render()}}});
 
 /* ---------- référentiel des joueurs ---------- */
 let REG={version:0,players:[]},regLoaded=false,regEdit=null;
@@ -1576,6 +1680,7 @@ $('#plist').addEventListener('change',e=>{const id=e.target.dataset.act;if(!id)r
 [['#sName','name',v=>v.trim()||'Tournoi de badminton'],['#sDur','duration',v=>Math.max(1,+v||1)],['#sBonus','bonus',v=>Math.max(0,+v||0)],['#sTie','tie',v=>v]].forEach(([id,k,f])=>
   $(id).addEventListener('change',e=>{S.settings[k]=f(e.target.value);if(k==='duration'&&!S.timer.endAt)S.timer.left=S.settings.duration*60000;touch();commit();render()}));
 $('#sFill').onchange=$('#qFill').onchange=e=>{S.settings.fill=e.target.value;touch();redraw()};
+$('#sGym').onchange=e=>{S.settings.gym=e.target.value;touch();commit(true);render()};
 $('#sFmt').onchange=e=>{S.settings.format=e.target.value;if(isDefi())S.ladder=ladder();touch();redraw()};
 $('#sSets').addEventListener('change',e=>{S.settings.defiSets=+e.target.value;touch();commit();render()});
 $('#sPts').addEventListener('change',e=>{S.settings.defiPoints=Math.min(99,Math.max(1,Math.floor(+e.target.value)||21));touch();commit();render()});
@@ -1648,11 +1753,12 @@ $('#dChartSel').addEventListener('change',e=>{const id=e.target.value;if(!id)ret
 /* ---------- défis : événements ---------- */
 const challenge=id=>{renderDefis.tgt=id;if(curView()!=='tour')goView('tour'),route();renderDefis();const x=$('#dNew .dslot');if(x){x.scrollIntoView({block:'center'});x.focus()}};
 const clearSlots=()=>{[0,1,2].forEach(i=>delete dDraft['slot'+i])};
-$('#dNew').addEventListener('input',e=>{if(e.target.dataset.sl!=null)dDraft['slot'+e.target.dataset.sl]=e.target.value});
+$('#dNew').addEventListener('input',e=>{const el=e.target;if(el.dataset.sl==null)return;dDraft['slot'+el.dataset.sl]=el.value;
+  const bad=!!el.value&&!gymOpenAt(curGym(),new Date(el.value).getTime());el.classList.toggle('bad',bad);const t=el.parentNode.querySelector('.bad-t');if(t)t.hidden=!bad});
 $('#dNew').addEventListener('change',e=>{if(e.target.id==='dA'){renderDefis.a=e.target.value;renderDefis()}});
 $('#dNew').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='dGo'&&$('#dA')&&$('#dB').value)defiOp('create',{a:$('#dA').value,b:$('#dB').value,slots:readSlots()}).then(ok=>{if(ok){clearSlots();renderDefis()}});
-  if(b.id==='dSend'){const a=myLadderId(),sl=readSlots();if(!sl.length)return toast('Proposez au moins un créneau.');if(a)defiOp('create',{a,b:renderDefis.tgt,slots:sl}).then(ok=>{if(ok){renderDefis.tgt=null;clearSlots();renderDefis()}})}
+  if(b.id==='dSend'){const a=myLadderId(),sl=readSlots();if(!sl.length)return toast('Proposez au moins un créneau.');{const ge=gymSlotErr(curGym(),normSlots(sl));if(ge)return toast(ge)}if(a)defiOp('create',{a,b:renderDefis.tgt,slots:sl}).then(ok=>{if(ok){renderDefis.tgt=null;clearSlots();renderDefis()}})}
   if(b.id==='dBack'){renderDefis.tgt=null;renderDefis()}
   if(b.dataset.dch)challenge(b.dataset.dch)});
 $('#dOpen').addEventListener('input',e=>{const d=e.target.dataset;if(d.dd)dDraft[d.dd+'_'+d.k+'_'+d.i]=e.target.value});
@@ -1677,7 +1783,7 @@ async function boot(){
   }
   const q=new URLSearchParams(location.search).get('t');
   if(!API){
-    await loadReg();
+    await loadReg();await loadGyms();
     if(!Object.keys(lAll()).length){let old=null;try{old=JSON.parse(lsGet(KEY))}catch(e){}
       const t=old&&old.players?norm(old):seed();
       if(!REG.players.length){const taken=new Set();const G=['Femme','Homme'];
@@ -1693,7 +1799,7 @@ async function boot(){
   let needLogin=false;
   try{
     const L=await listT();
-    if(role==='admin')await loadReg();
+    if(role==='admin'){await loadReg();await loadGyms()}
     if(id&&!L.some(t=>t.id===id)){if(q)toast('Ce tournoi est introuvable.');id=null}
     if(!id){const live=L.filter(t=>t.live);if(L.length===1&&(isPlayer()||lsGet(KEY+'-cur')===null))id=L[0].id;else if(isPlayer()&&live.length===1)id=live[0].id}
   }catch(e){if(e.status===401&&!isLocalT(id)){needLogin=true;id=null;setOnline(true)}else if(e.status!==401){setOnline(false);if(!isLocalT(id))toast(srvError(e))}}
