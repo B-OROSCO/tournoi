@@ -203,10 +203,10 @@ function defiPush($id, $old, $new) {
     $pl = []; foreach ($new['players'] as $p) if (is_array($p) && isset($p['id'])) $pl[$p['id']] = $p;
     $tname = (string)($new['settings']['name'] ?? 'Tournoi');
     $url = '?t=' . rawurlencode($id) . '#tour';
-    $g = gymOf($new);
-    $where = $g ? ' · ' . $g['name'] : '';
     foreach ($new['defis'] as $x) {
         if (!is_array($x) || !empty($x['done'])) continue;
+        $g = defiGym($new, $x);
+        $where = $g ? ' · ' . $g['name'] : '';
         $a = $pl[$x['a'] ?? ''] ?? null; $b = $pl[$x['b'] ?? ''] ?? null;
         if (!$a || !$b) continue;
         $an = (string)($a['name'] ?? '?'); $bn = (string)($b['name'] ?? '?');

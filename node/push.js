@@ -115,15 +115,16 @@ module.exports = function (DIR, cfgFile) {
   }
 
   /* défis : nouveau défi -> joueur défié ; créneau choisi -> challenger */
-  function defis(id, old, nw, gym, frDate, subject) {
+  function defis(id, old, nw, gymFor, frDate, subject) {
     if (!nw || !nw.settings || nw.settings.format !== 'defi' || !Array.isArray(nw.defis)) return;
     const seen = {}; ((old && old.defis) || []).forEach(x => { if (x) seen[x.id] = x; });
     const pl = {}; (nw.players || []).forEach(p => { if (p) pl[p.id] = p; });
-    const tname = (nw.settings.name || 'Tournoi'), url = '?t=' + encodeURIComponent(id) + '#tour', where = gym ? ' · ' + gym.name : '';
+    const tname = (nw.settings.name || 'Tournoi'), url = '?t=' + encodeURIComponent(id) + '#tour';
     nw.defis.forEach(x => {
       if (!x || x.done) return;
       const A = pl[x.a], B = pl[x.b]; if (!A || !B) return;
       const prev = seen[x.id];
+      const gym = gymFor(x), where = gym ? ' · ' + gym.name : '';
       if (!prev) {
         const n = (x.slots || []).length;
         to([B.rid], { title: 'Défi : ' + A.name + ' vous défie', body: A.name + ' vous lance un défi dans « ' + tname + ' »' + where + '. ' + (n ? (n === 1 ? 'Un créneau proposé : ouvrez l\'appli pour l\'accepter.' : n + ' créneaux proposés : choisissez le vôtre dans l\'appli.') : 'Convenez d\'un horaire ensemble.'), url, tag: 'defi-' + x.id }, subject);

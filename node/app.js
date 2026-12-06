@@ -477,7 +477,7 @@ function api(req, res, url) {
       const next = { version: s.version + 1, data: d };
       try { writeJson(fileOf(id), next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
       send(res, 200, { version: next.version, data: d }, a);
-      try { PUSH.defis(id, before, d, gymOf(d), frDate, pushSubject(req)); } catch (e) {}
+      try { PUSH.defis(id, before, d, x => (x.gym && gymById(x.gym)) || gymOf(d), frDate, pushSubject(req)); } catch (e) {}
     });
   }
 
@@ -497,7 +497,7 @@ function api(req, res, url) {
     const next = { version: s.version + 1, data: j.data };
     try { writeJson(fileOf(id), next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
     send(res, 200, { version: next.version }, a);
-    try { PUSH.defis(id, s.data, j.data, gymOf(j.data), frDate, pushSubject(req)); } catch (e) {}
+    try { PUSH.defis(id, s.data, j.data, x => (x.gym && gymById(x.gym)) || gymOf(j.data), frDate, pushSubject(req)); } catch (e) {}
   });
 }
 
