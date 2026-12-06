@@ -193,6 +193,21 @@ body.defi .nodefi,body:not(.defi) .defionly{display:none!important}
 .score.sets{gap:6px;flex-wrap:wrap;justify-content:flex-end}.score.sets input{width:52px;font-size:24px}
 .court.many .side{grid-template-columns:minmax(0,1fr)}.court.many .score.sets{justify-content:flex-start;flex-wrap:nowrap}
 .dtg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.court.defi{grid-template-rows:auto auto 1fr 6px 1fr auto}
+.court .dsl{padding:8px 12px;border-bottom:2px solid rgba(255,255,255,.6);font-size:15px}
+.court .dsl button{border-color:#fff;background:transparent;color:#fff;min-height:36px;padding:4px 10px;font-size:15px}
+.court .dsl button.acc{background:var(--acc);border-color:var(--acc);color:#1d1a05}
+.court .dsl .chip{display:inline-block;padding:2px 10px;border-radius:99px;background:rgba(0,0,0,.22)}
+.dslotin{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:8px}
+.dslotin label{display:grid;gap:4px;font-weight:600}.dslotin input{width:100%}
+.dchartw{position:relative;margin-top:14px}.dchart svg{width:100%;height:auto;display:block;touch-action:pan-y}
+.dchart .gl{stroke:var(--bd);stroke-width:1}.dchart .ax{fill:var(--mute);font:500 12px Barlow,sans-serif}
+.dchart .ser path{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round}.dchart .ser.me path{stroke-width:3.5}
+.dchart .ser circle{fill:var(--c);stroke:var(--card);stroke-width:2}.dchart .dl{fill:var(--ink);font:600 13px Barlow,sans-serif}
+.dchart .cr{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}
+.dtip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;box-shadow:0 6px 18px rgba(0,0,0,.15);font-size:14px;min-width:170px;z-index:5}
+.dtip[hidden],#dChartCard[hidden]{display:none}
+i.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;flex:none}
 .dhl{padding:10px 0;border-bottom:1px solid var(--bd)}
 .dhl:last-child{border-bottom:0}
 td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
@@ -344,6 +359,12 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   <div class="bar edit defionly" style="margin-top:12px"><button class="ghost" id="dShuffle">Mélanger le classement au hasard</button></div>
   <p class="note defionly">Classement par défis : chaque inscrit peut défier un joueur classé jusqu'à <span class="dRangeTxt">3</span> rangs au-dessus de lui. S'il gagne, il prend sa place et les joueurs entre les deux reculent d'un rang ; s'il perd, rien ne change. Un joueur ne peut avoir qu'un défi en cours à la fois. Les nouveaux inscrits arrivent en bas du classement.</p>
   <p class="note nodefi">Chaque joueur marque les points de son côté du filet (ceux de sa paire en double), plus la prime s'il gagne (la moitié en cas d'égalité). Égalité au classement : départagée par victoires, puis par différence de points.</p>
+  <div class="card defionly" id="dChartCard" style="margin-top:28px">
+    <h3>Évolution du classement</h3>
+    <p class="note" id="dChartNote" style="margin-top:0"></p>
+    <div class="chips" id="dChartSel" aria-label="Joueurs affichés sur le graphe"></div>
+    <div class="dchartw"><div class="dchart" id="dChart"></div><div class="dtip" id="dTip" hidden></div></div>
+  </div>
   <div class="card" style="margin-top:28px">
     <h3>Exporter en fichier</h3>
     <div class="bar">
@@ -846,9 +867,11 @@ const setsTxt=d=>Array.isArray(d.sets)&&d.sets.length?' ('+d.sets.map(x=>x[0]+'-
 /* même logique que le serveur (api-core.php et node/app.js) : renvoie un message d'erreur, ou '' si tout va bien */
 function applyDefi(T,op,b,by){
   T.defis=Array.isArray(T.defis)?T.defis:[];T.ladder=ladder(T);
-  if(op==='create'){const e=defiErr(T,b.a,b.b);if(e)return e;T.defis.push({id:uid(),a:b.a,b:b.b,sa:null,sb:null,at:now(),done:false,by:by||''});return ''}
+  if(op==='create'){const e=defiErr(T,b.a,b.b);if(e)return e;const sl=normSlots(b.slots);if(by&&!sl.length)return 'Proposez au moins un créneau.';
+    T.defis.push({id:uid(),a:b.a,b:b.b,sa:null,sb:null,at:now(),done:false,by:by||'',slots:sl,slot:null});return ''}
   const d=T.defis.find(x=>x.id===b.d&&!x.done);if(!d)return 'Ce défi n\'existe plus.';
   if(op==='cancel'){T.defis=T.defis.filter(x=>x!==d);return ''}
+  if(op==='slot'){const t=+b.t;if(!(d.slots||[]).includes(t))return 'Ce créneau n\'est pas proposé.';d.slot=t;d.slotAt=now();return ''}
   if(op==='result'){
     const c=checkSets(T,b.sets);if(c.err)return c.err;
     const sa=c.sa,sb=c.sb,L=T.ladder,ra=L.indexOf(d.a),rb=L.indexOf(d.b);
@@ -858,9 +881,16 @@ function applyDefi(T,op,b,by){
   }
   return 'Action inconnue.';
 }
+/* créneaux proposés par le challenger : 1 à 3 dates (ms), dans les 90 jours */
+function normSlots(raw){const t=now();return [...new Set((Array.isArray(raw)?raw:[]).map(Number).filter(x=>Number.isFinite(x)&&x>t-3600e3&&x<t+90*864e5).map(x=>Math.round(x/60000)*60000))].sort((x,y)=>x-y).slice(0,3)}
+const fmtSlot=t=>{const d=new Date(t);return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
+function slotInputs(){const mn=new Date(now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  return `<div class="dslotin">${[0,1,2].map(i=>`<label><span>Créneau ${i+1}${i?' <span class="note">(facultatif)</span>':''}</span><input type="datetime-local" class="dslot" data-sl="${i}" min="${mn}" value="${esc(dDraft['slot'+i]||'')}"></label>`).join('')}</div>`}
+const readSlots=()=>[...document.querySelectorAll('#dNew .dslot')].map(i=>i.value?new Date(i.value).getTime():null).filter(x=>x!=null);
 function defiToast(op,b){
   if(op==='create')return toast(`Défi lancé : ${name(b.a)} contre ${name(b.b)}.`);
   if(op==='cancel')return toast('Défi annulé.');
+  if(op==='slot')return toast('Créneau choisi : '+fmtSlot(+b.t)+'.');
   const d=S.defis.find(x=>x.id===b.d);if(!d)return;
   toast((d.up?`${name(d.a)} gagne et prend la ${ord(d.rb)} place !`:d.sa>d.sb?`${name(d.a)} gagne.`:`${name(d.b)} gagne et garde sa place.`)+setsTxt(d));
 }
@@ -890,15 +920,16 @@ function renderDefis(){
   if(ed){
     const chal=L.filter(id=>defiTargets(S,id).length);
     const a=chal.includes(renderDefis.a)?renderDefis.a:chal[0];
-    h='<h3>Lancer un défi</h3>'+(chal.length?`<div class="bar"><select id="dA" aria-label="Joueur qui lance le défi">${chal.map(id=>`<option value="${esc(id)}"${id===a?' selected':''}>${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select><span>défie</span><select id="dB" aria-label="Joueur défié">${defiTargets(S,a).map(id=>`<option value="${esc(id)}">${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select><button class="pri" id="dGo">Lancer le défi</button></div>`:
+    h='<h3>Lancer un défi</h3>'+(chal.length?`<div class="bar"><select id="dA" aria-label="Joueur qui lance le défi">${chal.map(id=>`<option value="${esc(id)}"${id===a?' selected':''}>${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select><span>défie</span><select id="dB" aria-label="Joueur défié">${defiTargets(S,a).map(id=>`<option value="${esc(id)}">${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select></div><p class="note" style="margin:12px 0 0">Créneaux proposés au joueur défié (facultatif) :</p>${slotInputs()}<div class="bar" style="margin-top:12px"><button class="pri" id="dGo">Lancer le défi</button></div>`:
       '<p class="note">Aucun défi possible pour l\'instant : il faut au moins 2 joueurs présents et sans défi en cours.</p>');
   }else if(isPlayer()&&me1&&!lk){
     const t=defiTargets(S,me1),vs=od.filter(d=>mineIds.includes(d.b));
     /* avis : défis reçus, signalés une fois par une bulle */
     const seen=(()=>{try{return JSON.parse(lsGet(KEY+'-dseen'))||[]}catch(e){return []}})(),fresh=vs.filter(d=>!seen.includes(d.id));
     if(fresh.length){toast(`${name(fresh[0].a)} vous a défié !`);lsSet(KEY+'-dseen',JSON.stringify([...seen,...fresh.map(d=>d.id)].slice(-50)))}
-    h=vs.map(d=>`<p class="lock" style="margin:0 0 12px">⚔️ <strong>${esc(name(d.a))}</strong> (${rkTxt(rk(d.a))}) vous a défié le ${esc(fmtDate(d.at))}. Jouez le match puis saisissez le score ci-dessous.</p>`).join('')+
+    h=vs.map(d=>`<p class="lock" style="margin:0 0 12px">⚔️ <strong>${esc(name(d.a))}</strong> (${rkTxt(rk(d.a))}) vous a défié le ${esc(fmtDate(d.at))}. ${d.slot?'Match prévu le '+esc(fmtSlot(d.slot))+'.':(d.slots||[]).length?'Choisissez un créneau dans la carte du défi.':'Convenez d\'un horaire ensemble.'} Après le match, saisissez le score ci-dessous.</p>`).join('')+
       `<h3>Vous êtes au ${rkTxt(rk(me1))} rang</h3>`+(busy(S,me1)?'<p class="note">Vous avez un défi en cours : jouez-le avant d\'en lancer un autre.</p>':
+      t.includes(renderDefis.tgt)?`<p style="margin:0 0 4px"><strong>Défier ${esc(name(renderDefis.tgt))}</strong> (${rkTxt(rk(renderDefis.tgt))}) : proposez des créneaux, ${esc(name(renderDefis.tgt))} choisira celui qui lui convient.</p>${slotInputs()}<div class="bar" style="margin-top:12px"><button class="pri" id="dSend">Envoyer le défi</button><button class="ghost" id="dBack">Retour</button></div>`:
       t.length?`<p class="note" style="margin-top:0">Choisissez le joueur à défier :</p><div class="dtg">${t.map(id=>`<button class="pri" data-dch="${esc(id)}">Défier ${esc(name(id))} (${rkTxt(rk(id))})</button>`).join('')}</div>`:
       rk(me1)===1?'<p class="note">Vous êtes en tête : à vous de défendre votre place !</p>':'<p class="note">Personne n\'est disponible à défier pour l\'instant (joueurs déjà en défi ou absents).</p>');
   }
@@ -906,13 +937,18 @@ function renderDefis(){
   Object.keys(dDraft).forEach(k=>{if(!od.some(d=>k.startsWith(d.id)))delete dDraft[k]});
   $('#dOpen').innerHTML=od.length?od.map(d=>{const my=mineIds.includes(d.a)||mineIds.includes(d.b),can=ed||(my&&!lk);
     const side=(id,k)=>`<div class="side"><div class="names"><span class="rkb">${rkTxt(rk(id))}</span>${av(id)}${esc(name(id))}</div><div class="score sets">${Array.from({length:dSets()},(_,i)=>{const ds=d.id+'_'+k+'_'+i,sv=Array.isArray(d.sets)&&d.sets[i]?d.sets[i][k]:'';return `<input type="number" inputmode="numeric" min="0" data-dd="${esc(d.id)}" data-k="${k}" data-i="${i}" value="${esc(dDraft[ds]??sv??'')}" placeholder="${i+1}" aria-label="Set ${i+1}, score de ${esc(name(id))}" ${can?'':'disabled'}>`}).join('')}</div></div>`;
-    return `<div class="court defi${dSets()>3?' many':''}${my?' mine':''}"><div class="hd"><span>Défi${my?' <span class="you">Votre défi</span>':''}</span><span class="st">${esc(fmtTxt())}</span></div>${side(d.a,0)}<div class="net"></div>${side(d.b,1)}`+
+    return `<div class="court defi${dSets()>3?' many':''}${my?' mine':''}"><div class="hd"><span>Défi${my?' <span class="you">Votre défi</span>':''}</span><span class="st">${esc(fmtTxt())}</span></div>${slotRow(d,ed||(mineIds.includes(d.b)&&!lk))}${side(d.a,0)}<div class="net"></div>${side(d.b,1)}`+
       (can?`<div class="dact"><button class="acc" data-dres="${esc(d.id)}">Valider le résultat</button>${ed||mineIds.includes(d.a)?`<button data-dcan="${esc(d.id)}">Annuler le défi</button>`:''}</div>`:'')+'</div>'}).join(''):'<p class="note" style="grid-column:1/-1">Aucun défi en cours.</p>';
   const done=S.defis.filter(d=>d.done).sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
   $('#dHist').innerHTML=done.length?done.map(d=>{const w=d.sa>d.sb;
     return `<div class="dhl"><strong>${esc(name(w?d.a:d.b))}</strong> bat ${esc(name(w?d.b:d.a))} ${Array.isArray(d.sets)?(w?d.sa:d.sb)+' set'+((w?d.sa:d.sb)>1?'s':'')+' à '+(w?d.sb:d.sa)+esc(setsTxt(d)):(w?d.sa:d.sb)+' à '+(w?d.sb:d.sa)}<br><span class="note">${d.up?`${esc(name(d.a))} passe de la ${ord(d.ra)} à la ${ord(d.rb)} place`:w?'Classement inchangé':`${esc(name(d.b))} garde sa ${ord(d.rb)} place`} · ${esc(fmtDate(d.doneAt))}</span></div>`}).join(''):'<p class="note" style="margin:0">Aucun défi joué pour l\'instant.</p>';
 }
+function slotRow(d,pick){
+  if(d.slot)return `<div class="dsl">📅 Match prévu le <strong>${esc(fmtSlot(d.slot))}</strong>${pick&&d.slots.length>1?` <button data-dslc="${esc(d.id)}">Changer</button>`:''}</div>`;
+  const sl=d.slots||[];if(!sl.length)return '<div class="dsl">Pas de créneau proposé : horaire à convenir.</div>';
+  return `<div class="dsl">${pick?'Choisissez un créneau :':'Créneaux proposés :'}<div class="dtg" style="margin-top:6px">${sl.map(t=>pick?`<button class="acc" data-dslot="${esc(d.id)}" data-t="${t}">${esc(fmtSlot(t))}</button>`:`<span class="chip">${esc(fmtSlot(t))}</span>`).join('')}</div></div>`}
 function renderLadder(){
+  renderChart();
   const L=ladder(),{st}=stats(),mineIds=myIds(),ed=ED(),me1=myLadderId();
   const tg=isPlayer()&&me1&&!lockedElsewhere()?defiTargets(S,me1):[];
   $('#rankTitle').textContent='Classement par défis';
@@ -1225,6 +1261,7 @@ function renderHeader(){
 }
 function route(){const v=curView();if(v==='tournois')renderList();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
   views.forEach(x=>{$('#v-'+x).hidden=x!==v;document.querySelectorAll(`a[href="#${x}"]`).forEach(a=>{if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})});
+  if(v==='classement'&&S&&isDefi())renderChart();
   scrollTo(0,0)}
 addEventListener('hashchange',route);
 
@@ -1552,16 +1589,78 @@ const load=t=>{try{const o=JSON.parse(t);if(!o.players||!o.rounds)throw 0;S=norm
 $('#loadJ').onclick=()=>load($('#json').value);
 $('#fileJ').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(load)};
 $('#wipe').onclick=()=>{const b=$('#wipe');if(b.dataset.c){const s=empty();s.settings={...S.settings,name:'Tournoi de badminton'};s.timer.left=S.settings.duration*60000;S=s;commit(true);render();delete b.dataset.c;b.textContent='Tout effacer';toast('Tournoi remis à zéro.')}else{b.dataset.c=1;b.textContent='Confirmer : tout effacer';setTimeout(()=>{delete b.dataset.c;b.textContent='Tout effacer'},4000)}};
+/* ---------- graphe : évolution du classement par défis ---------- */
+/* Rangs reconstitués à partir du classement actuel en défaisant les défis joués, du plus récent au plus ancien.
+   Un réglage manuel du classement (↑ ↓) entre deux défis n'est donc pas visible sur le graphe. */
+function ladderHistory(){
+  const done=S.defis.filter(d=>d.done).sort((x,y)=>(x.doneAt||0)-(y.doneAt||0));
+  const snaps=[];let L=ladder().slice();
+  for(let k=done.length-1;k>=0;k--){const d=done[k];snaps.unshift({d,L:L.slice()});
+    if(d.up){const i=L.indexOf(d.a);if(i>=0){L.splice(i,1);L.splice(Math.min(L.length,Math.max(0,(d.ra||1)-1)),0,d.a)}}}
+  snaps.unshift({d:null,L:L.slice()});
+  return snaps;
+}
+/* 8 couleurs de série (ordre fixe, version claire / sombre), attribuées à la sélection et gardées par joueur */
+const SERIES=[['#257de0','#338ced'],['#f47230','#e76624'],['#00b894','#00a888'],['#f2a600','#d28e05'],['#ee7fac','#e24d8b'],['#008a17','#0aac23'],['#6a4ce2','#9887ef'],['#ec4647','#eb6263']];
+const serCol=i=>`light-dark(${SERIES[i][0]},${SERIES[i][1]})`;
+let chartSel=null,chartTid=null;
+function defaultSel(L){const mine=myLadderId();
+  if(mine){const i=L.indexOf(mine),lo=Math.max(0,Math.min(i-3,L.length-6));return L.slice(lo,lo+6)}
+  return L.slice(0,5)}
+function renderChart(){
+  const card=$('#dChartCard');if(!isDefi()){card.hidden=true;return}card.hidden=false;
+  const H=ladderHistory(),L=ladder(),n=H.length-1;
+  if(chartTid!==TID||!chartSel){chartTid=TID;chartSel=defaultSel(L).map((id,i)=>({id,c:i}))}
+  chartSel=chartSel.filter(x=>L.includes(x.id));
+  $('#dChartSel').innerHTML=L.map(id=>{const x=chartSel.find(y=>y.id===id);return `<label><input type="checkbox" value="${esc(id)}" ${x?'checked':''}>${x?`<i class="sw" style="background:${serCol(x.c)}"></i>`:''}${esc(name(id))}</label>`}).join('');
+  if(!n){$('#dChart').innerHTML='';$('#dChartNote').textContent='Le graphe apparaîtra après le premier défi joué.';return}
+  $('#dChartNote').textContent='Rang de chaque joueur après chaque défi joué (1er en haut). Cochez jusqu\'à 8 joueurs ; survolez ou touchez le graphe pour le détail.';
+  const W=Math.max(300,Math.round($('#dChart').clientWidth)||760),lbl=chartSel.length<=4&&W>=520,P={l:44,r:lbl?110:18,t:14,b:34},N=L.length,Hh=Math.max(200,Math.min(420,N*26+P.t+P.b));
+  const x=i=>P.l+(W-P.l-P.r)*(n?i/n:0),y=r=>P.t+(Hh-P.t-P.b)*(N>1?(r-1)/(N-1):.5);
+  const step=Math.max(1,Math.ceil(N/8)),ranks=[];for(let r=1;r<=N;r+=step)ranks.push(r);if(ranks[ranks.length-1]!==N)ranks.push(N);
+  const tk=Math.max(1,Math.ceil(n/Math.max(2,Math.floor(W/110)))),xt=[];for(let i=0;i<=n;i+=tk)xt.push(i);if(xt[xt.length-1]!==n)xt.push(n);
+  const lab=i=>i?'Défi '+i:'Départ';
+  let g=ranks.map(r=>`<line x1="${P.l}" x2="${W-P.r}" y1="${y(r)}" y2="${y(r)}" class="gl"/><text x="${P.l-8}" y="${y(r)+4}" text-anchor="end" class="ax">${rkTxt(r)}</text>`).join('')+
+    xt.map(i=>`<text x="${x(i)}" y="${Hh-10}" text-anchor="${i===0?'start':i===n?'end':'middle'}" class="ax">${esc(lab(i))}</text>`).join('');
+  const lines=chartSel.map(({id,c})=>{const rk=H.map(h=>h.L.indexOf(id)+1);let d=`M${x(0)},${y(rk[0])}`;
+    for(let i=1;i<=n;i++)d+=`H${x(i)}V${y(rk[i])}`;
+    const dots=rk.map((r,i)=>i&&r!==rk[i-1]?`<circle cx="${x(i)}" cy="${y(r)}" r="4.5"/>`:'').join('');
+    const me=myIds().includes(id);
+    return `<g style="--c:${serCol(c)}" class="ser${me?' me':''}" data-id="${esc(id)}"><path d="${d}"/>${dots}${lbl?`<text x="${W-P.r+8}" y="${y(rk[n])+4}" class="dl">${esc(name(id))}</text>`:''}</g>`}).join('');
+  $('#dChart').innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Évolution du rang des joueurs sélectionnés au fil des défis">${g}${lines}<line id="dCross" y1="${P.t}" y2="${Hh-P.b}" class="cr" visibility="hidden"/><rect x="${P.l}" y="0" width="${W-P.l-P.r}" height="${Hh}" fill="transparent" id="dHit"/></svg>`;
+  const svg=$('#dChart svg'),tip=$('#dTip');
+  const show=ev=>{const b=svg.getBoundingClientRect(),px=(ev.clientX-b.left)*W/b.width,i=Math.max(0,Math.min(n,Math.round((px-P.l)/((W-P.l-P.r)/n))));
+    const cr=$('#dCross');cr.setAttribute('x1',x(i));cr.setAttribute('x2',x(i));cr.setAttribute('visibility','visible');
+    const h=H[i],dd=h.d,w=dd&&dd.sa>dd.sb;
+    tip.innerHTML=`<strong>${i?'Défi '+i+' · '+esc(fmtDate(dd.doneAt)):'Classement de départ'}</strong>${dd?`<div class="note" style="margin:2px 0 6px">${esc(name(w?dd.a:dd.b))} bat ${esc(name(w?dd.b:dd.a))}${esc(setsTxt(dd))}</div>`:''}`+
+      chartSel.map(s=>({s,r:h.L.indexOf(s.id)+1})).sort((p,q)=>p.r-q.r).map(({s,r})=>`<div><i class="sw" style="background:${serCol(s.c)}"></i>${rkTxt(r)} · ${esc(name(s.id))}</div>`).join('');
+    tip.hidden=false;const cw=$('#dChart').getBoundingClientRect(),tx=ev.clientX-cw.left;
+    tip.style.left=Math.max(0,Math.min(cw.width-tip.offsetWidth,tx+(tx>cw.width/2?-tip.offsetWidth-14:14)))+'px';tip.style.top=Math.max(0,ev.clientY-cw.top-20)+'px'};
+  const hide=()=>{tip.hidden=true;$('#dCross').setAttribute('visibility','hidden')};
+  $('#dHit').addEventListener('pointermove',show);$('#dHit').addEventListener('pointerdown',show);$('#dHit').addEventListener('pointerleave',hide);
+}
+addEventListener('resize',()=>{clearTimeout(renderChart.t);renderChart.t=setTimeout(()=>{if(isDefi()&&curView()==='classement')renderChart()},200)});
+$('#dChartSel').addEventListener('change',e=>{const id=e.target.value;if(!id)return;
+  if(e.target.checked){if(chartSel.length>=8){e.target.checked=false;return toast('8 joueurs au maximum sur le graphe.')}
+    const used=chartSel.map(x=>x.c);chartSel.push({id,c:[0,1,2,3,4,5,6,7].find(c=>!used.includes(c))})}
+  else chartSel=chartSel.filter(x=>x.id!==id);
+  renderChart()});
 /* ---------- défis : événements ---------- */
-const challenge=id=>{const a=myLadderId();if(a)defiOp('create',{a,b:id})};
+const challenge=id=>{renderDefis.tgt=id;if(curView()!=='tour')goView('tour'),route();renderDefis();const x=$('#dNew .dslot');if(x){x.scrollIntoView({block:'center'});x.focus()}};
+const clearSlots=()=>{[0,1,2].forEach(i=>delete dDraft['slot'+i])};
+$('#dNew').addEventListener('input',e=>{if(e.target.dataset.sl!=null)dDraft['slot'+e.target.dataset.sl]=e.target.value});
 $('#dNew').addEventListener('change',e=>{if(e.target.id==='dA'){renderDefis.a=e.target.value;renderDefis()}});
 $('#dNew').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='dGo'&&$('#dA')&&$('#dB').value)defiOp('create',{a:$('#dA').value,b:$('#dB').value});
+  if(b.id==='dGo'&&$('#dA')&&$('#dB').value)defiOp('create',{a:$('#dA').value,b:$('#dB').value,slots:readSlots()}).then(ok=>{if(ok){clearSlots();renderDefis()}});
+  if(b.id==='dSend'){const a=myLadderId(),sl=readSlots();if(!sl.length)return toast('Proposez au moins un créneau.');if(a)defiOp('create',{a,b:renderDefis.tgt,slots:sl}).then(ok=>{if(ok){renderDefis.tgt=null;clearSlots();renderDefis()}})}
+  if(b.id==='dBack'){renderDefis.tgt=null;renderDefis()}
   if(b.dataset.dch)challenge(b.dataset.dch)});
 $('#dOpen').addEventListener('input',e=>{const d=e.target.dataset;if(d.dd)dDraft[d.dd+'_'+d.k+'_'+d.i]=e.target.value});
 $('#dOpen').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.dres){const id=b.dataset.dres,v=(k,i)=>{const x=document.querySelector(`#dOpen input[data-dd="${CSS.escape(id)}"][data-k="${k}"][data-i="${i}"]`);return x?x.value:''};
     defiOp('result',{d:id,sets:Array.from({length:dSets()},(_,i)=>[v(0,i),v(1,i)])})}
+  if(b.dataset.dslot)defiOp('slot',{d:b.dataset.dslot,t:+b.dataset.t});
+  if(b.dataset.dslc){const d=S.defis.find(x=>x.id===b.dataset.dslc);if(d&&ED()){d.slot=null;touch();commit(true);render()}else if(d){d.slot=null;renderDefis()}}
   if(b.dataset.dcan){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer l\'annulation';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Annuler le défi'}},4000);return}defiOp('cancel',{d:b.dataset.dcan})}});
 $('#rank').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.dch)challenge(b.dataset.dch);

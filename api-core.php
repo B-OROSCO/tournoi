@@ -10,7 +10,7 @@
  * GET  ?t=<id>[&since=N]            un tournoi
  * POST ?t=<id> {base,data}          enregistre un tournoi (admin)
  * POST ?t=<id>&action=score {round,match,sa,sb}   score d'un match du tour en cours (admin, ou joueur sur son match)
- * POST ?t=<id>&action=defi {op,...}  mode défi : op=create {a,b} | result {d,sets:[[a,b],…]} | cancel {d} (admin, ou joueur concerné)
+ * POST ?t=<id>&action=defi {op,...}  mode défi : op=create {a,b,slots} | slot {d,t} | result {d,sets:[[a,b],…]} | cancel {d} (admin, ou joueur concerné)
  * POST ?t=<id>&action=delete        met le tournoi à la corbeille (admin)
  * GET  ?reg=1                       référentiel (admin) ou sa propre fiche (joueur)
  * POST ?reg=1 {base,players}        enregistre le référentiel (admin)
@@ -167,11 +167,29 @@ function defiSets($raw, $d) {
 }
 function okMail($m) { return strlen($m) <= 120 && filter_var($m, FILTER_VALIDATE_EMAIL) !== false && !preg_match('/[\r\n,;<>]/', $m); }
 /* Prévient par e-mail le joueur défié de chaque nouveau défi (si sa fiche a une adresse). Envoi par la fonction mail() de l'hébergement. */
+/* créneaux proposés : 1 à 3 dates (ms), dans les 90 jours, à la minute */
+function defiSlots($raw, $now) {
+    $o = [];
+    foreach (is_array($raw) ? $raw : [] as $v) {
+        if (!is_numeric($v)) continue;
+        $v = (int)(round((float)$v / 60000) * 60000);
+        if ($v > $now - 3600000 && $v < $now + 90 * 86400000 && !in_array($v, $o, true)) $o[] = $v;
+    }
+    sort($o);
+    return array_slice($o, 0, 3);
+}
+/* date en français, heure de Paris : « samedi 13 décembre à 18:00 » */
+function frDate($ms) {
+    $d = new DateTime('@' . intdiv((int)$ms, 1000)); $d->setTimezone(new DateTimeZone('Europe/Paris'));
+    $j = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    $m = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    return $j[(int)$d->format('w')] . ' ' . $d->format('j') . ' ' . $m[(int)$d->format('n') - 1] . ' à ' . $d->format('H:i');
+}
 function defiMails($id, $old, $new) {
     global $regFile, $MAIL_FROM;
     if (!function_exists('mail') || !is_array($new) || ($new['settings']['format'] ?? '') !== 'defi' || empty($new['defis']) || !is_array($new['defis'])) return;
     $seen = [];
-    if (is_array($old) && isset($old['defis']) && is_array($old['defis'])) foreach ($old['defis'] as $x) if (is_array($x)) $seen[(string)($x['id'] ?? '')] = 1;
+    if (is_array($old) && isset($old['defis']) && is_array($old['defis'])) foreach ($old['defis'] as $x) if (is_array($x)) $seen[(string)($x['id'] ?? '')] = $x;
     $pl = []; foreach ($new['players'] as $p) if (is_array($p) && isset($p['id'])) $pl[$p['id']] = $p;
     $reg = null;
     $host = preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
@@ -182,20 +200,31 @@ function defiMails($id, $old, $new) {
     $P = (int)($new['settings']['defiPoints'] ?? 21); if ($P < 1 || $P > 99) $P = 21;
     $fmt = $N === 1 ? '1 set de ' . $P . ' points' : (intdiv($N, 2) + 1) . ' sets gagnants de ' . $P . ' points';
     $tname = (string)($new['settings']['name'] ?? 'Tournoi');
-    foreach ($new['defis'] as $x) {
-        if (!is_array($x) || !empty($x['done']) || isset($seen[(string)($x['id'] ?? '')])) continue;
-        $a = $pl[$x['a'] ?? ''] ?? null; $b = $pl[$x['b'] ?? ''] ?? null;
-        if (!$a || !$b || empty($b['rid'])) continue;
+    $link = $base . '?t=' . rawurlencode($id) . '#tour';
+    $headers = "From: Tournois de badminton <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+    $mailOf = function ($p) use (&$reg, $regFile) {
+        if (!$p || empty($p['rid'])) return '';
         if ($reg === null) $reg = readJson($regFile, ['version' => 0, 'players' => []])['players'];
-        $to = '';
-        foreach ($reg as $r) if (($r['id'] ?? null) === $b['rid']) $to = (string)($r['email'] ?? '');
-        if ($to === '' || !okMail($to)) continue;
+        foreach ($reg as $r) if (($r['id'] ?? null) === $p['rid']) { $m = (string)($r['email'] ?? ''); return okMail($m) ? $m : ''; }
+        return '';
+    };
+    $send = function ($to, $subj, $body) use ($headers) { if ($to !== '') @mail($to, '=?UTF-8?B?' . base64_encode($subj) . '?=', $body, $headers); };
+    foreach ($new['defis'] as $x) {
+        if (!is_array($x) || !empty($x['done'])) continue;
+        $a = $pl[$x['a'] ?? ''] ?? null; $b = $pl[$x['b'] ?? ''] ?? null;
+        if (!$a || !$b) continue;
         $an = (string)($a['name'] ?? '?'); $bn = (string)($b['name'] ?? '?');
-        $subject = '=?UTF-8?B?' . base64_encode('Défi : ' . $an . ' vous défie') . '?=';
-        $body = "Bonjour $bn,\n\n$an vous lance un défi dans « $tname ».\nLe match se joue en $fmt. En cas de victoire, $an prend votre place au classement.\n\n"
-            . "Voir le défi et saisir le score après le match :\n" . $base . '?t=' . rawurlencode($id) . "#tour\n\nÀ bientôt sur les terrains !\n";
-        $headers = "From: Tournois de badminton <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
-        @mail($to, $subject, $body, $headers);
+        $prev = $seen[(string)($x['id'] ?? '')] ?? null;
+        if ($prev === null) {
+            /* nouveau défi : on écrit au joueur défié, avec les créneaux proposés */
+            $sl = array_map('frDate', array_filter((array)($x['slots'] ?? []), 'is_numeric'));
+            $slTxt = $sl ? "\nCréneaux proposés par $an :\n- " . implode("\n- ", $sl) . "\nChoisissez celui qui vous convient dans l'appli.\n" : "\nConvenez d'un horaire avec $an.\n";
+            $send($mailOf($b), 'Défi : ' . $an . ' vous défie', "Bonjour $bn,\n\n$an vous lance un défi dans « $tname ».\nLe match se joue en $fmt. En cas de victoire, $an prend votre place au classement.\n$slTxt\n"
+                . "Voir le défi, choisir le créneau et saisir le score après le match :\n$link\n\nÀ bientôt sur les terrains !\n");
+        } elseif (!empty($x['slot']) && (int)$x['slot'] !== (int)($prev['slot'] ?? 0)) {
+            /* créneau choisi par le joueur défié : on prévient le challenger */
+            $send($mailOf($a), 'Défi : ' . $bn . ' a choisi le créneau', "Bonjour $an,\n\n$bn a choisi le créneau de votre défi dans « $tname » :\n" . frDate($x['slot']) . "\n\nLe match se joue en $fmt.\nVoir le défi :\n$link\n\nÀ bientôt sur les terrains !\n");
+        }
     }
 }
 
@@ -439,13 +468,21 @@ if ($action === 'defi') {
             $a = (string)($body['a'] ?? ''); $b = (string)($body['b'] ?? '');
             if ($player && !in_array($a, $mine, true)) $fail(403, 'Vous ne pouvez lancer un défi que pour vous-même.');
             $e = defiErr($d, $a, $b); if ($e !== '') $fail(409, $e);
-            $d['defis'][] = ['id' => substr(bin2hex(random_bytes(6)), 0, 9), 'a' => $a, 'b' => $b, 'sa' => null, 'sb' => null, 'at' => $t, 'done' => false, 'by' => $player ? $me['nick'] : ''];
+            $sl = defiSlots($body['slots'] ?? null, $t);
+            if ($player && !$sl) $fail(400, 'Proposez au moins un créneau.');
+            $d['defis'][] = ['id' => substr(bin2hex(random_bytes(6)), 0, 9), 'a' => $a, 'b' => $b, 'sa' => null, 'sb' => null, 'at' => $t, 'done' => false, 'by' => $player ? $me['nick'] : '', 'slots' => $sl, 'slot' => null];
         } else {
             $k = null;
             foreach ($d['defis'] as $i => $x) if (($x['id'] ?? null) === ($body['d'] ?? '') && empty($x['done'])) $k = $i;
             if ($k === null) $fail(409, 'Ce défi n\'existe plus.');
             $x = &$d['defis'][$k];
-            if ($op === 'cancel') {
+            if ($op === 'slot') {
+                if ($player && !in_array($x['b'], $mine, true)) $fail(403, 'Seul le joueur défié choisit le créneau.');
+                $ts = (int)($body['t'] ?? 0);
+                if (!in_array($ts, array_map('intval', (array)($x['slots'] ?? [])), true)) $fail(400, 'Ce créneau n\'est pas proposé.');
+                $x['slot'] = $ts; $x['slotAt'] = $t;
+                unset($x);
+            } elseif ($op === 'cancel') {
                 if ($player && !in_array($x['a'], $mine, true)) $fail(403, 'Seul le joueur qui a lancé le défi peut l\'annuler.');
                 unset($x); array_splice($d['defis'], $k, 1);
             } elseif ($op === 'result') {
