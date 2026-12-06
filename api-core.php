@@ -189,7 +189,11 @@ function ladderOf($d) {
     return $l;
 }
 function defiRange($d) { $n = (int)floor((float)($d['settings']['defiRange'] ?? 3)); return $n < 1 ? 3 : min(50, $n); }
-function defiBusy($d, $id) { foreach ($d['defis'] as $x) if (empty($x['done']) && (($x['a'] ?? null) === $id || ($x['b'] ?? null) === $id)) return true; return false; }
+/* un joueur peut recevoir plusieurs défis à la fois, mais n'en lance qu'un à la fois, et deux joueurs n'ont qu'un défi en cours entre eux */
+function defiLaunched($d, $id) { foreach ($d['defis'] as $x) if (empty($x['done']) && ($x['a'] ?? null) === $id) return true; return false; }
+function defiPair($d, $a, $b) { foreach ($d['defis'] as $x) if (empty($x['done']) && ((($x['a'] ?? null) === $a && ($x['b'] ?? null) === $b) || (($x['a'] ?? null) === $b && ($x['b'] ?? null) === $a))) return true; return false; }
+/* créneau déjà retenu par ce joueur pour un autre de ses défis en cours */
+function defiSlotTaken($d, $id, $ts, $not) { foreach ($d['defis'] as $x) if (empty($x['done']) && ($x['id'] ?? null) !== $not && (($x['a'] ?? null) === $id || ($x['b'] ?? null) === $id) && (int)($x['slot'] ?? 0) === $ts) return true; return false; }
 function defiErr($d, $a, $b) {
     $L = ladderOf($d); $ra = array_search($a, $L, true); $rb = array_search($b, $L, true);
     $pa = null; $pb = null;
@@ -199,7 +203,8 @@ function defiErr($d, $a, $b) {
     if ($rb >= $ra) return 'On ne peut défier qu\'un joueur mieux classé.';
     $n = defiRange($d);
     if ($ra - $rb > $n) return 'On peut défier au plus ' . $n . ' rang' . ($n > 1 ? 's' : '') . ' au-dessus.';
-    if (defiBusy($d, $a) || defiBusy($d, $b)) return 'Un des deux joueurs a déjà un défi en cours.';
+    if (defiPair($d, $a, $b)) return 'Ces deux joueurs ont déjà un défi en cours l\'un contre l\'autre.';
+    if (defiLaunched($d, $a)) return 'Ce joueur a déjà lancé un défi : il doit le jouer (ou l\'annuler) avant d\'en lancer un autre.';
     return '';
 }
 /* score d'un défi set par set : 1, 3 ou 5 sets, le gagnant d'un set marque au moins defiPoints (21 par défaut) */
@@ -564,6 +569,7 @@ if ($action === 'defi') {
                 if ($player && !in_array($x['b'], $mine, true)) $fail(403, 'Seul le joueur défié choisit le créneau.');
                 $ts = (int)($body['t'] ?? 0);
                 if (!in_array($ts, array_map('intval', (array)($x['slots'] ?? [])), true)) $fail(400, 'Ce créneau n\'est pas proposé.');
+                if (defiSlotTaken($d, $x['b'], $ts, $x['id']) || defiSlotTaken($d, $x['a'], $ts, $x['id'])) $fail(409, 'Un des deux joueurs joue déjà un autre défi à cette heure-là : choisissez un autre créneau.');
                 $x['slot'] = $ts; $x['slotAt'] = $t;
                 unset($x);
             } elseif ($op === 'cancel') {
