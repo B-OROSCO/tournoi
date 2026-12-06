@@ -6,6 +6,7 @@ Sur une formule domaine ou sans « Setup Node.js App », utilisez la version PHP
 
 Contenu
   app.js           le serveur (aucune dépendance : pas besoin de « npm install »)
+  push.js          l'envoi des notifications push
   package.json
   config.json      code organisateur (facultatif)
   public/          la page, le manifeste et l'icône
@@ -97,8 +98,25 @@ Gymnases
   s'affiche sur la carte du défi et dans l'avis au joueur défié.
 
 Mise à jour
-  Remplacez app.js et public/ (dont sw.js), sans toucher au dossier data/ (tournois et référentiel),
+  Remplacez app.js, push.js et public/ (dont sw.js), sans toucher au dossier data/ (tournois et référentiel),
   puis « Restart ».
+
+Notifications push (défis)
+  Un joueur connecté peut recevoir une notification sur son téléphone, comme un SMS, même
+  appli fermée : quand un joueur le défie, et quand son adversaire choisit le créneau. En plus de
+  l'e-mail et de l'avis dans l'appli. Gratuit : le serveur envoie lui-même les notifications
+  (norme Web Push, clés VAPID), sans service payant ni compte à créer.
+  Activation par le joueur : bouton « Mon profil » > Notifications > « Activer les notifications »
+  (ou le bandeau « Activer » en haut des défis), puis accepter la demande du téléphone.
+  « Envoyer un essai » vérifie que tout marche. À la déconnexion, l'appareil est désabonné.
+  - Android : Chrome suffit, appli installée ou non.
+  - iPhone / iPad : iOS 16.4 ou plus récent, et l'appli doit être ajoutée à l'écran d'accueil
+    depuis Safari (Partager > Sur l'écran d'accueil), puis ouverte depuis son icône.
+  - Ordinateur : Chrome, Edge, Firefox ou Safari.
+  Le site doit être en https (c'est le cas chez LWS avec le certificat SSL).
+  Les clés du site sont créées toutes seules au premier usage dans data/push-vapid.json et
+  les abonnements sont dans data/push.json (jamais écrasés par le déploiement). Ne supprimez
+  pas les clés : les joueurs devraient tout réactiver.
 
 Plusieurs tournois
   Onglet « Tournois » : créer (en reprenant éventuellement les inscrits et les règles d'un autre),

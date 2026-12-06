@@ -22,6 +22,7 @@
  * GET  ?photo=<joueur>&k=<clé>      photo de profil (JPEG) ; la clé, aléatoire, change à chaque nouvelle photo
  * POST ?photo=<joueur> {img}        enregistre la photo (admin, ou le joueur pour lui-même) ; action=delete la retire
  *   data/photos/<joueur>-<clé>.jpg   les photos (jamais écrasées par le déploiement)
+ * GET|POST ?push=1                 notifications push : voir push.php
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -33,6 +34,8 @@ if (is_file(__DIR__ . '/config.php')) require __DIR__ . '/config.php';
 $ADMIN_PIN = trim((string)$ADMIN_PIN);
 $PUBLIC_READ = (bool)$PUBLIC_READ;
 if (!isset($MAIL_FROM)) $MAIL_FROM = '';
+if (!isset($VAPID_PUBLIC)) $VAPID_PUBLIC = '';
+if (!isset($VAPID_PRIVATE)) $VAPID_PRIVATE = '';
 
 $dir = __DIR__ . '/data';
 $tdir = $dir . '/tournois';
@@ -282,6 +285,8 @@ function defiMails($id, $old, $new) {
     }
 }
 
+require __DIR__ . '/push.php';
+
 if (!is_dir($tdir) && !@mkdir($tdir, 0755, true)) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
 if (is_file($dir . '/tournoi.json') && !glob($tdir . '/*.json')) @rename($dir . '/tournoi.json', $tdir . '/principal.json');
 
@@ -348,6 +353,9 @@ if ($method === 'POST') {
 $action = (string)($_GET['action'] ?? '');
 
 try {
+/* ---------- notifications push : abonnement de l'appareil ---------- */
+if (isset($_GET['push'])) pushRoute($method, $action, $body);
+
 /* ---------- photo de profil : envoi ou retrait (admin, ou le joueur pour sa propre fiche) ---------- */
 if (isset($_GET['photo'])) {
     $rid = (string)$_GET['photo'];
@@ -578,6 +586,7 @@ if ($action === 'defi') {
         return ['version' => $s['version'] + 1, 'data' => $d];
     });
     defiMails($id, $prev, $next['data']);
+    defiPush($id, $prev, $next['data']);
     out(200, ['version' => $next['version'], 'data' => $next['data']]);
 }
 
@@ -600,6 +609,7 @@ $next = locked($file, $defT, function ($s) use ($body, &$prev) {
     return ['version' => $s['version'] + 1, 'data' => $body['data']];
 });
 defiMails($id, $prev, $next['data']);
+defiPush($id, $prev, $next['data']);
 out(200, ['version' => $next['version']]);
 
 } catch (Reply $r) { out($r->c, $r->o); }

@@ -6,6 +6,7 @@
  *   data/joueurs.json         le référentiel des joueurs (codes personnels hachés)
  *   data/corbeille/           les tournois supprimés
  *   data/photos/<joueur>-<clé>.jpg  les photos de profil (la clé aléatoire change à chaque nouvelle photo)
+ *   data/push.json, data/push-vapid.json  notifications push : abonnements des appareils et clés du site (voir push.js)
  *   data/gymnases.json        les gymnases : nom, adresse, plages d'ouverture {d:0-6 (0 = dimanche), from:'HH:MM', to:'HH:MM'}
  * Rôles : admin (code organisateur), joueur (pseudo + code personnel), public (lecture seule, si autorisé).
  * Compatible « Setup Node.js App » (Passenger) de cPanel chez LWS : fichier de démarrage app.js.
@@ -36,6 +37,8 @@ function readConfig() {
   return { pin: String(pin).trim(), publicRead: pub };
 }
 const CFG = readConfig();
+const PUSH = require('./push')(DIR, path.join(__dirname, 'config.json'));
+const pushSubject = req => 'https://' + String(req.headers.host || 'localhost').replace(/:\d+$/, '');
 
 fs.mkdirSync(TDIR, { recursive: true });
 try {
@@ -260,6 +263,14 @@ function api(req, res, url) {
   const admin = a.role === 'admin', player = a.role === 'player';
   const canRead = admin || player || a.role === 'public';
 
+  /* notifications push : abonnement de cet appareil (voir push.js) */
+  if (q.has('push')) {
+    const reply = (c, o) => send(res, c, o, a);
+    if (req.method === 'GET') return PUSH.route('GET', q, a, {}, pushSubject(req), reply);
+    if (req.method !== 'POST') return send(res, 405, { error: 'méthode' }, a);
+    return readBody(req, res, a, j => PUSH.route('POST', q, a, j, pushSubject(req), reply));
+  }
+
   /* photo de profil : envoi ou retrait (admin, ou le joueur pour sa propre fiche) */
   if (q.has('photo')) {
     if (req.method !== 'POST') return send(res, 405, { error: 'méthode' }, a);
@@ -421,6 +432,7 @@ function api(req, res, url) {
       const s = loadT(id);
       const d = s.data;
       if (!d || !Array.isArray(d.players)) return send(res, 404, { error: 'tournoi' }, a);
+      const before = JSON.parse(JSON.stringify(d));
       const fail = (c, msg) => send(res, c, { error: msg, version: s.version, data: d }, a);
       if (!d.settings || d.settings.format !== 'defi') return fail(409, 'Ce tournoi n\'est pas en mode défi.');
       if (d.settings.offline && d.settings.offline.since) return fail(409, 'Le tournoi est géré hors connexion par l\'organisateur : défis impossibles pour l\'instant.');
@@ -465,6 +477,7 @@ function api(req, res, url) {
       const next = { version: s.version + 1, data: d };
       try { writeJson(fileOf(id), next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
       send(res, 200, { version: next.version, data: d }, a);
+      try { PUSH.defis(id, before, d, x => (x.gym && gymById(x.gym)) || gymOf(d), frDate, pushSubject(req)); } catch (e) {}
     });
   }
 
@@ -484,6 +497,7 @@ function api(req, res, url) {
     const next = { version: s.version + 1, data: j.data };
     try { writeJson(fileOf(id), next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
     send(res, 200, { version: next.version }, a);
+    try { PUSH.defis(id, s.data, j.data, x => (x.gym && gymById(x.gym)) || gymOf(j.data), frDate, pushSubject(req)); } catch (e) {}
   });
 }
 

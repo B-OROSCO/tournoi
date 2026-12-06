@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Badminton">
 <title>Tournoi de badminton</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -179,6 +181,12 @@ tr.me td{background:light-dark(#fff6cc,#3a3205)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px;z-index:50}
 .modal[hidden]{display:none}
 .modal .card{width:min(100%,380px)}
+/* notifications push */
+.pushsec{border-top:1px solid var(--bd);margin-top:18px;padding-top:14px}
+.pushsec h4{margin:0 0 4px;font-size:16px}
+.pushsec ol{margin:8px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}
+.pushtip{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 18px}
+.pushtip p{margin:0}
 .toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:60;text-align:center}
 .toast.on{opacity:1}
 pre,.scroll{overflow-x:auto}
@@ -267,7 +275,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
     </nav>
     <div class="tools">
       <span class="pill" id="net" hidden><i></i><span></span></span>
-      <button id="meBtn" hidden>Ma photo</button>
+      <button id="meBtn" hidden>Mon profil</button>
       <button id="pinBtn" hidden>Se connecter</button>
     </div>
   </div>
@@ -342,6 +350,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   <p class="note nodefi" id="cInfo"></p>
   <div id="courts" class="courts nodefi"></div>
   <div id="rest" class="nodefi"></div>
+  <div class="card pushtip defionly" id="pushTip" hidden><p>🔔 Soyez prévenu sur votre téléphone quand on vous lance un défi.</p><div class="bar"><button type="button" class="ghost" id="pushTipX">Plus tard</button><button type="button" class="pri" id="pushTipGo">Activer</button></div></div>
   <div class="defionly" id="defiBox">
     <h2>Défis en cours</h2>
     <p class="note" id="dInfo"></p>
@@ -549,10 +558,15 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 </div>
 <div class="modal" id="phM" hidden role="dialog" aria-modal="true" aria-labelledby="phT">
   <div class="card">
-    <h3 id="phT">Ma photo de profil</h3>
+    <h3 id="phT">Mon profil</h3>
+    <h4 style="margin:10px 0 0;font-size:16px">Ma photo</h4>
     <div class="phrow"><span id="phPrev"></span><p class="note" style="margin:0">Elle s'affiche à côté de votre nom dans les tournois : inscrits, terrains, classement et défis.</p></div>
     <input type="file" id="phFile" accept="image/*" hidden>
     <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="del" id="phDel">Retirer</button><button type="button" class="ghost" id="phX">Fermer</button><button type="button" class="pri" id="phPick">Choisir une photo</button></div>
+    <div class="pushsec" id="pushSec">
+      <h4>Notifications sur cet appareil</h4>
+      <div id="pushBody"></div>
+    </div>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -1344,8 +1358,8 @@ $('#logF').onsubmit=async e=>{e.preventDefault();
     if(j&&j.role===(lgType==='admin'?'admin':'player')){lsSet(KEY+'-auth',JSON.stringify(cand));lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload();return}
     AUTH=prev;$('#lgMsg').textContent=j&&j.locked?j.error:lgType==='admin'?'Code organisateur incorrect.':'Pseudo ou code PIN incorrect.';
   }catch(err){AUTH=prev;$('#lgMsg').textContent='Serveur injoignable, réessayez.'}};
-$('#pinBtn').onclick=()=>{if(isPlayer()||(role==='admin'&&adminCodeSet&&AUTH.pin)){lsSet(KEY+'-auth','{}');lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload()}else openLogin()};
-function renderWho(){const b=$('#pinBtn');$('#meBtn').hidden=!(API&&isPlayer());
+$('#pinBtn').onclick=async()=>{if(isPlayer()||(role==='admin'&&adminCodeSet&&AUTH.pin)){if(isPlayer())await pushOff(true);lsSet(KEY+'-auth','{}');lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload()}else openLogin()};
+function renderWho(){const b=$('#pinBtn');$('#meBtn').hidden=!(API&&isPlayer());pushSync();renderPushTip();
   if(!API){b.hidden=true;return}
   if(isPlayer()){b.hidden=false;b.textContent=cap(me.nick||me.first)+' · Se déconnecter'}
   else if(role==='admin'){b.hidden=!(adminCodeSet&&AUTH.pin);b.textContent='Organisateur · Se déconnecter'}
@@ -1491,7 +1505,71 @@ $('#rgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   if(k){toast('Photo enregistrée.');renderReg()}if(regEdit===id)rgPhShow()};
 $('#rgPhDel').onclick=async()=>{if(rgPh){rgPh=null;return rgPhShow()}if(!regEdit)return;const id=regEdit;
   if(await sendPhoto(id,'')!==null){toast('Photo retirée.');renderReg()}if(regEdit===id)rgPhShow()};
-$('#meBtn').onclick=()=>{phShow();$('#phM').hidden=false};
+$('#meBtn').onclick=()=>{phShow();pushShow();$('#phM').hidden=false};
+/* ---------- notifications push (défis) ---------- */
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isStandalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const pushCan=()=>!!API&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&window.isSecureContext;
+const b64key=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);const r=atob(s),a=new Uint8Array(r.length);for(let i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a};
+const sameKey=(buf,key)=>{if(!buf)return false;const a=new Uint8Array(buf),b=b64key(key);return a.length===b.length&&a.every((x,i)=>x===b[i])};
+async function pushReg(){try{return await navigator.serviceWorker.getRegistration(basePath)||null}catch(e){return null}}
+async function pushCur(){if(!pushCan())return null;const r=await pushReg();try{return r?await r.pushManager.getSubscription():null}catch(e){return null}}
+let pushState=null;/* {on,key} vu du serveur pour cet appareil */
+async function pushStatus(){const sub=await pushCur();
+  try{const {status,j}=await call('GET',null,sub?{push:1,ep:sub.endpoint}:{push:1});if(status!==200)return null;pushState={on:!!(sub&&j.push.on),key:j.push.key||''};return pushState}catch(e){return null}}
+/* activation : la demande d'autorisation part tout de suite du clic (obligatoire sur iPhone) */
+async function pushOn(){
+  if(!pushCan())return pushShow();
+  let perm=Notification.permission;
+  if(perm==='default'){try{perm=await Notification.requestPermission()}catch(e){perm=Notification.permission}}
+  if(perm!=='granted'){toast(perm==='denied'?'Notifications refusées : autorisez-les dans les réglages du téléphone ou du navigateur.':'Notifications non autorisées.');return pushShow()}
+  const st=await pushStatus();
+  if(!st)return toast('Serveur injoignable : réessayez.');
+  if(!st.key)return toast('Le serveur ne peut pas envoyer de notifications (extension PHP openssl absente).');
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(sub&&!sameKey(sub.options&&sub.options.applicationServerKey,st.key)){await sub.unsubscribe();sub=null}
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64key(st.key)});
+    const {status,j}=await call('POST',{sub:sub.toJSON()},{push:1});
+    if(status!==200){toast(j.error||'Activation impossible.');return pushShow()}
+    lsSet(KEY+'-pushTip','1');toast('Notifications activées sur cet appareil.');
+  }catch(e){toast('Activation impossible sur ce navigateur.')}
+  pushShow();renderPushTip();
+}
+/* désactivation (ou déconnexion : l'appareil ne doit plus recevoir les avis de ce joueur) */
+async function pushOff(quiet){const sub=await pushCur();if(!sub)return;
+  try{await call('POST',{endpoint:sub.endpoint},{push:1,action:'delete'})}catch(e){}
+  try{await sub.unsubscribe()}catch(e){}
+  if(!quiet){toast('Notifications désactivées sur cet appareil.');pushShow();renderPushTip()}}
+async function pushTest(){const sub=await pushCur();if(!sub)return pushShow();
+  try{const {status,j}=await call('POST',{endpoint:sub.endpoint},{push:1,action:'test'});toast(status===200?'Notification d\'essai envoyée : elle arrive dans quelques secondes.':(j.error||'Envoi impossible.'))}
+  catch(e){toast('Serveur injoignable.')}}
+/* à l'ouverture : l'abonnement existant est renvoyé au serveur (il a pu changer) */
+let pushSynced=false;
+async function pushSync(){if(pushSynced||!isPlayer()||!pushCan()||Notification.permission!=='granted')return;pushSynced=true;
+  const sub=await pushCur();if(sub)try{await call('POST',{sub:sub.toJSON()},{push:1})}catch(e){}}
+const iosHelp='<p class="note">Sur iPhone et iPad (iOS 16.4 ou plus récent), les notifications ne marchent que depuis l\'appli ajoutée à l\'écran d\'accueil :</p><ol><li>ouvrez ce site dans <b>Safari</b> ;</li><li>touchez le bouton <b>Partager</b> (carré avec une flèche) ;</li><li>choisissez <b>Sur l\'écran d\'accueil</b>, puis <b>Ajouter</b> ;</li><li>ouvrez l\'appli <b>Badminton</b> depuis son icône, connectez-vous et revenez ici.</li></ol>';
+async function pushShow(){const el=$('#pushBody');if(!el)return;$('#pushSec').hidden=!API;if(!API)return;
+  if(!pushCan()){el.innerHTML=isIOS?iosHelp:'<p class="note">Ce navigateur ne permet pas de recevoir des notifications. Sur Android, utilisez Chrome ; sur ordinateur, Chrome, Edge ou Firefox.</p>';return}
+  if(Notification.permission==='denied'){el.innerHTML='<p class="note">Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur (icône à gauche de l\'adresse) ou du téléphone, puis revenez ici.</p>';return}
+  el.innerHTML='<p class="note">Vérification…</p>';
+  const st=await pushStatus();
+  if(!st){el.innerHTML='<p class="note">Serveur injoignable pour l\'instant.</p>';return}
+  if(!st.key){el.innerHTML='<p class="note">Le serveur ne peut pas envoyer de notifications (extension PHP openssl absente).</p>';return}
+  el.innerHTML=st.on
+    ?'<p class="note">✓ Activées : vous êtes prévenu quand un joueur vous défie, et quand votre adversaire choisit le créneau.</p><div class="bar" style="margin-top:10px"><button type="button" class="ghost" id="pushOffB">Désactiver</button><button type="button" class="ghost" id="pushTestB">Envoyer un essai</button></div>'
+    :'<p class="note">Recevez une notification sur cet appareil, comme un SMS, quand un joueur vous défie ou choisit le créneau, même appli fermée.</p><div class="bar" style="margin-top:10px"><button type="button" class="pri" id="pushOnB">Activer les notifications</button></div>'+(isIOS?'<p class="note">iPhone : iOS 16.4 ou plus récent.</p>':'');
+}
+$('#pushBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='pushOnB')pushOn();if(b.id==='pushOffB')pushOff();if(b.id==='pushTestB')pushTest()});
+/* bandeau dans les défis, tant que le joueur n'a ni activé ni refusé */
+async function renderPushTip(){const t=$('#pushTip');if(!t)return;
+  const show=API&&isPlayer()&&lsGet(KEY+'-pushTip')!=='1'&&(pushCan()?Notification.permission==='default'||(Notification.permission==='granted'&&!await pushCur()):isIOS&&!isStandalone());
+  t.hidden=!show;
+  if(show&&!pushCan()){t.querySelector('p').textContent='🔔 Sur iPhone, ajoutez l\'appli à l\'écran d\'accueil pour être prévenu quand on vous défie.';$('#pushTipGo').textContent='Comment faire'}}
+$('#pushTipX').onclick=()=>{lsSet(KEY+'-pushTip','1');$('#pushTip').hidden=true};
+$('#pushTipGo').onclick=()=>{if(pushCan())pushOn();else{phShow();pushShow();$('#phM').hidden=false}};
 function phShow(){if(!me)return;$('#phPrev').innerHTML=avImg(me.id,me.first||me.nick,'avL');$('#phDel').hidden=!photoKey(me.id)}
 $('#phX').onclick=()=>{$('#phM').hidden=true};
 $('#phM').addEventListener('click',e=>{if(e.target.id==='phM')$('#phM').hidden=true});
