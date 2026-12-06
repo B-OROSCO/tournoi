@@ -26,6 +26,8 @@
 #v-confidentialite .card h3{margin-top:0}
 #v-confidentialite .card p,#v-confidentialite .card li{line-height:1.5}
 .consent,.newt label.consent{display:flex;gap:8px;font-weight:400;align-items:flex-start;font-size:14px;margin-top:8px}
+.consent[hidden],.okinfo[hidden]{display:none!important}
+.okinfo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;margin-top:8px}.okinfo span{flex:1;min-width:180px}.okinfo button{padding:6px 10px;font-size:13px}
 .consent input{margin:2px 0 0!important;flex:none;width:18px!important;height:18px;min-height:0;padding:0}.consent span{flex:1}
 .acc{width:100%;min-height:120px;font-family:inherit}
 /* VOICE: feuille de match du juge-arbitre, nette et sportive, lisible de loin et au pouce dans un gymnase.
@@ -548,6 +550,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
         </div>
         <div class="phrow" id="phRow"><span id="rgPhPrev"></span><div><div class="bar"><button type="button" class="ghost" id="rgPhoto">Choisir une photo</button><button type="button" class="del" id="rgPhDel" hidden>Retirer</button></div><p class="note" style="margin-top:4px">Photo de profil (facultative), recadrée en carré.</p></div><input type="file" id="rgFile" accept="image/*" hidden></div>
         <label class="consent" id="rgPhOkRow"><input type="checkbox" id="rgPhOk"><span>J'ai l'accord de ce joueur pour publier sa photo (ou de ses parents s'il a moins de 15 ans).</span></label>
+        <div class="okinfo" id="rgOkInfo" hidden><span></span><button type="button" class="ghost" id="rgOkDel">Retirer l'accord</button></div>
         <datalist id="catList"></datalist>
         <div class="bar" style="margin-top:14px"><button class="pri" style="flex:1">Enregistrer</button><button type="button" class="ghost" id="rgCancel" hidden>Annuler</button></div>
         <p class="note" id="regHelp"></p>
@@ -594,7 +597,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
       <ul>
         <li><strong>Fiche joueur</strong> (saisie par l'organisateur) : prénom, nom, pseudo, catégorie ; genre et e-mail facultatifs.</li>
         <li><strong>Code de connexion</strong> : enregistré sous forme d'empreinte, personne ne peut le lire, pas même l'organisateur.</li>
-        <li><strong>Photo de profil</strong> (facultative) : publiée seulement avec votre accord, ou celui de vos parents si vous avez moins de 15 ans.</li>
+        <li><strong>Photo de profil</strong> (facultative) : publiée seulement avec votre accord, ou celui de vos parents si vous avez moins de 15 ans. Cet accord est gardé sur votre fiche avec sa date, pour ne pas vous le redemander ; vous pouvez le retirer à tout moment depuis « Mon profil », ce qui supprime aussi la photo.</li>
         <li><strong>Résultats</strong> : matchs, scores, défis et créneaux proposés.</li>
         <li><strong>E-mail</strong> (facultatif) : sert seulement à vous prévenir d'un défi.</li>
         <li><strong>Numéro de licence FFBaD</strong> (facultatif) : permet d'ouvrir votre fiche publique sur le site de la fédération (myFFBaD). Le site ne va rien chercher lui-même chez la fédération.</li>
@@ -667,7 +670,8 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
     <h3 id="phT">Mon profil</h3>
     <h4 style="margin:10px 0 0;font-size:16px">Ma photo</h4>
     <div class="phrow"><span id="phPrev"></span><p class="note" style="margin:0">Elle s'affiche à côté de votre nom dans les tournois : inscrits, terrains, classement et défis.</p></div>
-    <label class="consent"><input type="checkbox" id="phOk"><span>J'accepte que ma photo soit visible par les joueurs de mes tournois. Je peux la retirer à tout moment.</span></label>
+    <label class="consent" id="phOkRow"><input type="checkbox" id="phOk"><span>J'accepte que ma photo soit visible par les joueurs de mes tournois. Je peux retirer mon accord à tout moment.</span></label>
+    <div class="okinfo" id="phOkInfo" hidden><span></span><button type="button" class="ghost" id="phOkDel">Retirer mon accord</button></div>
     <input type="file" id="phFile" accept="image/*" hidden>
     <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="del" id="phDel">Retirer</button><button type="button" class="ghost" id="phX">Fermer</button><button type="button" class="pri" id="phPick">Choisir une photo</button></div>
     <div class="pushsec">
@@ -772,11 +776,24 @@ function shrinkPhoto(file){return new Promise((ok,ko)=>{
 async function sendPhoto(rid,img){
   try{const {status,j}=await call('POST',img?{img,consent:true}:{},img?{photo:rid}:{photo:rid,action:'delete'});meta(j);
     if(status!==200){toast(j.error||'Envoi de la photo impossible.');return null}
-    if(regLoaded&&role==='admin'){REG.version=j.version;const r=REG.players.find(x=>x.id===rid);if(r)r.photo=j.photo;regCache()}
-    if(j.photo)PH={...PH,[rid]:j.photo};else{const o={...PH};delete o[rid];PH=o}
-    if(me&&me.id===rid)me.photo=j.photo;
-    render();return j.photo}
+    phApply(rid,j);return j.photo}
   catch(e){toast('Serveur injoignable : photo non envoyée.');return null}}
+/* reporte la photo et l'accord renvoyés par le serveur (j.photo null : photo inchangée) */
+function phApply(rid,j){
+  const r=regLoaded&&role==='admin'?REG.players.find(x=>x.id===rid):null;
+  if(r){REG.version=j.version;if(j.photo!==null)r.photo=j.photo;if('photoOk' in j)r.photoOk=j.photoOk;regCache()}
+  if(me&&me.id===rid){if(j.photo!==null)me.photo=j.photo;if('photoOk' in j)me.photoOk=j.photoOk}
+  if(j.photo!==null){if(j.photo)PH={...PH,[rid]:j.photo};else{const o={...PH};delete o[rid];PH=o}}
+  render()}
+/* retire l'accord pour la photo d'un joueur : le serveur efface aussi la photo */
+async function dropConsent(rid){
+  try{const {status,j}=await call('POST',{ok:false},{photo:rid,action:'consent'});meta(j);
+    if(status!==200){toast(j.error||'Retrait de l\'accord impossible.');return false}
+    phApply(rid,j);return true}
+  catch(e){toast('Serveur injoignable : accord non retiré.');return false}}
+/* texte de l'accord enregistré */
+const okText=(ok,self)=>{const d=new Date(ok.at).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  return (self?'Vous avez donné votre accord pour la photo le ':'Accord pour la photo donné le ')+d+(ok.by==='organisateur'?(self?' (enregistré par l\'organisateur).':' (saisi par l\'organisateur).'):(self?'.':' (par le joueur).'))};
 function setOnline(v){online=v;showNet()}
 function showNet(){const n=$('#net');if(!API){n.hidden=true;return}n.hidden=false;
   const loc=isLocalT(TID);n.classList.toggle('loc',loc);if(loc){n.classList.remove('off');n.querySelector('span').textContent='Géré sur cet appareil';return}
@@ -1745,17 +1762,22 @@ function renderReg(){
 }
 let rgPh=null;/* photo choisie pour un nouveau joueur, envoyée après l'enregistrement de sa fiche */
 function rgPhShow(){const k=regEdit?photoKey(regEdit):'',nm=[$('#rgFirst').value,$('#rgLast').value].join(' ').trim()||$('#rgNick').value;
-  $('#rgPhPrev').innerHTML=rgPh?`<img class="av avL" src="${esc(rgPh)}" alt="">`:avImg(regEdit,nm,'avL');$('#rgPhDel').hidden=!(rgPh||k);$('#phRow').hidden=!API;$('#rgPhOkRow').hidden=!API}
+  $('#rgPhPrev').innerHTML=rgPh?`<img class="av avL" src="${esc(rgPh)}" alt="">`:avImg(regEdit,nm,'avL');$('#rgPhDel').hidden=!(rgPh||k);$('#phRow').hidden=!API;
+  const r=regEdit?REG.players.find(x=>x.id===regEdit):null,ok=r&&r.photoOk;
+  $('#rgPhOkRow').hidden=!API||!!ok;$('#rgOkInfo').hidden=!API||!ok;if(ok)$('#rgOkInfo span').textContent=okText(ok,false)}
+const rgHasOk=()=>{const r=regEdit?REG.players.find(x=>x.id===regEdit):null;return !!(r&&r.photoOk)||$('#rgPhOk').checked};
 function regFormFill(r){regEdit=r?r.id:null;rgPh=null;setTimeout(rgPhShow);$('#regFT').textContent=r?'Modifier '+fullName(r):'Nouveau joueur';$('#rgCancel').hidden=!r;
   $('#rgFirst').value=r?r.first:'';$('#rgLast').value=r?r.last:'';$('#rgNick').value=r?r.nick:'';$('#rgGender').value=r?r.gender||'':'';$('#rgCat').value=r?r.category||'':'';$('#rgPhOk').checked=false;$('#rgMail').value=r?r.email||'':'';$('#rgLic').value=r?r.licence||'':''}
-$('#rgPhoto').onclick=()=>{if(!$('#rgPhOk').checked)return toast('Cochez d\'abord la case : il faut l\'accord du joueur pour publier sa photo.');$('#rgFile').click()};
+$('#rgPhoto').onclick=()=>{if(!rgHasOk())return toast('Cochez d\'abord la case : il faut l\'accord du joueur pour publier sa photo.');$('#rgFile').click()};
 $('#rgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let img;try{img=await shrinkPhoto(f)}catch(err){return toast(err.message)}
   if(!regEdit){rgPh=img;rgPhShow();return toast('Photo prête : elle sera envoyée en enregistrant la fiche.')}
   const id=regEdit;$('#rgPhoto').disabled=true;const k=await sendPhoto(id,img);$('#rgPhoto').disabled=false;
   if(k){toast('Photo enregistrée.');renderReg()}if(regEdit===id)rgPhShow()};
 $('#rgPhDel').onclick=async()=>{if(rgPh){rgPh=null;return rgPhShow()}if(!regEdit)return;const id=regEdit;
-  if(await sendPhoto(id,'')!==null){toast('Photo retirée.');renderReg()}if(regEdit===id)rgPhShow()};
+  if(await sendPhoto(id,'')!==null){toast('Photo retirée. L\'accord reste enregistré.');renderReg()}if(regEdit===id)rgPhShow()};
+$('#rgOkDel').onclick=async()=>{if(!regEdit)return;const id=regEdit,had=!!photoKey(id);$('#rgOkDel').disabled=true;
+  if(await dropConsent(id)){toast(had?'Accord retiré : la photo a été supprimée.':'Accord retiré.');renderReg()}$('#rgOkDel').disabled=false;if(regEdit===id){$('#rgPhOk').checked=false;rgPhShow()}};
 $('#meBtn').onclick=()=>{phShow();pushShow();$('#phM').hidden=false};
 $('#meFiche').onclick=()=>{if(!me)return;$('#phM').hidden=true;openFiche(me.id)};
 /* ---------- notifications push (défis) ---------- */
@@ -1822,14 +1844,17 @@ async function renderPushTip(){const t=$('#pushTip');if(!t)return;
   if(show&&!pushCan()){t.querySelector('p').textContent='🔔 Sur iPhone, ajoutez l\'appli à l\'écran d\'accueil pour être prévenu quand on vous défie.';$('#pushTipGo').textContent='Comment faire'}}
 $('#pushTipX').onclick=()=>{lsSet(KEY+'-pushTip','1');$('#pushTip').hidden=true};
 $('#pushTipGo').onclick=()=>{if(pushCan())pushOn();else{phShow();pushShow();$('#phM').hidden=false}};
-function phShow(){if(!me)return;$('#phPrev').innerHTML=avImg(me.id,me.first||me.nick,'avL');$('#phDel').hidden=!photoKey(me.id)}
+function phShow(){if(!me)return;$('#phPrev').innerHTML=avImg(me.id,me.first||me.nick,'avL');$('#phDel').hidden=!photoKey(me.id);
+  const ok=me.photoOk;$('#phOkRow').hidden=!!ok;$('#phOkInfo').hidden=!ok;if(ok)$('#phOkInfo span').textContent=okText(ok,true);else $('#phOk').checked=false}
 $('#phX').onclick=()=>{$('#phM').hidden=true};
 $('#phM').addEventListener('click',e=>{if(e.target.id==='phM')$('#phM').hidden=true});
-$('#phPick').onclick=()=>{if(!$('#phOk').checked)return toast('Cochez d\'abord la case d\'accord pour la photo.');$('#phFile').click()};
+$('#phPick').onclick=()=>{if(!(me&&me.photoOk)&&!$('#phOk').checked)return toast('Cochez d\'abord la case d\'accord pour la photo.');$('#phFile').click()};
 $('#phFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!me)return;
   let img;try{img=await shrinkPhoto(f)}catch(err){return toast(err.message)}
   $('#phPick').disabled=true;const k=await sendPhoto(me.id,img);$('#phPick').disabled=false;if(k)toast('Votre photo est enregistrée.');phShow()};
-$('#phDel').onclick=async()=>{if(!me)return;if(await sendPhoto(me.id,'')!==null)toast('Photo retirée.');phShow()};
+$('#phDel').onclick=async()=>{if(!me)return;if(await sendPhoto(me.id,'')!==null)toast('Photo retirée. Votre accord reste enregistré.');phShow()};
+$('#phOkDel').onclick=async()=>{if(!me)return;const had=!!photoKey(me.id);$('#phOkDel').disabled=true;
+  if(await dropConsent(me.id))toast(had?'Accord retiré : votre photo a été supprimée.':'Accord retiré.');$('#phOkDel').disabled=false;phShow()};
 $('#rgNick').addEventListener('input',e=>{const el=e.target,p=el.selectionStart;el.value=el.value.toLowerCase().replace(/\s/g,'');try{el.setSelectionRange(p,p)}catch(err){}});
 $('#rgCancel').onclick=()=>regFormFill(null);
 ['#regQ','#regG','#regC'].forEach(id=>$(id).addEventListener('input',renderReg));
