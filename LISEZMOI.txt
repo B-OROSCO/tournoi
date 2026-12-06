@@ -7,6 +7,7 @@ Contenu
   config.php            code organisateur (facultatif)
   data/                 les tournois y sont enregistrés (un fichier par tournoi dans data/tournois/),
                         inaccessible depuis le web ; un tournoi supprimé va dans data/corbeille/
+                        ; les photos de profil des joueurs vont dans data/photos/
   .htaccess             réglages Apache (protection de config.php)
   manifest.webmanifest, icon.svg   pour « Ajouter à l'écran d'accueil »
   sw.js                 garde la page disponible sans internet
@@ -61,6 +62,10 @@ Référentiel des joueurs et rôles
     catégorie, « Ajouter tous les résultats »). Un invité hors référentiel reste possible ;
     « Créer la fiche » le rattache au référentiel.
   Les PIN sont enregistrés dans data/joueurs.json (dossier protégé, jamais servi au navigateur).
+  Photo de profil : menu Joueurs > Modifier > « Choisir une photo » (organisateur), ou bouton
+  « Ma photo » en haut de l'écran pour le joueur connecté. La photo est recadrée en carré et réduite
+  dans le navigateur (320 px, JPEG) ; elle s'affiche en vignette dans les inscrits, les terrains,
+  le classement et les défis.
   Les anciens codes à 6 caractères restent valides tant qu'aucun PIN n'est défini.
 
   IMPORTANT : sans code organisateur, tout le monde est administrateur. Définissez-le avant la mise
