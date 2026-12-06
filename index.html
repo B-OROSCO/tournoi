@@ -199,7 +199,7 @@ tr.me td{background:light-dark(#fff6cc,#3a3205)}
 .th .ar{opacity:.35;font-size:.7em}.th.on .ar{opacity:1}
 .th:hover{text-decoration:underline}
 .tvp{margin:0 0 12px}.tvp>summary{cursor:pointer;font-weight:600;padding:6px 0}
-.tvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end;margin:8px 0 4px}
+.tvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:start;margin:8px 0 4px}
 .tvg label{display:block;font-size:14px;font-weight:600;margin:0 0 4px}
 .tvg input,.tvg select{width:100%}
 .tvs{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tvs label{margin:0}.tvs select{width:auto}
@@ -207,6 +207,24 @@ tr.me td{background:light-dark(#fff6cc,#3a3205)}
 .rt .rsub{display:block;color:var(--mute);font-size:13px;font-weight:500}
 .rt .act{white-space:nowrap;text-align:right}.rt .act button{min-height:38px;padding:4px 10px;font-size:15px}
 @media(max-width:1100px){.hw{display:none}}
+.thw{display:inline-flex;align-items:center;gap:2px}
+.tvfb{background:none;border:0;padding:4px;margin:0;min-height:0;width:28px;height:28px;display:inline-grid;place-items:center;border-radius:6px;color:inherit;opacity:.45;cursor:pointer}
+.tvfb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
+.tvfb:hover{opacity:1;background:light-dark(#d7e5da,#22382c)}.tvfb.on{opacity:1;color:#fff;background:var(--court)}.tvfb.on svg{fill:currentColor}
+.tvck{border:0;padding:0;margin:0;min-width:0}.tvck legend{font-size:14px;font-weight:600;margin:0 0 4px;padding:0}
+.tvck label{display:flex;align-items:center;gap:8px;font-weight:500;font-size:15px;min-height:36px;margin:0;cursor:pointer}
+.tvck input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--court);flex:none}
+.tvck .lst{max-height:220px;overflow:auto}
+.tvck .qk{display:flex;gap:14px;font-size:14px;margin:0 0 4px}.tvck .qk button{background:none;border:0;min-height:0;padding:2px 0;color:var(--court);font-size:14px;text-decoration:underline;white-space:nowrap;width:auto}
+.tvg .tvenum{grid-column:1/-1}.tvg .tvck .lst{display:flex;flex-wrap:wrap;gap:0 18px;max-height:none}
+#tvPop .tvck legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#tvPop{position:fixed;z-index:60;width:min(300px,calc(100vw - 16px));background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:14px;display:grid;gap:10px}
+#tvPop[hidden]{display:none}
+#tvPop h4{margin:0;font:700 20px "Barlow Condensed",sans-serif}
+#tvPop .srt{display:flex;gap:6px}#tvPop .srt button{flex:1;min-height:38px;padding:4px 8px;font-size:15px}#tvPop .srt button[aria-pressed=true]{background:var(--court);color:#fff;border-color:var(--court)}
+#tvPop input[type=search]{width:100%}
+#tvPop .ft{display:flex;gap:8px;justify-content:flex-end}#tvPop .ft button{min-height:38px;padding:4px 14px}
+@media(max-width:600px){#tvPop{left:8px!important;right:8px;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;max-height:75vh;overflow:auto}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pklist{max-height:340px;overflow:auto}
 @media(max-width:600px){.grid2f{grid-template-columns:minmax(0,1fr)}}
@@ -1769,12 +1787,14 @@ function tvNum(q){q=String(q).replace(/,/g,'.').replace(/\s|à/g,m=>m==='à'?'-'
   if((m=q.match(/^(\d+(?:\.\d+)?)(?:-|\.\.)(\d+(?:\.\d+)?)$/)))return x=>x>=+m[1]&&x<=+m[2];
   if((m=q.match(/^(<=|>=|<|>|=|≤|≥)?(\d+(?:\.\d+)?)$/))){const n=+m[2];return ({'<':x=>x<n,'<=':x=>x<=n,'≤':x=>x<=n,'>':x=>x>n,'>=':x=>x>=n,'≥':x=>x>=n})[m[1]]||(x=>Math.abs(x-n)<1e-9)}
   return null}
-const tvOn=id=>Object.values(tvF(id)).filter(v=>v!=null&&v!=='').length;
+/* filtre actif : texte non vide, ou liste de valeurs cochées (pas de liste = tout est coché) */
+const tvSet1=v=>Array.isArray(v)||(v!=null&&v!=='');
+const tvOn=id=>Object.values(tvF(id)).filter(tvSet1).length;
 /* filtre puis trie les lignes ; render est rappelé quand l'utilisateur change le tri ou un filtre */
 function tvApply(id,cols,rows,def,render){TVC[id]=cols;TVR[id]=render;const s=tvSt(id,def),F=tvF(id);
   for(const k in F)if(!cols.some(c=>c.k===k&&c.type))delete F[k];
-  let L=rows.filter(r=>cols.every(c=>{const q=F[c.k];if(!c.type||q==null||q==='')return true;const x=tvVal(c,r);
-    if(c.type==='enum')return q===TV_NONE?!x:String(x||'')===q;
+  let L=rows.filter(r=>cols.every(c=>{const q=F[c.k];if(!c.type||!tvSet1(q))return true;const x=tvVal(c,r);
+    if(c.type==='enum')return [].concat(q).includes(x?String(x):TV_NONE);
     if(c.type==='num'){const t=tvNum(q);return t?t(+x||0):true}
     return plain(x).includes(plain(q))}));
   const c=cols.find(c=>c.k===s.by&&!c.ns)||cols.find(c=>c.k===def);
@@ -1785,29 +1805,57 @@ function tvApply(id,cols,rows,def,render){TVC[id]=cols;TVR[id]=render;const s=tv
 /* en-tête : chaque titre trie la colonne (un second appui inverse l'ordre) */
 function tvHead(id,cols){const s=TV[id];
   return '<thead><tr>'+cols.filter(c=>!c.only).map(c=>{const on=s.by===c.k,h=c.h!=null?c.h:esc(c.t);
-    return `<th class="${c.cls||''}"${on?` aria-sort="${s.desc?'descending':'ascending'}"`:''}>${c.ns?h:`<button type="button" class="th${on?' on':''}" data-tvs="${id}:${c.k}" title="Trier par ${esc(c.t)}">${h}<span class="ar" aria-hidden="true">${on?(s.desc?'▼':'▲'):'↕'}</span></button>`}</th>`}).join('')+'</tr></thead>'}
+    const fb=c.type?`<button type="button" class="tvfb${tvSet1(tvF(id)[c.k])?' on':''}" data-tvp="${id}:${esc(c.k)}" aria-haspopup="dialog" aria-label="Filtrer ${esc(c.t)}" title="Filtrer ${esc(c.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button>`:'';
+    return `<th class="${c.cls||''}"${on?` aria-sort="${s.desc?'descending':'ascending'}"`:''}>${c.ns?h:`<span class="thw"><button type="button" class="th${on?' on':''}" data-tvs="${id}:${c.k}" title="Trier par ${esc(c.t)}">${h}<span class="ar" aria-hidden="true">${on?(s.desc?'▼':'▲'):'↕'}</span></button>${fb}</span>`}</th>`}).join('')+'</tr></thead>'}
+/* cases à cocher d'un filtre à choix multiple (genre, catégorie…) */
+function tvChecks(id,c){const F=tvF(id),all=!Array.isArray(F[c.k]),sel=all?[]:F[c.k],o=[...(c.opts||[]).map(v=>[v,v]),[TV_NONE,'Non précisé']];
+  return `<fieldset class="tvck" data-tvm="${id}:${esc(c.k)}"><legend>${esc(c.t)}</legend><div class="qk"><button type="button" data-tvall="1">Tout cocher</button><button type="button" data-tvall="0">Tout décocher</button></div><div class="lst">`+
+    o.map(([v,l])=>`<label><input type="checkbox" value="${esc(v)}"${all||sel.includes(v)?' checked':''}><span>${esc(l)}</span></label>`).join('')+'</div></fieldset>'}
+/* fenêtre de filtre ouverte depuis l'en-tête d'une colonne (en bas de l'écran sur téléphone) */
+let tvPopAt=null;
+function tvPopOpen(id,k,btn){if(!btn&&tvPopAt&&(tvPopAt.id!==id||tvPopAt.k!==k))return;const c=(TVC[id]||[]).find(c=>c.k===k);if(!c)return;const pop=$('#tvPop'),s=TV[id],F=tvF(id),num=c.type==='num',on=s.by===k;tvPopAt={id,k};
+  pop.innerHTML=`<h4>${esc(c.t)}</h4>`+(c.ns?'':`<div class="srt" role="group" aria-label="Trier"><button type="button" class="ghost" data-tvo="${id}:${esc(k)}:0" aria-pressed="${on&&!s.desc}">${num?'Croissant':'A → Z'}</button><button type="button" class="ghost" data-tvo="${id}:${esc(k)}:1" aria-pressed="${on&&s.desc}">${num?'Décroissant':'Z → A'}</button></div>`)+
+    (c.type==='enum'?tvChecks(id,c):`<label class="sr" for="tvPopQ">Filtrer ${esc(c.t)}</label><input type="search" id="tvPopQ" data-tvf="${id}:${esc(k)}" value="${esc(F[k]||'')}" autocomplete="off" placeholder="${num?'ex. >5, <=3 ou 3-8':'Contient…'}">`)+
+    `<div class="ft"><button type="button" class="ghost" data-tvpclr="1">Effacer</button><button type="button" class="pri" data-tvpok="1">OK</button></div>`;
+  pop.hidden=false;
+  if(btn&&innerWidth>600){const r=btn.getBoundingClientRect(),w=pop.offsetWidth;pop.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';pop.style.top=Math.min(r.bottom+6,innerHeight-pop.offsetHeight-8)+'px'}
+  if(btn){const f=pop.querySelector('input[type=search],input[type=checkbox]');if(f&&innerWidth>600)f.focus()}}
+function tvPopClose(){const pop=$('#tvPop');if(pop.hidden)return;pop.hidden=true;pop.innerHTML='';tvPopAt=null}
 /* panneau « Trier et filtrer » : un filtre par colonne, et le tri (utile sur téléphone où des colonnes sont masquées) */
 function tvPanel(el,id,cols,n,total){if(!el)return;const s=TV[id],F=tvF(id),fc=cols.filter(c=>c.type),sc=cols.filter(c=>!c.ns);
   const sig=id+JSON.stringify([fc.map(c=>[c.k,c.t,c.opts||0]),sc.map(c=>c.k)]);
   if(el.dataset.sig!==sig){el.dataset.sig=sig;const pre='tv-'+id+'-';
     el.innerHTML=`<summary></summary><div class="tvg"><div class="tvs"><label for="${pre}sort">Trier par</label><select id="${pre}sort" data-tvsort="${id}">${sc.map(c=>`<option value="${esc(c.k)}">${esc(c.t)}</option>`).join('')}</select><button type="button" class="ghost" data-tvdir="${id}"></button><button type="button" class="ghost" data-tvclr="${id}">Effacer les filtres</button></div>`+
-      fc.map(c=>`<div><label for="${pre+c.k}">${esc(c.t)}</label>`+(c.type==='enum'
-        ?`<select id="${pre+c.k}" data-tvf="${id}:${esc(c.k)}"><option value="">Tous</option>${(c.opts||[]).map(o=>`<option>${esc(o)}</option>`).join('')}<option value="${TV_NONE}">Non précisé</option></select>`
-        :`<input type="search" id="${pre+c.k}" data-tvf="${id}:${esc(c.k)}" autocomplete="off" ${c.type==='num'?'inputmode="text" placeholder="ex. >5 ou 3-8"':'placeholder="Contient…"'}>`)+'</div>').join('')+'</div>'}
+      fc.map(c=>c.type==='enum'?`<div class="tvenum">${tvChecks(id,c)}</div>`:`<div><label for="${pre+c.k}">${esc(c.t)}</label><input type="search" id="${pre+c.k}" data-tvf="${id}:${esc(c.k)}" autocomplete="off" ${c.type==='num'?'inputmode="text" placeholder="ex. >5 ou 3-8"':'placeholder="Contient…"'}></div>`).join('')+'</div>'}
   el.querySelectorAll('[data-tvf]').forEach(x=>{const k=x.dataset.tvf.split(':')[1];if(x!==document.activeElement)x.value=F[k]||''});
+  el.querySelectorAll('[data-tvm]').forEach(fs=>{const v=F[fs.dataset.tvm.split(':')[1]];fs.querySelectorAll('input').forEach(i=>i.checked=!Array.isArray(v)||v.includes(i.value))});
   el.querySelector('[data-tvsort]').value=s.by;
   const c=cols.find(c=>c.k===s.by)||{},num=c.type==='num';
   el.querySelector('[data-tvdir]').textContent=num?(s.desc?'Décroissant':'Croissant'):(s.desc?'Z → A':'A → Z');
   const nf=tvOn(id);el.querySelector('[data-tvclr]').hidden=!nf;
   el.querySelector('summary').textContent='Trier et filtrer'+(nf?` · ${nf} filtre${nf>1?'s':''} : ${n} sur ${total}`:'');
 }
-function tvSet(id,k){const s=TV[id],c=(TVC[id]||[]).find(c=>c.k===k)||{};if(s.by===k)s.desc=!s.desc;else{s.by=k;s.desc=!!c.d0}lsSet(KEY+'-tv',JSON.stringify(TV));TVR[id]&&TVR[id]()}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-tvs],[data-tvdir],[data-tvclr]');if(!b)return;const d=b.dataset;
+function tvSet(id,k){const s=TV[id],c=(TVC[id]||[]).find(c=>c.k===k)||{};if(s.by===k)s.desc=!s.desc;else{s.by=k;s.desc=!!c.d0}tvSave();tvRe(id)}
+const tvSave=()=>lsSet(KEY+'-tv',JSON.stringify(TV));
+const tvRe=id=>{TVR[id]&&TVR[id]();if(tvPopAt&&tvPopAt.id===id){const a=$('#tvPop').querySelector('[data-tvo]');a&&$('#tvPop').querySelectorAll('[data-tvo]').forEach(b=>{const [,k,d]=b.dataset.tvo.split(':');b.setAttribute('aria-pressed',TV[id].by===k&&String(+TV[id].desc)===d)})}};
+/* cases cochées d'un filtre à choix multiple ; tout coché = pas de filtre */
+function tvMulti(fs){const [id,k]=fs.dataset.tvm.split(':'),I=[...fs.querySelectorAll('input[type=checkbox]')],v=I.filter(i=>i.checked).map(i=>i.value);
+  if(v.length===I.length)delete tvF(id)[k];else tvF(id)[k]=v;tvRe(id)}
+document.addEventListener('click',e=>{const t=e.target,pop=$('#tvPop');
+  if(!pop.hidden&&!pop.contains(t)&&!t.closest('[data-tvp]'))tvPopClose();
+  const b=t.closest('[data-tvs],[data-tvdir],[data-tvclr],[data-tvp],[data-tvo],[data-tvpclr],[data-tvpok],[data-tvall]');if(!b)return;const d=b.dataset;
   if(d.tvs){const i=d.tvs.indexOf(':');tvSet(d.tvs.slice(0,i),d.tvs.slice(i+1))}
-  if(d.tvdir){TV[d.tvdir].desc=!TV[d.tvdir].desc;lsSet(KEY+'-tv',JSON.stringify(TV));TVR[d.tvdir]&&TVR[d.tvdir]()}
-  if(d.tvclr){TVF[d.tvclr]={};TVR[d.tvclr]&&TVR[d.tvclr]()}});
-document.addEventListener('input',e=>{const x=e.target;if(x.dataset.tvf){const [id,k]=x.dataset.tvf.split(':');tvF(id)[k]=x.value;TVR[id]&&TVR[id]()}
-  else if(x.dataset.tvsort){const id=x.dataset.tvsort,s=TV[id],c=(TVC[id]||[]).find(c=>c.k===x.value)||{};s.by=x.value;s.desc=!!c.d0;lsSet(KEY+'-tv',JSON.stringify(TV));TVR[id]&&TVR[id]()}});
+  if(d.tvdir){TV[d.tvdir].desc=!TV[d.tvdir].desc;tvSave();tvRe(d.tvdir)}
+  if(d.tvclr){TVF[d.tvclr]={};tvRe(d.tvclr)}
+  if(d.tvp){const i=d.tvp.indexOf(':'),id=d.tvp.slice(0,i),k=d.tvp.slice(i+1);if(tvPopAt&&tvPopAt.id===id&&tvPopAt.k===k)tvPopClose();else tvPopOpen(id,k,b)}
+  if(d.tvo){const [id,k,dd]=d.tvo.split(':');TV[id].by=k;TV[id].desc=dd==='1';tvSave();tvRe(id)}
+  if(d.tvpclr&&tvPopAt){const {id,k}=tvPopAt;delete tvF(id)[k];tvRe(id);tvPopOpen(id,k,null)}
+  if(d.tvpok)tvPopClose();
+  if(d.tvall){const fs=b.closest('[data-tvm]');fs.querySelectorAll('input[type=checkbox]').forEach(i=>i.checked=d.tvall==='1');tvMulti(fs)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tvPopAt)tvPopClose()});
+document.addEventListener('input',e=>{const x=e.target,fs=x.closest&&x.closest('[data-tvm]');if(fs){tvMulti(fs);return}
+  if(x.dataset.tvf){const [id,k]=x.dataset.tvf.split(':');tvF(id)[k]=x.value;tvRe(id)}
+  else if(x.dataset.tvsort){const id=x.dataset.tvsort,s=TV[id],c=(TVC[id]||[]).find(c=>c.k===x.value)||{};s.by=x.value;s.desc=!!c.d0;tvSave();tvRe(id)}});
 /* genres et catégories présents parmi des lignes, pour les filtres */
 const tvOpts=(rows,k)=>{const L=[...new Set(rows.map(r=>r[k]).filter(Boolean))];return k==='category'?L.sort((a,b)=>catRank(a)-catRank(b)||a.localeCompare(b,'fr')):L.sort((a,b)=>a.localeCompare(b,'fr'))};
 const catKey=r=>r.category?String(catRank(r.category)).padStart(3,'0')+' '+plain(r.category):'';
@@ -2355,5 +2403,6 @@ async function boot(){
 boot();
 }
 </script>
+<div id="tvPop" role="dialog" aria-modal="false" hidden></div>
 </body>
 </html>
