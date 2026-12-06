@@ -5,6 +5,7 @@
  *   data/tournois/<id>.json   un fichier par tournoi
  *   data/joueurs.json         le référentiel des joueurs (codes personnels hachés)
  *   data/corbeille/           les tournois supprimés
+ *   data/photos/<joueur>-<clé>.jpg  les photos de profil (la clé aléatoire change à chaque nouvelle photo)
  * Rôles : admin (code organisateur), joueur (pseudo + code personnel), public (lecture seule, si autorisé).
  * Compatible « Setup Node.js App » (Passenger) de cPanel chez LWS : fichier de démarrage app.js.
  */
@@ -20,6 +21,9 @@ const TDIR = path.join(DIR, 'tournois');
 const TRASH = path.join(DIR, 'corbeille');
 const REG = path.join(DIR, 'joueurs.json');
 const FAILS = path.join(DIR, 'echecs.json');
+const PDIR = path.join(DIR, 'photos');
+const validKey = k => typeof k === 'string' && /^[a-f0-9]{12}$/.test(k);
+const photoFile = (rid, k) => path.join(PDIR, rid + '-' + k + '.jpg');
 const MAXF = 8, LOCK = 15 * 60 * 1000; /* 8 essais ratés = pseudo bloqué 15 minutes */
 
 function readConfig() {
@@ -87,7 +91,15 @@ function auth(req) {
   if (pin) return { role: CFG.publicRead ? 'public' : 'anon', me: null, failed: true };
   return { role: CFG.publicRead ? 'public' : 'anon', me: null };
 }
-const pubMe = p => p ? { id: p.id, nick: p.nick, first: p.first, last: p.last, gender: p.gender, category: p.category } : null;
+const pubMe = p => p ? { id: p.id, nick: p.nick, first: p.first, last: p.last, gender: p.gender, category: p.category, photo: p.photo || '' } : null;
+/* clés des photos des joueurs d'un tournoi : { idRéférentiel: clé } */
+function photosOf(d) {
+  const o = {};
+  if (!d || !Array.isArray(d.players)) return o;
+  const rids = new Set(d.players.filter(p => p && p.rid).map(p => p.rid));
+  if (rids.size) loadReg().players.forEach(r => { if (rids.has(r.id) && r.photo) o[r.id] = r.photo; });
+  return o;
+}
 const isIn = (d, me) => !!(d && me && Array.isArray(d.players) && d.players.some(p => p && p.rid === me.id));
 
 function summary(id, d) {
@@ -141,7 +153,7 @@ const okMail = m => m.length <= 120 && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.
 /* Les e-mails d'avis de défi ne sont envoyés que par la version PHP (fonction mail() de l'hébergement). */
 function sanitizeReg(players, withCode) {
   return players.map(p => {
-    const o = { id: p.id, first: p.first, last: p.last, nick: p.nick, gender: p.gender, category: p.category, email: p.email || '' };
+    const o = { id: p.id, first: p.first, last: p.last, nick: p.nick, gender: p.gender, category: p.category, email: p.email || '', photo: p.photo || '' };
     if (withCode) { o.pin = p.pin || ''; o.hasCode = !!(p.pin || p.hash); }
     return o;
   });
@@ -187,10 +199,50 @@ function api(req, res, url) {
     return res.end('Diagnostic du serveur — Tournois de badminton\n\n' + L.map(x => (x[1] ? 'OK      ' : 'PROBLÈME') + '  ' + x[0] + (x[2] ? ' — ' + x[2] : '')).join('\n') + '\n\n' + (L.every(x => x[1]) ? 'Tout est en ordre.' : 'Corrigez les lignes PROBLÈME.') + '\n');
   }
   fs.mkdirSync(TDIR, { recursive: true }); /* recrée le dossier s'il a été supprimé à la main */
-  const a = auth(req);
   const q = url.searchParams;
+  /* photo de profil : lecture (la clé aléatoire tient lieu d'autorisation, une balise <img> n'envoie pas le code) */
+  if (req.method === 'GET' && q.has('photo')) {
+    const rid = q.get('photo'), k = q.get('k') || '';
+    const f = validId(rid) && validKey(k) ? photoFile(rid, k) : '';
+    return fs.readFile(f || '/nonexistent', (err, buf) => {
+      if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('photo introuvable'); }
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+      res.end(buf);
+    });
+  }
+  const a = auth(req);
   const admin = a.role === 'admin', player = a.role === 'player';
   const canRead = admin || player || a.role === 'public';
+
+  /* photo de profil : envoi ou retrait (admin, ou le joueur pour sa propre fiche) */
+  if (q.has('photo')) {
+    if (req.method !== 'POST') return send(res, 405, { error: 'méthode' }, a);
+    const rid = q.get('photo');
+    if (!validId(rid)) return send(res, 400, { error: 'joueur' }, a);
+    if (!admin && !(player && a.me.id === rid)) return send(res, a.role === 'anon' || a.failed ? 401 : 403, { error: 'admin' }, a);
+    return readBody(req, res, a, j => {
+      let img = null;
+      if (q.get('action') !== 'delete') {
+        const b64 = String(j.img || '').replace(/^data:image\/jpeg;base64,/, '');
+        if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return send(res, 400, { error: 'Image illisible.' }, a);
+        img = Buffer.from(b64, 'base64');
+        if (img.length < 100) return send(res, 400, { error: 'Image illisible.' }, a);
+        if (img.length > 600 * 1024) return send(res, 413, { error: 'Photo trop lourde (600 Ko au plus).' }, a);
+        if (img[0] !== 0xFF || img[1] !== 0xD8 || img[2] !== 0xFF) return send(res, 400, { error: 'Format non accepté : envoyez une photo JPEG.' }, a);
+      }
+      const r = loadReg(), p = r.players.find(x => x.id === rid);
+      if (!p) return send(res, 404, { error: 'Joueur introuvable dans le référentiel.' }, a);
+      const key = img ? crypto.randomBytes(6).toString('hex') : '', old = p.photo;
+      try {
+        if (img) { fs.mkdirSync(PDIR, { recursive: true }); fs.writeFileSync(photoFile(rid, key), img); }
+        if (key) p.photo = key; else delete p.photo;
+        r.version++;
+        writeJson(REG, r);
+      } catch (e) { return send(res, 500, { error: 'Enregistrement de la photo impossible' }, a); }
+      if (validKey(old)) fs.unlink(photoFile(rid, old), () => {});
+      send(res, 200, { version: r.version, photo: key }, a);
+    });
+  }
 
   /* référentiel des joueurs */
   if (q.has('reg')) {
@@ -233,8 +285,11 @@ function api(req, res, url) {
         const prev = old.get(p.id);
         if (!o.pin && p.pin === undefined && prev && prev.pin) o.pin = prev.pin;
         if (!o.pin && prev && prev.hash && o.nick && lower(prev.nick) === lower(o.nick)) { o.salt = prev.salt; o.hash = prev.hash; }
+        if (prev && prev.photo) o.photo = prev.photo; /* la photo s'envoie à part (?photo=) */
         out.push(o);
       }
+      /* joueur retiré du référentiel : sa photo est supprimée */
+      r.players.forEach(p => { if (!seen.has(p.id) && validKey(p.photo)) fs.unlink(photoFile(p.id, p.photo), () => {}); });
       const next = { version: r.version + 1, players: out };
       try { writeJson(REG, next); } catch (e) { return send(res, 500, { error: 'écriture impossible' }, a); }
       send(res, 200, { version: next.version, players: sanitizeReg(out, true) }, a);
@@ -261,7 +316,7 @@ function api(req, res, url) {
     if (player && s.data && !isIn(s.data, a.me)) return send(res, 403, { error: 'pas votre tournoi' }, a);
     const since = q.get('since');
     const same = since !== null && Number(since) === s.version;
-    return send(res, 200, { version: s.version, data: same ? null : s.data }, a);
+    return send(res, 200, { version: s.version, data: same ? null : s.data, photos: photosOf(s.data) }, a);
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'méthode' }, a);
   const action = q.get('action');

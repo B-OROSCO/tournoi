@@ -45,6 +45,7 @@ jobs:
             config.example.php
             data/tournois/**
             data/corbeille/**
+            data/photos/**
             data/*.json
             node/**
             README.md
