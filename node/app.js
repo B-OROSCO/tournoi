@@ -118,7 +118,8 @@ function summary(id, d) {
 }
 /* ---------- gymnases (même logique que dans public/index.html et api-core.php) ---------- */
 const loadGyms = () => readJson(GYMS, { version: 0, gyms: [] });
-const gymOf = d => { const gid = d && d.settings && d.settings.gym; return gid ? loadGyms().gyms.find(g => g.id === gid) || null : null; };
+const gymById = gid => gid && typeof gid === 'string' ? loadGyms().gyms.find(g => g.id === gid) || null : null;
+const gymOf = d => gymById(d && d.settings && d.settings.gym);
 const hm = s => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(typeof s === 'string' ? s : ''); return m ? +m[1] * 60 + +m[2] : -1; };
 function sanitizeGyms(list) {
   const out = [], seen = new Set();
@@ -433,8 +434,12 @@ function api(req, res, url) {
         const e = defiErr(d, ca, cb); if (e) return fail(409, e);
         const sl = defiSlots(j.slots, t);
         if (player && !sl.length) return fail(400, 'Proposez au moins un créneau.');
-        const ge = gymSlotErr(gymOf(d), sl); if (ge) return fail(400, ge);
-        d.defis.push({ id: crypto.randomBytes(5).toString('hex').slice(0, 9), a: ca, b: cb, sa: null, sb: null, at: t, done: false, by: player ? a.me.nick : '', slots: sl, slot: null });
+        /* gymnase choisi par le challenger (sinon celui du tournoi) : les créneaux doivent tomber pendant ses horaires */
+        const gid = typeof j.gym === 'string' ? j.gym : '';
+        const g = gid ? gymById(gid) : gymOf(d);
+        if (gid && !g) return fail(400, 'Ce gymnase n\'existe plus : choisissez-en un autre.');
+        const ge = gymSlotErr(g, sl); if (ge) return fail(400, ge);
+        d.defis.push({ id: crypto.randomBytes(5).toString('hex').slice(0, 9), a: ca, b: cb, sa: null, sb: null, at: t, done: false, by: player ? a.me.nick : '', slots: sl, slot: null, ...(g ? { gym: g.id } : {}) });
       } else {
         const x = d.defis.find(z => z.id === j.d && !z.done);
         if (!x) return fail(409, 'Ce défi n\'existe plus.');

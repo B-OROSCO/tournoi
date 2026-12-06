@@ -220,6 +220,8 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 .gyhrs b{display:inline-block;min-width:78px;color:var(--ink);font-weight:600}
 .dslot.bad{border-color:var(--bad)}
 .dslotin .bad-t{color:var(--bad);font-size:13px;font-weight:500}
+.dpick{display:flex;gap:6px}.dpick select{flex:3 1 0;min-width:0;width:auto}.dpick .dslot{flex:2 1 0}
+.dgym{display:grid;gap:4px;font-weight:600;margin-top:12px}.dgym select{width:100%}
 /* téléphone */
 @media(max-width:700px){
   h2{font-size:26px}
@@ -899,8 +901,11 @@ const setsTxt=d=>Array.isArray(d.sets)&&d.sets.length?' ('+d.sets.map(x=>x[0]+'-
 /* même logique que le serveur (api-core.php et node/app.js) : renvoie un message d'erreur, ou '' si tout va bien */
 function applyDefi(T,op,b,by){
   T.defis=Array.isArray(T.defis)?T.defis:[];T.ladder=ladder(T);
-  if(op==='create'){const e=defiErr(T,b.a,b.b);if(e)return e;const sl=normSlots(b.slots);if(by&&!sl.length)return 'Proposez au moins un créneau.';{const ge=gymSlotErr(curGym(),sl);if(ge)return ge}
-    T.defis.push({id:uid(),a:b.a,b:b.b,sa:null,sb:null,at:now(),done:false,by:by||'',slots:sl,slot:null});return ''}
+  if(op==='create'){const e=defiErr(T,b.a,b.b);if(e)return e;const sl=normSlots(b.slots);if(by&&!sl.length)return 'Proposez au moins un créneau.';
+    /* gymnase choisi par le challenger, sinon celui du tournoi */
+    const gid=typeof b.gym==='string'&&b.gym?b.gym:(T.settings&&T.settings.gym)||'',g=gymById(gid);if(b.gym&&!g&&gymsLoaded)return 'Ce gymnase n\'existe plus : choisissez-en un autre.';
+    {const ge=gymSlotErr(g,sl);if(ge)return ge}
+    T.defis.push({id:uid(),a:b.a,b:b.b,sa:null,sb:null,at:now(),done:false,by:by||'',slots:sl,slot:null,...(gid?{gym:gid}:{})});return ''}
   const d=T.defis.find(x=>x.id===b.d&&!x.done);if(!d)return 'Ce défi n\'existe plus.';
   if(op==='cancel'){T.defis=T.defis.filter(x=>x!==d);return ''}
   if(op==='slot'){const t=+b.t;if(!(d.slots||[]).includes(t))return 'Ce créneau n\'est pas proposé.';d.slot=t;d.slotAt=now();return ''}
@@ -916,11 +921,32 @@ function applyDefi(T,op,b,by){
 /* créneaux proposés par le challenger : 1 à 3 dates (ms), dans les 90 jours */
 function normSlots(raw){const t=now();return [...new Set((Array.isArray(raw)?raw:[]).map(Number).filter(x=>Number.isFinite(x)&&x>t-3600e3&&x<t+90*864e5).map(x=>Math.round(x/60000)*60000))].sort((x,y)=>x-y).slice(0,3)}
 const fmtSlot=t=>{const d=new Date(t);return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
-function slotInputs(){const mn=new Date(now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16),g=curGym();
-  const hint=g?`<p class="note" style="margin:8px 0 0">📍 ${esc(g.name)}${g.address?' · '+esc(g.address):''}${(g.hours||[]).length?'<br>Créneaux à choisir pendant les horaires d\'ouverture : '+esc(hoursLine(g)):''}</p>`:'';
+/* gymnase du défi en préparation : celui choisi dans la liste, sinon celui du tournoi */
+const dGymId=()=>{const v=renderDefis.gym;if(v!=null&&(v===''?!(S&&S.settings&&S.settings.gym):gymById(v)))return v;return (S&&S.settings&&S.settings.gym)||''};
+const dGym=()=>gymById(dGymId());
+function gymPick(){const tg=S&&S.settings&&S.settings.gym,L=[...GYMS.gyms].sort((a,b)=>a.name.localeCompare(b.name,'fr')),c=curGym();if(c&&!L.some(g=>g.id===c.id))L.push(c);
+  if(!L.length)return '';const v=dGymId();
+  return `<label class="dgym"><span>Gymnase</span><select id="dGym">${tg?'':'<option value="">Non précisé (horaire libre)</option>'}${L.map(g=>`<option value="${esc(g.id)}"${g.id===v?' selected':''}>${esc(g.name)}${g.id===tg?' (gymnase du tournoi)':''}</option>`).join('')}</select></label>`}
+/* créneaux possibles dans un gymnase : jours ouverts des 60 prochains jours (heure de Paris), départs toutes les 30 minutes pendant les plages */
+const parisYMD=(()=>{try{return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}catch(e){return null}})();
+function parisParts(t){const x=new Date(t);if(!parisYMD)return {y:x.getFullYear(),mo:x.getMonth()+1,d:x.getDate(),h:x.getHours(),mi:x.getMinutes()};const p={};parisYMD.formatToParts(x).forEach(o=>p[o.type]=o.value);return {y:+p.year,mo:+p.month,d:+p.day,h:+p.hour%24,mi:+p.minute}}
+/* instant (ms) d'un jour 'AAAA-MM-JJ' et d'une minute de la journée, heure de Paris */
+function parisTs(ymd,min){const [y,mo,d]=ymd.split('-').map(Number),want=Date.UTC(y,mo-1,d,0,min);if(!parisYMD)return new Date(y,mo-1,d,0,min).getTime();
+  let t=want;for(let i=0;i<3;i++){const p=parisParts(t),diff=Date.UTC(p.y,p.mo-1,p.d,p.h,p.mi)-want;if(!diff)break;t-=diff}return t}
+function slotTimes(g,ymd){if(!ymd)return [];const [y,mo,d]=ymd.split('-').map(Number),wd=new Date(Date.UTC(y,mo-1,d)).getUTCDay(),t0=now(),o=[];
+  (g.hours||[]).filter(x=>x.d===wd).sort((a,b)=>hm(a.from)-hm(b.from)).forEach(x=>{for(let m=hm(x.from);m<hm(x.to);m+=30){const t=parisTs(ymd,m);if(t>t0&&gymOpenAt(g,t)&&!o.some(z=>z.t===t))o.push({t,m})}});return o}
+function slotDays(g){const p=parisParts(now()),o=[];for(let i=0;i<60;i++){const x=new Date(Date.UTC(p.y,p.mo-1,p.d+i)),ymd=x.toISOString().slice(0,10);
+  if((g.hours||[]).some(h=>h.d===x.getUTCDay())&&slotTimes(g,ymd).length)o.push({ymd,label:cap(x.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}))})}return o}
+const timeOpts=(g,ymd,v)=>'<option value="">Heure</option>'+slotTimes(g,ymd).map(x=>`<option value="${x.t}"${String(x.t)===String(v)?' selected':''}>${String(x.m/60|0).padStart(2,'0')}h${String(x.m%60).padStart(2,'0')}</option>`).join('');
+function slotInputs(){const mn=new Date(now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16),g=dGym(),guided=!!(g&&(g.hours||[]).length);
+  const hint=g&&(g.address||guided)?`<p class="note" style="margin:8px 0 0">${g.address?'📍 '+esc(g.address):''}${g.address&&guided?'<br>':''}${guided?'Ouvert : '+esc(hoursLine(g)):''}</p>`:'';
+  if(guided){const days=slotDays(g);
+    if(!days.length)return hint+'<p class="note" style="margin:8px 0 0">Aucun horaire d\'ouverture dans les 60 prochains jours : choisissez un autre gymnase.</p>';
+    return hint+`<div class="dslotin">${[0,1,2].map(i=>{const day=days.some(x=>x.ymd===dDraft['day'+i])?dDraft['day'+i]:'';
+      return `<label><span>Créneau ${i+1}${i?' <span class="note">(facultatif)</span>':''}</span><span class="dpick"><select class="dday" data-sl="${i}" aria-label="Jour du créneau ${i+1}"><option value="">Jour</option>${days.map(x=>`<option value="${x.ymd}"${x.ymd===day?' selected':''}>${esc(x.label)}</option>`).join('')}</select><select class="dslot" data-sl="${i}" aria-label="Heure du créneau ${i+1}"${day?'':' disabled'}>${timeOpts(g,day,dDraft['slot'+i])}</select></span></label>`}).join('')}</div>`}
   return hint+`<div class="dslotin">${[0,1,2].map(i=>{const v=dDraft['slot'+i]||'',bad=v&&!gymOpenAt(g,new Date(v).getTime());
     return `<label><span>Créneau ${i+1}${i?' <span class="note">(facultatif)</span>':''}</span><input type="datetime-local" class="dslot${bad?' bad':''}" data-sl="${i}" min="${mn}" value="${esc(v)}"><span class="bad-t"${bad?'':' hidden'}>Gymnase fermé à cette heure</span></label>`}).join('')}</div>`}
-const readSlots=()=>[...document.querySelectorAll('#dNew .dslot')].map(i=>i.value?new Date(i.value).getTime():null).filter(x=>x!=null);
+const readSlots=()=>[...document.querySelectorAll('#dNew .dslot')].map(i=>!i.value?null:i.tagName==='SELECT'?+i.value:new Date(i.value).getTime()).filter(x=>x!=null);
 function defiToast(op,b){
   if(op==='create')return toast(`Défi lancé : ${name(b.a)} contre ${name(b.b)}.`);
   if(op==='cancel')return toast('Défi annulé.');
@@ -947,6 +973,7 @@ const myLadderId=()=>{const L=ladder();return myIds().find(id=>L.includes(id))};
 const dDraft={};
 function renderDefis(){
   if(!isDefi())return;
+  if(API&&!gymsLoaded&&!renderDefis.gl){renderDefis.gl=1;loadGyms().then(()=>{if(gymsLoaded)renderDefis()})}
   const L=ladder(),ed=ED(),mineIds=myIds(),me1=myLadderId(),lk=lockedElsewhere(),rk=id=>L.indexOf(id)+1,od=openDefis();
   $('#dInfo').textContent=ed?'Choisissez le joueur qui lance le défi et celui qu\'il défie. Le score est ensuite saisi par l\'organisateur ou par l\'un des deux joueurs.':
     isPlayer()?'Lancez un défi contre un joueur mieux classé. Après le match, l\'un des deux joueurs saisit le score et valide.':'';
@@ -954,16 +981,16 @@ function renderDefis(){
   if(ed){
     const chal=L.filter(id=>defiTargets(S,id).length);
     const a=chal.includes(renderDefis.a)?renderDefis.a:chal[0];
-    h='<h3>Lancer un défi</h3>'+(chal.length?`<div class="bar"><select id="dA" aria-label="Joueur qui lance le défi">${chal.map(id=>`<option value="${esc(id)}"${id===a?' selected':''}>${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select><span>défie</span><select id="dB" aria-label="Joueur défié">${defiTargets(S,a).map(id=>`<option value="${esc(id)}">${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select></div><p class="note" style="margin:12px 0 0">Créneaux proposés au joueur défié (facultatif) :</p>${slotInputs()}<div class="bar" style="margin-top:12px"><button class="pri" id="dGo">Lancer le défi</button></div>`:
+    h='<h3>Lancer un défi</h3>'+(chal.length?`<div class="bar"><select id="dA" aria-label="Joueur qui lance le défi">${chal.map(id=>`<option value="${esc(id)}"${id===a?' selected':''}>${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select><span>défie</span><select id="dB" aria-label="Joueur défié">${defiTargets(S,a).map(id=>`<option value="${esc(id)}"${id===renderDefis.b?' selected':''}>${rkTxt(rk(id))} · ${esc(name(id))}</option>`).join('')}</select></div>${gymPick()}<p class="note" style="margin:12px 0 0">Créneaux proposés au joueur défié (facultatif) :</p><div id="dSlots">${slotInputs()}</div><div class="bar" style="margin-top:12px"><button class="pri" id="dGo">Lancer le défi</button></div>`:
       '<p class="note">Aucun défi possible pour l\'instant : il faut au moins 2 joueurs présents et sans défi en cours.</p>');
   }else if(isPlayer()&&me1&&!lk){
     const t=defiTargets(S,me1),vs=od.filter(d=>mineIds.includes(d.b));
     /* avis : défis reçus, signalés une fois par une bulle */
     const seen=(()=>{try{return JSON.parse(lsGet(KEY+'-dseen'))||[]}catch(e){return []}})(),fresh=vs.filter(d=>!seen.includes(d.id));
     if(fresh.length){toast(`${name(fresh[0].a)} vous a défié !`);lsSet(KEY+'-dseen',JSON.stringify([...seen,...fresh.map(d=>d.id)].slice(-50)))}
-    h=vs.map(d=>`<p class="lock" style="margin:0 0 12px">⚔️ <strong>${esc(name(d.a))}</strong> (${rkTxt(rk(d.a))}) vous a défié le ${esc(fmtDate(d.at))}. ${d.slot?'Match prévu le '+esc(fmtSlot(d.slot))+'.':(d.slots||[]).length?'Choisissez un créneau dans la carte du défi.':'Convenez d\'un horaire ensemble.'} Après le match, saisissez le score ci-dessous.</p>`).join('')+
+    h=vs.map(d=>`<p class="lock" style="margin:0 0 12px">⚔️ <strong>${esc(name(d.a))}</strong> (${rkTxt(rk(d.a))}) vous a défié le ${esc(fmtDate(d.at))}.${defiGym(d)?' Lieu : '+esc(defiGym(d).name)+'.':''} ${d.slot?'Match prévu le '+esc(fmtSlot(d.slot))+'.':(d.slots||[]).length?'Choisissez un créneau dans la carte du défi.':'Convenez d\'un horaire ensemble.'} Après le match, saisissez le score ci-dessous.</p>`).join('')+
       `<h3>Vous êtes au ${rkTxt(rk(me1))} rang</h3>`+(busy(S,me1)?'<p class="note">Vous avez un défi en cours : jouez-le avant d\'en lancer un autre.</p>':
-      t.includes(renderDefis.tgt)?`<p style="margin:0 0 4px"><strong>Défier ${esc(name(renderDefis.tgt))}</strong> (${rkTxt(rk(renderDefis.tgt))}) : proposez des créneaux, ${esc(name(renderDefis.tgt))} choisira celui qui lui convient.</p>${slotInputs()}<div class="bar" style="margin-top:12px"><button class="pri" id="dSend">Envoyer le défi</button><button class="ghost" id="dBack">Retour</button></div>`:
+      t.includes(renderDefis.tgt)?`<p style="margin:0 0 4px"><strong>Défier ${esc(name(renderDefis.tgt))}</strong> (${rkTxt(rk(renderDefis.tgt))}) : choisissez le gymnase et proposez des créneaux, ${esc(name(renderDefis.tgt))} choisira celui qui lui convient.</p>${gymPick()}<div id="dSlots">${slotInputs()}</div><div class="bar" style="margin-top:12px"><button class="pri" id="dSend">Envoyer le défi</button><button class="ghost" id="dBack">Retour</button></div>`:
       t.length?`<p class="note" style="margin-top:0">Choisissez le joueur à défier :</p><div class="dtg">${t.map(id=>`<button class="pri" data-dch="${esc(id)}">Défier ${esc(name(id))} (${rkTxt(rk(id))})</button>`).join('')}</div>`:
       rk(me1)===1?'<p class="note">Vous êtes en tête : à vous de défendre votre place !</p>':'<p class="note">Personne n\'est disponible à défier pour l\'instant (joueurs déjà en défi ou absents).</p>');
   }
@@ -977,7 +1004,8 @@ function renderDefis(){
   $('#dHist').innerHTML=done.length?done.map(d=>{const w=d.sa>d.sb;
     return `<div class="dhl"><strong>${esc(name(w?d.a:d.b))}</strong> bat ${esc(name(w?d.b:d.a))} ${Array.isArray(d.sets)?(w?d.sa:d.sb)+' set'+((w?d.sa:d.sb)>1?'s':'')+' à '+(w?d.sb:d.sa)+esc(setsTxt(d)):(w?d.sa:d.sb)+' à '+(w?d.sb:d.sa)}<br><span class="note">${d.up?`${esc(name(d.a))} passe de la ${ord(d.ra)} à la ${ord(d.rb)} place`:w?'Classement inchangé':`${esc(name(d.b))} garde sa ${ord(d.rb)} place`} · ${esc(fmtDate(d.doneAt))}</span></div>`}).join(''):'<p class="note" style="margin:0">Aucun défi joué pour l\'instant.</p>';
 }
-function slotRow(d,pick){
+function slotRow(d,pick){const g=defiGym(d);return (g?`<div class="dsl">📍 ${esc(g.name)}${g.address?' · '+mapLink(g.address):''}</div>`:'')+slotRow1(d,pick)}
+function slotRow1(d,pick){
   if(d.slot)return `<div class="dsl">📅 Match prévu le <strong>${esc(fmtSlot(d.slot))}</strong>${pick&&d.slots.length>1?` <button data-dslc="${esc(d.id)}">Changer</button>`:''}</div>`;
   const sl=d.slots||[];if(!sl.length)return '<div class="dsl">Pas de créneau proposé : horaire à convenir.</div>';
   return `<div class="dsl">${pick?'Choisissez un créneau :':'Créneaux proposés :'}<div class="dtg" style="margin-top:6px">${sl.map(t=>pick?`<button class="acc" data-dslot="${esc(d.id)}" data-t="${t}">${esc(fmtSlot(t))}</button>`:`<span class="chip">${esc(fmtSlot(t))}</span>`).join('')}</div></div>`}
@@ -1330,6 +1358,9 @@ let GYMS={version:0,gyms:[]},gymsLoaded=false,TGYM=null,gymEdit=null,gymDraft=[]
 const LGYM=KEY+'-gyms';
 /* gymnase du tournoi ouvert donné par le serveur (utile aux joueurs, qui ne chargent pas la liste) */
 function setTGym(g){g=g&&typeof g==='object'?g:null;if(JSON.stringify(g)===JSON.stringify(TGYM))return false;TGYM=g;return true}
+const gymById=id=>id?((gymsLoaded&&GYMS.gyms.find(g=>g.id===id))||(TGYM&&TGYM.id===id?TGYM:null)):null;
+/* gymnase d'un défi : celui choisi au lancement, sinon celui du tournoi */
+const defiGym=d=>d&&d.gym?gymById(d.gym):curGym();
 const curGym=()=>{const id=S&&S.settings&&S.settings.gym;if(!id)return null;return (gymsLoaded&&GYMS.gyms.find(g=>g.id===id))||(TGYM&&TGYM.id===id?TGYM:null)};
 const hm=s=>{const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(s||'');return m?+m[1]*60+ +m[2]:-1};
 /* jour et minute à l'heure de Paris, comme le serveur */
@@ -1752,13 +1783,16 @@ $('#dChartSel').addEventListener('change',e=>{const id=e.target.value;if(!id)ret
   renderChart()});
 /* ---------- défis : événements ---------- */
 const challenge=id=>{renderDefis.tgt=id;if(curView()!=='tour')goView('tour'),route();renderDefis();const x=$('#dNew .dslot');if(x){x.scrollIntoView({block:'center'});x.focus()}};
-const clearSlots=()=>{[0,1,2].forEach(i=>delete dDraft['slot'+i])};
-$('#dNew').addEventListener('input',e=>{const el=e.target;if(el.dataset.sl==null)return;dDraft['slot'+el.dataset.sl]=el.value;
+const clearSlots=()=>{[0,1,2].forEach(i=>{delete dDraft['slot'+i];delete dDraft['day'+i]})};
+$('#dNew').addEventListener('input',e=>{const el=e.target;if(el.dataset.sl==null)return;
+  if(el.classList.contains('dday')){const i=el.dataset.sl,t=el.parentNode.querySelector('.dslot');dDraft['day'+i]=el.value;delete dDraft['slot'+i];if(t){t.innerHTML=timeOpts(dGym(),el.value,'');t.disabled=!el.value}return}
+  dDraft['slot'+el.dataset.sl]=el.value;if(el.tagName==='SELECT')return;
   const bad=!!el.value&&!gymOpenAt(curGym(),new Date(el.value).getTime());el.classList.toggle('bad',bad);const t=el.parentNode.querySelector('.bad-t');if(t)t.hidden=!bad});
-$('#dNew').addEventListener('change',e=>{if(e.target.id==='dA'){renderDefis.a=e.target.value;renderDefis()}});
+$('#dNew').addEventListener('change',e=>{if(e.target.id==='dA'){renderDefis.a=e.target.value;renderDefis()}if(e.target.id==='dB')renderDefis.b=e.target.value;
+  if(e.target.id==='dGym'){renderDefis.gym=e.target.value;clearSlots();const x=$('#dSlots');if(x)x.innerHTML=slotInputs()}});
 $('#dNew').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='dGo'&&$('#dA')&&$('#dB').value)defiOp('create',{a:$('#dA').value,b:$('#dB').value,slots:readSlots()}).then(ok=>{if(ok){clearSlots();renderDefis()}});
-  if(b.id==='dSend'){const a=myLadderId(),sl=readSlots();if(!sl.length)return toast('Proposez au moins un créneau.');{const ge=gymSlotErr(curGym(),normSlots(sl));if(ge)return toast(ge)}if(a)defiOp('create',{a,b:renderDefis.tgt,slots:sl}).then(ok=>{if(ok){renderDefis.tgt=null;clearSlots();renderDefis()}})}
+  if(b.id==='dGo'&&$('#dA')&&$('#dB').value)defiOp('create',{a:$('#dA').value,b:$('#dB').value,gym:dGymId(),slots:readSlots()}).then(ok=>{if(ok){clearSlots();renderDefis()}});
+  if(b.id==='dSend'){const a=myLadderId(),sl=readSlots();if(!sl.length)return toast('Proposez au moins un créneau.');{const ge=gymSlotErr(dGym(),normSlots(sl));if(ge)return toast(ge)}if(a)defiOp('create',{a,b:renderDefis.tgt,gym:dGymId(),slots:sl}).then(ok=>{if(ok){renderDefis.tgt=null;clearSlots();renderDefis()}})}
   if(b.id==='dBack'){renderDefis.tgt=null;renderDefis()}
   if(b.dataset.dch)challenge(b.dataset.dch)});
 $('#dOpen').addEventListener('input',e=>{const d=e.target.dataset;if(d.dd)dDraft[d.dd+'_'+d.k+'_'+d.i]=e.target.value});
