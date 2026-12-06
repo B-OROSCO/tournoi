@@ -16,6 +16,7 @@
  * POST ?reg=1 {base,players}        enregistre le référentiel (admin)
  * POST ?reg=1&action=code {id}      crée un nouveau code personnel (admin) ; action=nocode le retire
  * GET  ?gyms=1                      les gymnases (tout compte qui peut lire)
+ *   un défi peut porter son gymnase (defis[].gym, choisi au lancement) ; sinon celui du tournoi
  * POST ?gyms=1 {base,gyms}          enregistre les gymnases (admin)
  *   data/gymnases.json             les gymnases : nom, adresse, plages d'ouverture {d:0-6 (0 = dimanche), from:'HH:MM', to:'HH:MM'}
  * GET  ?photo=<joueur>&k=<clé>      photo de profil (JPEG) ; la clé, aléatoire, change à chaque nouvelle photo
@@ -136,12 +137,15 @@ function summary($id, $d) {
 /* ---------- gymnases (même logique que dans index.html et node/app.js) ---------- */
 function loadGyms() { global $gymFile; static $g = null; if ($g === null) $g = readJson($gymFile, ['version' => 0, 'gyms' => []]); return $g; }
 /* le gymnase d'un tournoi (settings.gym), ou null */
-function gymOf($d) {
-    $gid = is_array($d) ? (string)($d['settings']['gym'] ?? '') : '';
+function gymById($gid) {
+    $gid = is_string($gid) ? $gid : '';
     if ($gid === '') return null;
     foreach (loadGyms()['gyms'] as $g) if (($g['id'] ?? null) === $gid) return $g;
     return null;
 }
+function gymOf($d) { return gymById(is_array($d) ? (string)($d['settings']['gym'] ?? '') : ''); }
+/* le gymnase d'un défi : celui choisi au lancement, sinon celui du tournoi */
+function defiGym($d, $x) { return !empty($x['gym']) ? gymById((string)$x['gym']) : gymOf($d); }
 function hm($s) { return (is_string($s) && preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $s, $m)) ? (int)$m[1] * 60 + (int)$m[2] : -1; }
 function sanitizeGyms($list) {
     $o = []; $seen = [];
@@ -252,8 +256,6 @@ function defiMails($id, $old, $new) {
     $fmt = $N === 1 ? '1 set de ' . $P . ' points' : (intdiv($N, 2) + 1) . ' sets gagnants de ' . $P . ' points';
     $tname = (string)($new['settings']['name'] ?? 'Tournoi');
     $link = $base . '?t=' . rawurlencode($id) . '#tour';
-    $g = gymOf($new);
-    $where = $g ? "Lieu : " . $g['name'] . ($g['address'] !== '' ? ', ' . $g['address'] : '') . "\n" : '';
     $headers = "From: Tournois de badminton <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
     $mailOf = function ($p) use (&$reg, $regFile) {
         if (!$p || empty($p['rid'])) return '';
@@ -268,6 +270,8 @@ function defiMails($id, $old, $new) {
         if (!$a || !$b) continue;
         $an = (string)($a['name'] ?? '?'); $bn = (string)($b['name'] ?? '?');
         $prev = $seen[(string)($x['id'] ?? '')] ?? null;
+        $g = defiGym($new, $x);
+        $where = $g ? "Lieu : " . $g['name'] . ($g['address'] !== '' ? ', ' . $g['address'] : '') . "\n" : '';
         if ($prev === null) {
             /* nouveau défi : on écrit au joueur défié, avec les créneaux proposés */
             $sl = array_map('frDate', array_filter((array)($x['slots'] ?? []), 'is_numeric'));
@@ -545,8 +549,12 @@ if ($action === 'defi') {
             $e = defiErr($d, $a, $b); if ($e !== '') $fail(409, $e);
             $sl = defiSlots($body['slots'] ?? null, $t);
             if ($player && !$sl) $fail(400, 'Proposez au moins un créneau.');
-            $ge = gymSlotErr(gymOf($d), $sl); if ($ge !== '') $fail(400, $ge);
-            $d['defis'][] = ['id' => substr(bin2hex(random_bytes(6)), 0, 9), 'a' => $a, 'b' => $b, 'sa' => null, 'sb' => null, 'at' => $t, 'done' => false, 'by' => $player ? $me['nick'] : '', 'slots' => $sl, 'slot' => null];
+            /* gymnase choisi par le challenger (sinon celui du tournoi) : les créneaux doivent tomber pendant ses horaires */
+            $gid = is_string($body['gym'] ?? null) ? $body['gym'] : '';
+            $g = $gid !== '' ? gymById($gid) : gymOf($d);
+            if ($gid !== '' && !$g) $fail(400, 'Ce gymnase n\'existe plus : choisissez-en un autre.');
+            $ge = gymSlotErr($g, $sl); if ($ge !== '') $fail(400, $ge);
+            $d['defis'][] = ['id' => substr(bin2hex(random_bytes(6)), 0, 9), 'a' => $a, 'b' => $b, 'sa' => null, 'sb' => null, 'at' => $t, 'done' => false, 'by' => $player ? $me['nick'] : '', 'slots' => $sl, 'slot' => null] + ($g ? ['gym' => $g['id']] : []);
         } else {
             $k = null;
             foreach ($d['defis'] as $i => $x) if (($x['id'] ?? null) === ($body['d'] ?? '') && empty($x['done'])) $k = $i;
