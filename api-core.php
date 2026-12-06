@@ -21,6 +21,8 @@
  *   data/gymnases.json             les gymnases : nom, adresse, plages d'ouverture {d:0-6 (0 = dimanche), from:'HH:MM', to:'HH:MM'}
  * GET  ?photo=<joueur>&k=<clé>      photo de profil (JPEG) ; la clé, aléatoire, change à chaque nouvelle photo
  * POST ?photo=<joueur> {img}        enregistre la photo (admin, ou le joueur pour lui-même) ; action=delete la retire
+ *   l'accord pour la photo (photoOk {at,by}) est demandé une fois ({consent:true}) puis gardé sur la fiche
+ * POST ?photo=<joueur>&action=consent {ok:false}  retire l'accord et efface la photo ({ok:true} le donne)
  *   data/photos/<joueur>-<clé>.jpg   les photos (jamais écrasées par le déploiement)
  * GET  ?fiche=<joueur>              fiche d'un joueur (admin, le joueur lui-même, ou un joueur d'un même tournoi)
  * POST ?fiche=<joueur> {first,last,email,licence,…}  modifie la fiche (admin, ou le joueur pour lui-même)
@@ -139,7 +141,9 @@ function pubFiche($p, $full) {
     if ($full) $o['email'] = $p['email'] ?? '';
     return $o;
 }
-function pubMe($p) { return $p ? ['id' => $p['id'], 'nick' => $p['nick'] ?? '', 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'photo' => $p['photo'] ?? '', 'mustChange' => !empty($p['temp'])] : null; }
+function pubMe($p) { return $p ? ['id' => $p['id'], 'nick' => $p['nick'] ?? '', 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'photo' => $p['photo'] ?? '', 'photoOk' => photoOkOf($p), 'mustChange' => !empty($p['temp'])] : null; }
+/* accord donné pour publier la photo : { at: horodatage ms, by: 'joueur' | 'organisateur' }, ou null */
+function photoOkOf($p) { $c = $p['photoOk'] ?? null; return (is_array($c) && isset($c['at'])) ? ['at' => (int)$c['at'], 'by' => (string)($c['by'] ?? '')] : null; }
 function validKey($k) { return is_string($k) && preg_match('/^[a-f0-9]{12}$/', $k); }
 function photoFile($rid, $k) { global $pdir; return $pdir . '/' . $rid . '-' . $k . '.jpg'; }
 /* clés des photos des joueurs d'un tournoi : { idRéférentiel: clé } */
@@ -189,6 +193,7 @@ function sanitizeReg($players, $withCode) {
     $o = [];
     foreach ($players as $p) {
         $x = ['id' => $p['id'], 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'nick' => $p['nick'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'email' => $p['email'] ?? '', 'licence' => $p['licence'] ?? '', 'photo' => $p['photo'] ?? ''];
+        if ($withCode) $x['photoOk'] = photoOkOf($p);
         if ($withCode) { $x['hasCode'] = hasCode($p); $x['temp'] = hasCode($p) && (!empty($p['temp']) || !empty($p['pin'])); }
         $o[] = $x;
     }
@@ -426,6 +431,8 @@ function myData($me) {
     $fiche = sanitizeReg([$me], false)[0];
     unset($fiche['photo']);
     $fiche['photo'] = !empty($me['photo']) ? 'oui (visible par les joueurs de vos tournois)' : 'non';
+    $ok = photoOkOf($me);
+    $fiche['accord photo'] = $ok ? 'donné le ' . (new DateTime('@' . intdiv($ok['at'], 1000)))->setTimezone(new DateTimeZone('Europe/Paris'))->format('d/m/Y à H:i') . ' (par ' . ($ok['by'] === 'organisateur' ? 'l\'organisateur, avec votre accord' : 'vous') . ')' : 'non donné';
     $fiche['code'] = 'enregistré sous forme d\'empreinte : personne ne peut le lire, pas même l\'organisateur';
     $ts = [];
     foreach (glob($tdir . '/*.json') ?: [] as $f) {
@@ -637,10 +644,31 @@ if (isset($_GET['photo'])) {
     $rid = (string)$_GET['photo'];
     if (!validId($rid)) out(400, ['error' => 'joueur']);
     if (!$admin && !($player && $AUTH['me']['id'] === $rid)) $deny();
+    $by = $admin ? 'organisateur' : 'joueur';
+    /* accord pour la photo : donné une fois, gardé sur la fiche ; le retirer efface aussi la photo */
+    if ($action === 'consent') {
+        $give = !empty($body['ok']); $old = ''; $ok = null;
+        $r = locked($regFile, ['version' => 0, 'players' => []], function ($r) use ($rid, $give, $by, &$old, &$ok, &$rec) {
+            $i = null;
+            foreach ($r['players'] as $n => $p) if ($p['id'] === $rid) $i = $n;
+            if ($i === null) throw new Reply(404, ['error' => 'Joueur introuvable dans le référentiel.']);
+            if ($give) { if (!photoOkOf($r['players'][$i])) $r['players'][$i]['photoOk'] = ['at' => nowMs(), 'by' => $by]; }
+            else { $old = (string)($r['players'][$i]['photo'] ?? ''); unset($r['players'][$i]['photo'], $r['players'][$i]['photoOk']); }
+            $ok = photoOkOf($r['players'][$i]); $rec = $r['players'][$i];
+            $r['version']++;
+            return $r;
+        });
+        if ($old !== '' && validKey($old)) @unlink(photoFile($rid, $old));
+        if (!$admin) $AUTH['me'] = $rec;
+        out(200, ['version' => $r['version'], 'photo' => $give ? null : '', 'photoOk' => $ok]);
+    }
     $img = null;
     if ($action !== 'delete') {
-        /* RGPD : une photo n'est publiée qu'avec l'accord de la personne (ou de ses parents si elle a moins de 15 ans) */
-        if (empty($body['consent'])) out(400, ['error' => 'Cochez la case d\'accord pour la photo.']);
+        /* RGPD : une photo n'est publiée qu'avec l'accord de la personne (ou de ses parents si elle a moins de 15 ans),
+           demandé une seule fois puis gardé sur la fiche */
+        $known = false;
+        foreach (readJson($regFile, ['version' => 0, 'players' => []])['players'] as $p) if ($p['id'] === $rid && photoOkOf($p)) $known = true;
+        if (empty($body['consent']) && !$known) out(400, ['error' => 'Cochez la case d\'accord pour la photo.']);
         $b64 = (string)($body['img'] ?? '');
         $b64 = preg_replace('/^data:image\/jpeg;base64,/', '', $b64);
         $img = base64_decode($b64, true);
@@ -657,19 +685,22 @@ if (isset($_GET['photo'])) {
     }
     $key = $img === null ? '' : bin2hex(random_bytes(6));
     if ($img !== null && @file_put_contents(photoFile($rid, $key), $img, LOCK_EX) === false) out(500, ['error' => 'Enregistrement de la photo impossible']);
-    $old = '';
-    $by = $admin ? 'organisateur' : 'joueur';
-    $r = locked($regFile, ['version' => 0, 'players' => []], function ($r) use ($rid, $key, &$old, $by) {
+    $old = ''; $ok = null; $rec = null;
+    $r = locked($regFile, ['version' => 0, 'players' => []], function ($r) use ($rid, $key, &$old, $by, &$ok, &$rec) {
         $i = null;
         foreach ($r['players'] as $n => $p) if ($p['id'] === $rid) $i = $n;
         if ($i === null) throw new Reply(404, ['error' => 'Joueur introuvable dans le référentiel.']);
         $old = (string)($r['players'][$i]['photo'] ?? '');
-        if ($key === '') unset($r['players'][$i]['photo'], $r['players'][$i]['photoOk']); else { $r['players'][$i]['photo'] = $key; $r['players'][$i]['photoOk'] = ['at' => nowMs(), 'by' => $by]; }
+        /* retirer la photo garde l'accord (on peut en remettre une sans le redonner) ; « retirer mon accord » passe par action=consent */
+        if ($key === '') unset($r['players'][$i]['photo']);
+        else { $r['players'][$i]['photo'] = $key; if (!photoOkOf($r['players'][$i])) $r['players'][$i]['photoOk'] = ['at' => nowMs(), 'by' => $by]; }
+        $ok = photoOkOf($r['players'][$i]); $rec = $r['players'][$i];
         $r['version']++;
         return $r;
     });
     if ($old !== '' && validKey($old)) @unlink(photoFile($rid, $old));
-    out(200, ['version' => $r['version'], 'photo' => $key]);
+    if (!$admin) $AUTH['me'] = $rec;
+    out(200, ['version' => $r['version'], 'photo' => $key, 'photoOk' => $ok]);
 }
 
 /* ---------- fiche joueur : consultation et modification ---------- */
@@ -774,7 +805,9 @@ if (isset($_GET['reg'])) {
             /* le code ne transite jamais par ici : on garde l'empreinte existante, ou on crée un code provisoire si demandé (newCode) */
             if ($prev) foreach (['salt', 'h2', 'temp', 'hash'] as $kk) if (isset($prev[$kk])) $o[$kk] = $prev[$kk];
             if (!empty($p['newCode']) && $o['nick'] !== '') { $c = tempCode(); setCode($o, $c, true); $codes[$id] = $c; }
-            if ($prev && !empty($prev['photo'])) { $o['photo'] = $prev['photo']; if (isset($prev['photoOk'])) $o['photoOk'] = $prev['photoOk']; } /* la photo s'envoie à part (?photo=) */
+            /* la photo et l'accord pour la publier s'enregistrent à part (?photo=) */
+            if ($prev && !empty($prev['photo'])) $o['photo'] = $prev['photo'];
+            if ($prev && isset($prev['photoOk'])) $o['photoOk'] = $prev['photoOk'];
             $outp[] = $o;
         }
         /* joueur retiré du référentiel : sa photo est supprimée */
