@@ -4,7 +4,11 @@
  *   data/tournois/<id>.json   un fichier par tournoi
  *   data/joueurs.json         le référentiel des joueurs (codes personnels hachés)
  *   data/corbeille/           les tournois supprimés
- * Rôles : admin (code organisateur), joueur (pseudo + code personnel), public (lecture seule, si autorisé).
+ * Rôles : admin (code organisateur), arbitre (nom + code personnel), joueur (pseudo + code personnel),
+ *         public (lecture seule, si autorisé).
+ *   arbitre : co-organisateur qui gère les tours, les scores et les défis des tournois existants, sans toucher
+ *             au référentiel, aux codes, aux gymnases, ni créer ou supprimer un tournoi.
+ *   data/arbitres.json        les comptes arbitre (codes hachés comme ceux des joueurs)
  *
  * GET  ?list=1                      liste des tournois (un joueur ne voit que les siens)
  * GET  ?t=<id>[&since=N]            un tournoi
@@ -27,6 +31,9 @@
  * GET  ?fiche=<joueur>              fiche d'un joueur (admin, le joueur lui-même, ou un joueur d'un même tournoi)
  * POST ?fiche=<joueur> {first,last,email,licence,…}  modifie la fiche (admin, ou le joueur pour lui-même)
  * GET|POST ?push=1                 notifications push : voir push.php
+ * GET  ?arb=1                       liste des arbitres (admin)
+ * POST ?arb=1&action=add {name}     crée un arbitre et renvoie son code provisoire (montré une seule fois)
+ * POST ?arb=1&action=code {id}      nouveau code provisoire ; action=delete {id} supprime le compte
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -49,6 +56,7 @@ $regFile = $dir . '/joueurs.json';
 $failFile = $dir . '/echecs.json';
 $pdir = $dir . '/photos';
 $gymFile = $dir . '/gymnases.json';
+$arbFile = $dir . '/arbitres.json';
 $MAXF = 8; $LOCK = 15 * 60 * 1000; /* 8 essais ratés = pseudo bloqué 15 minutes */
 $AUTH = ['role' => 'anon', 'me' => null, 'failed' => false];
 
@@ -141,6 +149,7 @@ function pubFiche($p, $full) {
     if ($full) $o['email'] = $p['email'] ?? '';
     return $o;
 }
+function pubArb($a) { return ['id' => $a['id'], 'nick' => $a['nick'] ?? '', 'name' => $a['name'] ?? '', 'arbitre' => true, 'mustChange' => !empty($a['temp'])]; }
 function pubMe($p) { return $p ? ['id' => $p['id'], 'nick' => $p['nick'] ?? '', 'first' => $p['first'] ?? '', 'last' => $p['last'] ?? '', 'gender' => $p['gender'] ?? '', 'category' => $p['category'] ?? '', 'photo' => $p['photo'] ?? '', 'photoOk' => photoOkOf($p), 'mustChange' => !empty($p['temp'])] : null; }
 /* accord donné pour publier la photo : { at: horodatage ms, by: 'joueur' | 'organisateur' }, ou null */
 function photoOkOf($p) { $c = $p['photoOk'] ?? null; return (is_array($c) && isset($c['at'])) ? ['at' => (int)$c['at'], 'by' => (string)($c['by'] ?? '')] : null; }
@@ -159,8 +168,8 @@ function photosOf($d) {
 function out($code, $obj) {
     global $ADMIN_PIN, $PUBLIC_READ, $AUTH;
     if (!empty($AUTH['failed'])) usleep(400000); /* ralentit les essais de code */
-    if (!empty($AUTH['locked'])) $obj = ['locked' => true, 'error' => $AUTH['locked'] === 'admin' ? 'Trop d\'essais : la connexion organisateur est bloquée 15 minutes.' : 'Trop d\'essais : connexion bloquée 15 minutes pour ce pseudo.'] + $obj;
-    $obj += ['now' => nowMs(), 'role' => $AUTH['role'], 'me' => pubMe($AUTH['me']), 'adminCodeSet' => $ADMIN_PIN !== '', 'publicRead' => $PUBLIC_READ];
+    if (!empty($AUTH['locked'])) $obj = ['locked' => true, 'error' => $AUTH['locked'] === 'admin' ? 'Trop d\'essais : la connexion organisateur est bloquée 15 minutes.' : ($AUTH['locked'] === 'arbitre' ? 'Trop d\'essais : connexion bloquée 15 minutes pour cet arbitre.' : 'Trop d\'essais : connexion bloquée 15 minutes pour ce pseudo.')] + $obj;
+    $obj += ['now' => nowMs(), 'role' => $AUTH['role'], 'me' => $AUTH['role'] === 'arbitre' ? pubArb($AUTH['me']) : pubMe($AUTH['me']), 'adminCodeSet' => $ADMIN_PIN !== '', 'publicRead' => $PUBLIC_READ];
     http_response_code($code);
     echo json_encode($obj, JSON_UNESCAPED_UNICODE);
     exit;
@@ -203,6 +212,16 @@ function isIn($d, $me) {
     if (!$me || !is_array($d) || !isset($d['players']) || !is_array($d['players'])) return false;
     foreach ($d['players'] as $p) if (is_array($p) && ($p['rid'] ?? null) === $me['id']) return true;
     return false;
+}
+/* un arbitre gère les présences et les invités, mais ne retire ni ne relie aucun joueur du référentiel */
+function arbPlayersErr($old, $new) {
+    $o = [];
+    if (is_array($old) && isset($old['players']) && is_array($old['players'])) foreach ($old['players'] as $p) if (is_array($p) && isset($p['id'])) $o[(string)$p['id']] = (string)($p['rid'] ?? '');
+    $n = [];
+    foreach ($new['players'] as $p) if (is_array($p) && isset($p['id'])) $n[(string)$p['id']] = (string)($p['rid'] ?? '');
+    foreach ($o as $id => $rid) if ($rid !== '' && (!isset($n[$id]) || $n[$id] !== $rid)) return 'Seul l\'organisateur peut retirer un joueur du référentiel d\'un tournoi.';
+    foreach ($n as $id => $rid) if ($rid !== '' && ($o[$id] ?? '') !== $rid) return 'Seul l\'organisateur peut inscrire un joueur du référentiel.';
+    return '';
 }
 function summary($id, $d) {
     $r = (is_array($d) && isset($d['rounds']) && is_array($d['rounds'])) ? $d['rounds'] : [];
@@ -524,6 +543,7 @@ if (strpos((string)@file_get_contents($regFile), '"pin":') !== false) {
  * Des essais envoyés en même temps ne peuvent donc pas dépasser la limite.
  *   organisateur : 5 essais ratés par adresse IP, et 50 au total, puis blocage 15 minutes
  *   joueur       : 8 essais ratés par pseudo, et 30 par adresse IP, puis blocage 15 minutes
+ *   arbitre      : 8 essais ratés par identifiant, et 30 par adresse IP, puis blocage 15 minutes
  */
 function authTx($fn) {
     global $failFile, $LOCK;
@@ -545,6 +565,7 @@ function failHit(&$f, $keys, $t) { foreach ($keys as $k) $f[$k] = ['n' => (int)(
 $pin = (string)($_SERVER['HTTP_X_PIN'] ?? '');
 $nick = rawurldecode((string)($_SERVER['HTTP_X_PLAYER'] ?? ''));
 $code = (string)($_SERVER['HTTP_X_CODE'] ?? '');
+$arbNick = rawurldecode((string)($_SERVER['HTTP_X_ARBITRE'] ?? ''));
 $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
 $fallback = $PUBLIC_READ ? 'public' : 'anon';
 $adm = '';
@@ -561,6 +582,19 @@ if ($adm === 'ok') {
     $AUTH = ['role' => 'admin', 'me' => null, 'failed' => false];
 } elseif ($adm !== '') {
     $AUTH = ['role' => $fallback, 'me' => null, 'failed' => true] + ($adm === 'locked' ? ['locked' => 'admin'] : []);
+} elseif ($arbNick !== '' && $code !== '') {
+    $k = lower($arbNick);
+    $found = authTx(function (&$f, $t) use ($k, $code, $ip, $arbFile, $MAXF) {
+        $kn = 'arbitre:' . $k; $ki = 'arbitre@' . $ip;
+        if ((int)($f[$kn]['n'] ?? 0) >= $MAXF || (int)($f[$ki]['n'] ?? 0) >= 30) return 'locked';
+        $found = null;
+        foreach (readJson($arbFile, ['version' => 0, 'arbitres' => []])['arbitres'] as $a) if (lower($a['nick'] ?? '') === $k) { $found = $a; break; }
+        if ($found && checkCode($found, $code)) { unset($f[$kn]); return $found; }
+        failHit($f, $found ? [$kn, $ki] : [$ki], $t);
+        return 'bad';
+    });
+    if (is_array($found)) $AUTH = ['role' => 'arbitre', 'me' => $found, 'failed' => false];
+    else $AUTH = ['role' => $ADMIN_PIN === '' ? 'admin' : $fallback, 'me' => null, 'failed' => true] + ($found === 'locked' ? ['locked' => 'arbitre'] : []);
 } elseif ($nick !== '' && $code !== '') {
     $k = lower($nick);
     $deny2 = ['role' => $ADMIN_PIN === '' ? 'admin' : $fallback, 'me' => null, 'failed' => true];
@@ -593,7 +627,8 @@ if ($adm === 'ok') {
 }
 $admin = $AUTH['role'] === 'admin';
 $player = $AUTH['role'] === 'player';
-$canRead = $admin || $player || $AUTH['role'] === 'public';
+$arb = $AUTH['role'] === 'arbitre';
+$canRead = $admin || $arb || $player || $AUTH['role'] === 'public';
 $deny = function () use ($AUTH) { out(($AUTH['role'] === 'anon' || $AUTH['failed']) ? 401 : 403, ['error' => 'admin']); };
 
 $method = $_SERVER['REQUEST_METHOD'];
@@ -609,10 +644,31 @@ $action = (string)($_GET['action'] ?? '');
 
 try {
 /* ---------- code provisoire : tant que le joueur n'a pas choisi son code, il ne peut rien faire d'autre ---------- */
-if ($player && !empty($AUTH['me']['temp']) && !isset($_GET['me']) && !(isset($_GET['push']) && $action === 'delete'))
+if (($player || $arb) && !empty($AUTH['me']['temp']) && !isset($_GET['me']) && !(isset($_GET['push']) && $action === 'delete'))
     out(403, ['error' => 'Choisissez d\'abord votre code personnel.', 'mustChange' => true]);
 
 /* ---------- mon compte (joueur) : changer de code, télécharger mes données ---------- */
+if (isset($_GET['me']) && $arb) {
+    $aid = $AUTH['me']['id'];
+    if ($method === 'POST' && $action === 'code') {
+        $new = trim((string)($body['code'] ?? ''));
+        $e = weakCode($new);
+        if ($e !== '') out(400, ['error' => $e]);
+        if (checkCode($AUTH['me'], $new)) out(400, ['error' => 'Choisissez un code différent du code actuel.']);
+        locked($arbFile, ['version' => 0, 'arbitres' => []], function ($r) use ($aid, $new) {
+            $hit = false;
+            foreach ($r['arbitres'] as &$a) if ($a['id'] === $aid) { setCode($a, $new, false); $hit = true; }
+            unset($a);
+            if (!$hit) throw new Reply(404, ['error' => 'Compte arbitre introuvable.']);
+            $r['version']++;
+            return $r;
+        });
+        unset($AUTH['me']['temp']);
+        out(200, ['ok' => true]);
+    }
+    if ($method === 'GET') out(200, ['export' => ['compte' => 'arbitre', 'nom' => $AUTH['me']['name'] ?? '', 'identifiant' => $AUTH['me']['nick'] ?? '', 'créé le' => (new DateTime('@' . intdiv((int)($AUTH['me']['created'] ?? 0), 1000)))->setTimezone(new DateTimeZone('Europe/Paris'))->format('d/m/Y'), 'code' => 'enregistré sous forme d\'empreinte : personne ne peut le lire, pas même l\'organisateur']]);
+    out(400, ['error' => 'Action inconnue.']);
+}
 if (isset($_GET['me'])) {
     if (!$player) out(401, ['error' => 'connexion']);
     $rid = $AUTH['me']['id'];
@@ -739,6 +795,40 @@ if (isset($_GET['fiche'])) {
     out(200, ['version' => $r['version'], 'fiche' => pubFiche($res, true), 'canEdit' => true]);
 }
 
+/* ---------- comptes arbitre (organisateur seulement) ---------- */
+if (isset($_GET['arb'])) {
+    if (!$admin) $deny();
+    $def = ['version' => 0, 'arbitres' => []];
+    $pub = function ($r) { return array_map(function ($a) { return ['id' => $a['id'], 'name' => $a['name'] ?? '', 'nick' => $a['nick'] ?? '', 'temp' => !empty($a['temp']), 'created' => (int)($a['created'] ?? 0)]; }, $r['arbitres']); };
+    if ($method === 'GET') { $r = readJson($arbFile, $def); out(200, ['version' => $r['version'], 'arbitres' => $pub($r)]); }
+    $newCode = null;
+    $r = locked($arbFile, $def, function ($r) use ($action, $body, &$newCode) {
+        if ($action === 'add') {
+            $name = trim(clip($body['name'] ?? '', 40));
+            if ($name === '') throw new Reply(400, ['error' => 'Indiquez le nom de l\'arbitre.']);
+            /* identifiant de connexion : le nom sans accents ni espaces, rendu unique */
+            $base = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', function_exists('iconv') ? (string)@iconv('UTF-8', 'ASCII//TRANSLIT', $name) : $name), '-'));
+            if ($base === '') $base = 'arbitre';
+            $base = substr($base, 0, 30);
+            $taken = []; foreach ($r['arbitres'] as $a) $taken[lower($a['nick'] ?? '')] = 1;
+            $nick = $base; $n = 2; while (isset($taken[$nick])) $nick = $base . '-' . $n++;
+            if (count($r['arbitres']) >= 50) throw new Reply(400, ['error' => '50 arbitres au plus.']);
+            $a = ['id' => 'a' . bin2hex(random_bytes(5)), 'name' => $name, 'nick' => $nick, 'created' => nowMs()];
+            $newCode = tempCode(); setCode($a, $newCode, true);
+            $r['arbitres'][] = $a;
+        } elseif ($action === 'code' || $action === 'delete') {
+            $i = null;
+            foreach ($r['arbitres'] as $k => $a) if ($a['id'] === ($body['id'] ?? null)) $i = $k;
+            if ($i === null) throw new Reply(404, ['error' => 'Arbitre introuvable.']);
+            if ($action === 'code') { $newCode = tempCode(); setCode($r['arbitres'][$i], $newCode, true); }
+            else array_splice($r['arbitres'], $i, 1);
+        } else throw new Reply(400, ['error' => 'Action inconnue.']);
+        $r['version']++;
+        return $r;
+    });
+    out(200, ['version' => $r['version'], 'arbitres' => $pub($r), 'code' => $newCode]);
+}
+
 /* ---------- gymnases ---------- */
 if (isset($_GET['gyms'])) {
     $def = ['version' => 0, 'gyms' => []];
@@ -849,7 +939,7 @@ if ($method === 'GET') {
 }
 
 if ($action === 'score') {
-    if (!$admin && !$player) out(401, ['error' => 'connexion']);
+    if (!$admin && !$arb && !$player) out(401, ['error' => 'connexion']);
     if (!is_file($file)) out(404, ['error' => 'tournoi']);
     $me = $AUTH['me'];
     $next = locked($file, $defT, function ($s) use ($body, $player, $me) {
@@ -878,7 +968,7 @@ if ($action === 'score') {
 }
 
 if ($action === 'defi') {
-    if (!$admin && !$player) out(401, ['error' => 'connexion']);
+    if (!$admin && !$arb && !$player) out(401, ['error' => 'connexion']);
     if (!is_file($file)) out(404, ['error' => 'tournoi']);
     $me = $AUTH['me'];
     $prev = null;
@@ -944,9 +1034,10 @@ if ($action === 'defi') {
     out(200, ['version' => $next['version'], 'data' => $next['data']]);
 }
 
-if (!$admin) $deny();
+if (!$admin && !$arb) $deny();
 
 if ($action === 'delete') {
+    if (!$admin) $deny();
     if (is_file($file)) {
         $trash = $dir . '/corbeille';
         if (!is_dir($trash)) @mkdir($trash, 0755, true);
@@ -957,8 +1048,11 @@ if ($action === 'delete') {
 
 if (!isset($body['data']) || !is_array($body['data']) || !isset($body['data']['players']) || !is_array($body['data']['players'])) out(400, ['error' => 'données']);
 $prev = null;
-$next = locked($file, $defT, function ($s) use ($body, &$prev) {
+/* un arbitre n'enregistre que des tournois existants */
+if ($arb && !is_file($file)) out(403, ['error' => 'Seul l\'organisateur peut créer un tournoi.']);
+$next = locked($file, $defT, function ($s) use ($body, &$prev, $arb) {
     if ((int)($body['base'] ?? -1) !== (int)$s['version']) throw new Reply(409, ['version' => $s['version'], 'data' => $s['data']]);
+    if ($arb && ($e = arbPlayersErr($s['data'], $body['data'])) !== '') throw new Reply(403, ['error' => $e, 'version' => $s['version'], 'data' => $s['data']]);
     $prev = $s['data'];
     return ['version' => $s['version'] + 1, 'data' => $body['data']];
 });
