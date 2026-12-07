@@ -176,6 +176,15 @@ tr.p1 .rk{color:var(--court)}
 .pfrow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--bd)}.pfrow:last-child{border-bottom:0}.pfrow span:first-child{color:var(--mute);white-space:nowrap}.pfrow span:last-child{text-align:right}
 #pfM .card{width:min(100%,440px);max-height:calc(100vh - 40px);overflow:auto}
 .avL{width:96px;height:96px;margin:0;font-size:36px}
+/* statistiques de la fiche joueur */
+#pfStats h4{margin:16px 0 2px}
+#pfStats .pfk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 4px}
+#pfStats .pfk div{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px;text-align:center}
+#pfStats .pfk b{display:block;font:700 26px/1.1 "Barlow Condensed",sans-serif}
+#pfStats .pfk span{color:var(--mute);font-size:13px}
+#pfStats ol{margin:4px 0 0;padding-left:22px}#pfStats li{padding:3px 0}
+#pfStats select{width:100%;margin-top:6px}
+#pfStats .pfh{margin-top:6px}
 .phrow{display:flex;align-items:center;gap:14px;margin-top:12px}
 .phrow .bar{gap:6px}
 .phrow>span{flex:none;display:inline-flex}
@@ -736,6 +745,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   <div class="card">
     <div class="pfhd"><span id="pfAv"></span><div><h3 id="pfT">Fiche joueur</h3><p class="note" id="pfSub"></p></div></div>
     <div id="pfView" style="margin-top:10px"></div>
+    <div id="pfStats"></div>
     <form id="pfF" hidden autocomplete="off">
       <div class="grid2f">
         <div><label for="pfFirst">Prénom</label><input id="pfFirst" maxlength="60"></div>
@@ -1734,7 +1744,7 @@ async function openFiche(rid){
     if(status===200){f=j.fiche;ce=!!j.canEdit}else if(j.mustChange)return;else return toast(j.error||'Fiche introuvable.')}
   catch(e){const r=REG.players.find(x=>x.id===rid)||(me&&me.id===rid?me:null);if(!r)return toast('Serveur injoignable : fiche indisponible.');f=r;ce=false}
   if(!f)return toast('Fiche introuvable.');
-  PF={fiche:f,canEdit:ce};pfShow(false);$('#pfM').hidden=false}
+  PF={fiche:f,canEdit:ce};pfShow(false);$('#pfM').hidden=false;pfStats(f.id)}
 function pfShow(edit){if(!PF)return;const f=PF.fiche,self=isPlayer()&&me.id===f.id,adm=!API||role==='admin';
   $('#pfAv').innerHTML=API?avImg(f.id,fullName(f),'avL'):'';
   $('#pfT').textContent=fullName(f)+(self?' (vous)':'');
@@ -1742,11 +1752,84 @@ function pfShow(edit){if(!PF)return;const f=PF.fiche,self=isPlayer()&&me.id===f.
   const row=(k,v)=>`<div class="pfrow"><span>${k}</span><span>${v}</span></div>`;
   $('#pfView').innerHTML=row('Licence FFBaD',f.licence?`${esc(f.licence)}<br><a href="${esc(ffbadUrl(f.licence))}" target="_blank" rel="noopener noreferrer">Voir le classement sur myFFBaD ↗</a>`:'<span class="note">non renseignée</span>')+
     ('email' in f||adm?row('E-mail',f.email?esc(f.email):'<span class="note">non renseigné</span>'):'');
-  $('#pfView').hidden=edit;$('#pfF').hidden=!edit;$('#pfErr').textContent='';
+  $('#pfView').hidden=edit;$('#pfStats').hidden=edit;$('#pfF').hidden=!edit;$('#pfErr').textContent='';
   $('#pfEdit').hidden=edit||!PF.canEdit;$('#pfSave').hidden=!edit;$('#pfMe').hidden=edit||!self;
   $('#pfX').textContent=edit?'Annuler':'Fermer';
   document.querySelectorAll('#pfF .pfAdm').forEach(x=>x.hidden=!adm);
   if(edit){$('#pfFirst').value=f.first||'';$('#pfLast').value=f.last||'';$('#pfGender').value=f.gender||'';$('#pfCat').value=f.category||'';$('#pfLic').value=f.licence||'';$('#pfMail').value=f.email||'';setTimeout(()=>$('#pfLic').focus(),50)}}
+/* ---------- statistiques de la fiche : sur tous les tournois que la personne connectée peut voir
+   (tous pour l'organisateur ; pour un joueur, ses propres tournois, donc ceux qu'il partage avec le joueur affiché) ---------- */
+const pfCache={};/* id du tournoi -> {updated, data} : évite de tout recharger à chaque fiche */
+async function pfTournois(){
+  const L=await listT();
+  return (await Promise.all(L.map(async t=>{
+    if(t.id===TID&&S)return {at:t.updated,data:S};
+    const c=pfCache[t.id];if(c&&c.updated===t.updated&&API)return {at:t.updated,data:c.data};
+    const g=await fetchT(t.id);if(!g||!g.data)return null;
+    pfCache[t.id]={updated:t.updated,data:g.data};return {at:t.updated,data:g.data}}))).filter(Boolean)}
+/* bilan d'un joueur du référentiel : victoires, défaites, partenaires, adversaires (match par match) ; list = [{at, data}] */
+function ficheStats(rid,list){
+  const o={tours:0,games:0,wins:0,losses:0,ties:0,scored:0,conceded:0,partners:{},opps:{}};
+  const who=p=>p.rid?'r:'+p.rid:'n:'+nameKey(p.name);
+  list.forEach(({at,data})=>{const T=norm(JSON.parse(JSON.stringify(data)));
+    const mine=new Set(T.players.filter(p=>p.rid===rid).map(p=>p.id));if(!mine.size)return;
+    const P={};T.players.forEach(p=>P[p.id]=p);
+    /* comme stats() : les tours terminés et les défis joués */
+    const M=[];T.rounds.forEach(r=>r.done&&r.matches.forEach(m=>M.push(m)));
+    (T.defis||[]).filter(d=>d.done).forEach(d=>M.push({a:[d.a],b:[d.b],sa:d.sa,sb:d.sb,sets:Array.isArray(d.sets)?d.sets:null,...(Array.isArray(d.sets)?{pa:d.sets.reduce((t,x)=>t+(+x[0]||0),0),pb:d.sets.reduce((t,x)=>t+(+x[1]||0),0)}:{})}));
+    let played=false;
+    M.forEach(m=>{
+      const side=m.a.some(x=>mine.has(x))?'a':m.b.some(x=>mine.has(x))?'b':null;if(!side)return;
+      const us=side==='a'?m.a:m.b,them=side==='a'?m.b:m.a;
+      const sa=m.sa??0,sb=m.sb??0,pa=m.pa??sa,pb=m.pb??sb;
+      const f=side==='a'?sa:sb,c=side==='a'?sb:sa;
+      const res=f>c?'V':f<c?'D':'N';
+      played=true;o.games++;o.scored+=side==='a'?pa:pb;o.conceded+=side==='a'?pb:pa;
+      if(res==='V')o.wins++;else if(res==='D')o.losses++;else o.ties++;
+      const score=m.sets?m.sets.map(x=>side==='a'?x[0]+'-'+x[1]:x[1]+'-'+x[0]).join(' '):f+'-'+c;
+      const add=(bag,id,ex)=>{const p=P[id];if(!p)return;const k=who(p);
+        const e=bag[k]||(bag[k]={name:p.name.trim()||'?',rid:p.rid||'',games:0,wins:0,losses:0,ties:0,last:[]});
+        e.games++;if(res==='V')e.wins++;else if(res==='D')e.losses++;else e.ties++;if(ex)e.last.push(ex)};
+      us.filter(x=>!mine.has(x)).forEach(id=>add(o.partners,id));
+      them.forEach(id=>add(o.opps,id,{t:T.settings.name||'Tournoi',at:+at||0,i:o.games,res,score,with:us.filter(x=>!mine.has(x)).map(x=>P[x]?P[x].name:'?'),vs:them.filter(x=>x!==id).map(x=>P[x]?P[x].name:'?')}))});
+    if(played)o.tours++});
+  /* un même joueur peut porter des noms différents selon les tournois : on garde celui du tournoi ouvert, sinon du plus récent */
+  [o.partners,o.opps].forEach(bag=>Object.values(bag).forEach(e=>{const p=e.rid&&S&&S.players.find(x=>x.rid===e.rid);if(p&&p.name.trim())e.name=p.name.trim()}));
+  return o}
+let pfSeq=0;
+async function pfStats(rid){
+  const box=$('#pfStats'),seq=++pfSeq;
+  box.innerHTML='<h4>Statistiques</h4><p class="note">Calcul en cours…</p>';
+  let o;try{o=ficheStats(rid,await pfTournois())}
+  catch(e){if(seq===pfSeq&&PF&&PF.fiche.id===rid)box.innerHTML='<h4>Statistiques</h4><p class="note">'+(e.status===401?'Connectez-vous pour voir les statistiques.':'Statistiques indisponibles : serveur injoignable.')+'</p>';return}
+  if(seq!==pfSeq||!PF||PF.fiche.id!==rid)return;
+  const adm=!API||role==='admin',self=isPlayer()&&me.id===rid;
+  const scope=adm||self?'':'<p class="note">Sur les tournois que vous avez en commun.</p>';
+  if(!o.games){box.innerHTML='<h4>Statistiques</h4>'+scope+'<p class="note">Aucun match joué pour l\'instant.</p>';return}
+  const pl=n=>n>1?'s':'',pct=x=>Math.round(100*x/o.games)+' %';
+  const vd=e=>`${e.wins} V · ${e.losses} D${e.ties?' · '+e.ties+' N':''}`;
+  /* nom cliquable vers la fiche, si elle existe dans le référentiel */
+  const nm=e=>e.rid&&canFiche()?`<button type="button" class="pn" data-pf="${esc(e.rid)}" title="Voir la fiche"><span class="pnt">${esc(e.name)}</span></button>`:esc(e.name);
+  const top=bag=>Object.values(bag).sort((x,y)=>y.games-x.games||y.wins-x.wins||x.name.localeCompare(y.name));
+  const parts=top(o.partners).slice(0,5),opps=top(o.opps);
+  /* face-à-face : par défaut contre la personne connectée si elle a déjà joué contre, sinon l'adversaire le plus fréquent */
+  const meK=isPlayer()&&me?'r:'+me.id:'';
+  const def=o.opps[meK]&&!self?meK:Object.keys(o.opps).find(k=>o.opps[k]===opps[0]);
+  const keyOf=e=>Object.keys(o.opps).find(k=>o.opps[k]===e);
+  box.innerHTML='<h4>Statistiques</h4>'+scope+
+    `<p class="note">${o.tours} tournoi${pl(o.tours)} · ${o.games} match${pl(o.games)}${o.ties?' · '+o.ties+' nul'+pl(o.ties):''}</p>`+
+    `<div class="pfk"><div><b>${o.wins}</b><span>victoire${pl(o.wins)}</span></div><div><b>${o.losses}</b><span>défaite${pl(o.losses)}</span></div><div><b>${pct(o.wins)}</b><span>de victoires</span></div></div>`+
+    `<div class="pfrow"><span>Points marqués</span><span>${o.scored} <span class="note">(${o.conceded} encaissés)</span></span></div>`+
+    '<h4>Partenaires les plus fréquents</h4>'+
+    (parts.length?'<ol>'+parts.map(e=>`<li>${nm(e)} <span class="note">· ${e.games} match${pl(e.games)} ensemble · ${vd(e)}</span></li>`).join('')+'</ol>':'<p class="note">Aucun match en double.</p>')+
+    '<h4>Face-à-face</h4>'+
+    `<label for="pfVs" class="note">Contre</label><select id="pfVs">${opps.map(e=>{const k=keyOf(e);return `<option value="${esc(k)}" ${k===def?'selected':''}>${esc(e.name)}${k===meK?' (vous)':''} · ${e.games} match${pl(e.games)}</option>`}).join('')}</select><div id="pfH" class="pfh"></div>`;
+  const draw=()=>{const e=o.opps[$('#pfVs').value];if(!e)return;
+    const L=e.last.slice().sort((x,y)=>y.at-x.at||y.i-x.i).slice(0,5);
+    $('#pfH').innerHTML=`<div class="pfrow"><span>${nm(e)}</span><span><strong>${vd(e)}</strong></span></div>`+
+      '<ol style="list-style:none;padding:0">'+L.map(x=>`<li><strong style="color:${x.res==='V'?'var(--court)':x.res==='D'?'var(--bad)':'inherit'}">${x.res==='V'?'Victoire':x.res==='D'?'Défaite':'Nul'}</strong> ${esc(x.score)} <span class="note">· ${esc(x.t)}${x.with.length?' · avec '+esc(x.with.join(', ')):''}${x.vs.length?' · contre '+esc(e.name)+' et '+esc(x.vs.join(', ')):''}</span></li>`).join('')+'</ol>'+
+      (e.last.length>5?`<p class="note">Les 5 derniers matchs sur ${e.last.length}.</p>`:'')};
+  $('#pfVs').onchange=draw;draw()}
 async function pfSave(){if(!PF)return;const f=PF.fiche,adm=!API||role==='admin',err=t=>{$('#pfErr').textContent=t};
   const v={first:$('#pfFirst').value.trim(),last:$('#pfLast').value.trim(),email:$('#pfMail').value.trim(),licence:licNorm($('#pfLic').value)};
   if(adm){v.gender=$('#pfGender').value;v.category=$('#pfCat').value.trim()}
