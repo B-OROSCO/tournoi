@@ -23,6 +23,18 @@
 @font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:800;font-display:swap;src:url(fonts/barlow-condensed-800.woff2) format('woff2')}
 .legal{text-align:center;margin:28px 0 8px;font-size:14px}
 .legal a{color:inherit;opacity:.75}
+#navA .nq{display:none}
+@media(max-width:700px){#navA .nl{display:none}#navA .nq{display:inline;font-size:20px}}
+#v-aide .aide{display:grid;gap:12px;max-width:820px}
+#v-aide details.card{padding:0}
+#v-aide summary{cursor:pointer;list-style:none;padding:16px 20px;font:700 22px "Barlow Condensed",sans-serif;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+#v-aide summary::-webkit-details-marker{display:none}
+#v-aide summary::after{content:"+";font-size:26px;color:var(--court)}
+#v-aide details[open]>summary::after{content:"−"}
+#v-aide details>:not(summary){margin-left:20px;margin-right:20px}
+#v-aide details>:last-child{margin-bottom:18px}
+#v-aide h4{margin:14px 0 4px;font-size:17px;color:var(--court)}
+#v-aide ul{padding-left:20px;margin:6px 0}#v-aide li{line-height:1.5;margin:4px 0}
 #v-confidentialite .card h3{margin-top:0}
 #v-confidentialite .card p,#v-confidentialite .card li{line-height:1.5}
 .consent,.newt label.consent{display:flex;gap:8px;font-weight:400;align-items:flex-start;font-size:14px;margin-top:8px}
@@ -347,7 +359,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .tabbar a[aria-current=page]{color:#5fe39a}}
   .hasT main.band{padding-bottom:calc(96px + var(--sb))}
   body:not(.hasT) .tabbar{display:none}
-  .gnav a{font-size:16px;padding:6px 10px}
+  .gnav{gap:2px}.gnav a{font-size:16px;padding:6px 8px}
   .clock{position:sticky;top:calc(6px + var(--st));z-index:30;grid-template-columns:minmax(0,1fr) auto;padding:10px 14px;border-width:3px;border-radius:14px;box-shadow:0 4px 0 var(--court2),0 8px 18px rgba(0,0,0,.18)}
   .clock .t{font-size:52px}
   .clock .lbl{font-size:16px}
@@ -379,7 +391,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 <header class="band top"><div class="wrap">
   <div class="row">
     <nav class="gnav" aria-label="Menu principal">
-      <a href="#tournois" id="navT">Tournois</a><a href="#referentiel" class="adm" id="navJ">Joueurs</a><a href="#gymnases" class="adm" id="navG">Gymnases</a><a href="#hof">Hall of Fame</a>
+      <a href="#tournois" id="navT">Tournois</a><a href="#referentiel" class="adm" id="navJ">Joueurs</a><a href="#gymnases" class="adm" id="navG">Gymnases</a><a href="#hof">Hall of Fame</a><a href="#aide" id="navA" aria-label="Aide" title="Aide"><span class="nl">Aide</span><span class="nq" aria-hidden="true">?</span></a>
     </nav>
     <div class="tools">
       <span class="pill" id="net" hidden><i></i><span></span></span>
@@ -654,6 +666,98 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
   </div>
 </section>
 
+<section id="v-aide" hidden>
+  <h2 style="margin-bottom:6px">Aide : mode d'emploi</h2>
+  <p class="note" style="margin:0 0 16px">L'essentiel pour jouer, arbitrer ou organiser. Touchez un chapitre pour l'ouvrir ; celui de votre rôle est déjà ouvert.</p>
+  <div class="aide">
+    <details class="card" id="aideBase" open>
+      <summary>Pour commencer</summary>
+      <ul>
+        <li><strong>Trois rôles.</strong> Le <em>joueur</em> voit ses tournois et saisit le score de ses matchs. L'<em>arbitre</em> mène les tours, les scores et les défis. L'<em>organisateur</em> gère tout : joueurs, gymnases, tournois, arbitres et codes.</li>
+        <li><strong>Se connecter :</strong> bouton « Se connecter » en haut, puis Joueur, Arbitre ou Organisateur. Le joueur et l'arbitre reçoivent de l'organisateur un identifiant et un code provisoire, à remplacer par leur propre code (6 caractères ou plus) à la première connexion.</li>
+        <li><strong>Code oublié :</strong> demandez un « Nouveau code » à l'organisateur. Personne ne peut lire votre code, pas même lui.</li>
+        <li><strong>Sur le téléphone comme une appli :</strong> menu du navigateur, « Ajouter à l'écran d'accueil » (sur iPhone : bouton Partager de Safari). La page reste disponible même sans réseau.</li>
+        <li><strong>Les menus :</strong> Tournois (ou Mes tournois), Hall of Fame, Aide, et pour l'organisateur Joueurs et Gymnases. Dans un tournoi ouvert : Tours (ou Défis), Classement, Inscrits et Règles.</li>
+        <li><strong>Touchez le nom d'un joueur</strong> (inscrits, terrains, classement, défis) pour ouvrir sa fiche : photo, catégorie, licence FFBaD et statistiques sur tous les tournois.</li>
+      </ul>
+    </details>
+
+    <details class="card" id="aideJoueur" data-role="player">
+      <summary>Joueur</summary>
+      <h4>Mêlée, simple ou double</h4>
+      <ul>
+        <li>À chaque tour, l'application tire au sort les matchs : votre terrain et vos partenaires s'affichent dans « Tours ». Si vous êtes « Au repos », vous êtes prioritaire au tour suivant.</li>
+        <li>Après le match, saisissez le score de <em>votre</em> match avec les boutons + et − (ou au clavier). Vous ne pouvez pas modifier celui des autres.</li>
+        <li>Le chrono du tour est affiché en haut ; « Plein écran » le rend lisible de loin. Une alerte sonne à la fin du temps.</li>
+        <li>« Classement » montre votre ligne marquée « (vous) ». Chacun marque les points de son côté du filet, plus une prime s'il gagne.</li>
+      </ul>
+      <h4>Défis au classement (échelle)</h4>
+      <ul>
+        <li>Dans « Défis », choisissez un joueur mieux classé (jusqu'au nombre de rangs fixé par l'organisateur) et touchez « Défier ».</li>
+        <li>Choisissez le gymnase, puis proposez 1 à 3 créneaux pendant ses horaires d'ouverture, et « Envoyer le défi ». Vous ne lancez qu'un défi à la fois.</li>
+        <li>Le joueur défié est prévenu (notification et e-mail s'il en a un) et touche le créneau qui lui convient. Il peut recevoir plusieurs défis en même temps.</li>
+        <li>Après le match, l'un des deux saisit le score avec + et − : les points de chaque set (match en sets) ou les points de chacun (match en temps limité), puis « Valider le résultat ».</li>
+        <li>Si le challenger gagne, il prend la place du défié et les joueurs entre les deux reculent d'un rang. S'il perd, rien ne change. « Évolution du classement » trace l'historique.</li>
+      </ul>
+      <h4>Mon profil</h4>
+      <ul>
+        <li><strong>Ma photo :</strong> cochez l'accord, puis « Choisir une photo ». Elle est recadrée en carré et visible des joueurs de vos tournois. « Retirer mon accord » supprime la photo.</li>
+        <li><strong>Notifications :</strong> « Activer les notifications » pour être prévenu quand on vous défie ou qu'un créneau est choisi, même appli fermée. Sur iPhone (iOS 16.4 ou plus), ajoutez d'abord l'appli à l'écran d'accueil.</li>
+        <li><strong>Mon compte :</strong> « Ma fiche », « Changer mon code », « Télécharger mes données ».</li>
+      </ul>
+    </details>
+
+    <details class="card" id="aideArbitre" data-role="arbitre">
+      <summary>Arbitre</summary>
+      <ul>
+        <li>Connexion : « Se connecter » &gt; Arbitre, avec l'identifiant et le code donnés par l'organisateur.</li>
+        <li>Vous ouvrez les tournois existants et menez la séance : présences (cochez ou décochez dans « Inscrits »), ajout d'invités, tirage et lancement des tours, chrono, saisie et validation des scores, défis.</li>
+        <li><strong>Lancer un tour :</strong> réglez le nombre de terrains (+ et −) et le type de matchs (simples et doubles, doubles seulement, simples seulement, ou avec des 1 contre 2), puis « Lancer un nouveau tour ».</li>
+        <li><strong>Chrono :</strong> « Démarrer », « Remettre à zéro » et « Plein écran » pour l'afficher en grand sur une tablette ou un écran du gymnase.</li>
+        <li><strong>Remplacer un joueur :</strong> touchez son nom sur un terrain, puis celui du remplaçant (sur un autre terrain ou dans « En attente »).</li>
+        <li><strong>Fin du tour :</strong> vérifiez les scores, « Valider les scores », puis lancez le tour suivant. « Annuler ce tour » refait le tirage.</li>
+        <li>Vous ne pouvez ni modifier le référentiel, les gymnases ou les codes, ni créer ou supprimer un tournoi.</li>
+      </ul>
+    </details>
+
+    <details class="card" id="aideOrga" data-role="admin">
+      <summary>Organisateur</summary>
+      <h4>Préparer</h4>
+      <ul>
+        <li><strong>Joueurs (référentiel) :</strong> prénom, nom, genre, catégorie, pseudo, e-mail et licence FFBaD (facultatifs). Ajout un par un ou « Importer une liste de joueurs » copiée depuis Excel. Chaque fiche reçoit un code provisoire affiché une seule fois : « Copier » pour l'envoyer par SMS ou e-mail.</li>
+        <li><strong>Trier et filtrer :</strong> touchez l'en-tête d'une colonne pour trier, ou son entonnoir pour filtrer (cases à cocher pour le genre et la catégorie). Même chose dans les classements et le Hall of Fame.</li>
+        <li><strong>Photo :</strong> dans la fiche, cochez l'accord du joueur (ou de ses parents s'il a moins de 15 ans), puis « Choisir une photo ». L'accord est gardé avec sa date.</li>
+        <li><strong>Gymnases :</strong> nom, adresse et plages d'ouverture par jour. Les créneaux de défi doivent tomber dans ces plages.</li>
+        <li><strong>Arbitres :</strong> dans Tournois &gt; Arbitres, ajoutez un nom ; son code provisoire s'affiche une seule fois. « Nouveau code » en cas d'oubli.</li>
+      </ul>
+      <h4>Créer un tournoi</h4>
+      <ul>
+        <li>Tournois &gt; « Nouveau tournoi » : nom, format (mêlée, double à paires fixes, simple, ou défis au classement), gymnase. « Reprendre les inscrits et les règles de » copie un tournoi précédent.</li>
+        <li><strong>Inscrits :</strong> « Ajouter depuis le référentiel » (recherche, filtres, « Ajouter tous les résultats »), ou un invité hors référentiel. En paires fixes, formez les paires à la main ou « Compléter au hasard ».</li>
+        <li><strong>Règles :</strong> terrains, durée d'un match, prime au gagnant, noms des terrains. En défis : écart de rangs autorisé, matchs en sets (2 ou 3 sets gagnants, points par set) ou en temps limité (durée).</li>
+        <li>« Copier le lien » dans la liste des tournois donne l'adresse à partager avec les joueurs.</li>
+      </ul>
+      <h4>Pendant et après</h4>
+      <ul>
+        <li>Vous avez tous les pouvoirs de l'arbitre (voir ce chapitre).</li>
+        <li><strong>Gymnase sans réseau :</strong> Règles &gt; « Gérer sur cet appareil » avant de perdre le réseau, puis « Renvoyer au serveur » au retour.</li>
+        <li><strong>Exports :</strong> classement et matchs en .csv (Excel), tournoi complet en .json, réimportable depuis la liste des tournois.</li>
+        <li><strong>Hall of Fame :</strong> cochez les tournois à additionner pour le classement de tous les temps.</li>
+      </ul>
+    </details>
+
+    <details class="card" id="aideRgpd">
+      <summary>Vos données et la confidentialité</summary>
+      <ul>
+        <li>Les codes ne sont jamais lisibles : seule une empreinte est gardée. Après plusieurs essais ratés, la connexion est bloquée 15 minutes.</li>
+        <li>La photo et les notifications ne sont activées qu'avec votre accord, et se retirent à tout moment.</li>
+        <li>Aucune publicité ni mesure d'audience ; les polices sont hébergées sur le site.</li>
+        <li>« Télécharger mes données » dans « Mon profil » donne tout ce que le site garde sur vous. Détails dans <a href="#confidentialite">Confidentialité et mentions légales</a>.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
 <section id="v-confidentialite" hidden>
   <h2 style="margin-bottom:16px">Confidentialité et mentions légales</h2>
   <div class="grid2">
@@ -690,7 +794,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
     </div>
   </div>
 </section>
-<p class="legal"><a href="#confidentialite">Confidentialité et mentions légales</a></p>
+<p class="legal"><a href="#aide">Aide</a> · <a href="#confidentialite">Confidentialité et mentions légales</a></p>
 </div></main>
 
 <nav class="tabbar" aria-label="Le tournoi ouvert">
@@ -712,7 +816,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
       <label for="lgPin" style="display:block;margin-top:10px">Code organisateur</label><input id="lgPin" type="password" autocomplete="current-password" style="width:100%">
     </div>
     <p class="note" id="lgMsg">Votre pseudo et votre code provisoire vous sont donnés par l'organisateur.</p>
-    <p class="note" style="margin-top:4px"><a href="#confidentialite" id="lgPriv">Confidentialité et mentions légales</a></p>
+    <p class="note" style="margin-top:4px"><a href="#aide" id="lgAide">Aide</a> · <a href="#confidentialite" id="lgPriv">Confidentialité et mentions légales</a></p>
     <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="lgX">Fermer</button><button class="pri">Se connecter</button></div>
   </form>
 </div>
@@ -1596,10 +1700,13 @@ document.querySelectorAll('[data-msort]').forEach(b=>b.onclick=()=>{mSort=b.data
 $('#mCsv').onclick=()=>{if(!mRows.length)return toast('Rien à exporter.');
   download('classement-'+mNames.length+'-tournois-'+dateTag()+'.csv',toCsv([['Tournois : '+mNames.join(', ')],['Rang','Joueur','Tournois joués','Matchs','Victoires','Nuls','Points marqués','Points encaissés','Primes','Total','Moyenne par match'],...mRows.map((s,i)=>[i+1,s.name,s.tours,s.games,s.wins,s.ties,s.scored,s.conceded,dec(s.bonus),dec(s.total),dec(s.avg)])]),'text/csv;charset=utf-8')};
 
+/* ---------- aide : ouvre le chapitre du rôle connecté ---------- */
+function renderAide(){const r=isAdm()?'admin':isArb()?'arbitre':isPlayer()?'player':'';
+  document.querySelectorAll('#v-aide details[data-role]').forEach(d=>{if(!d.dataset.seen)d.open=d.dataset.role===r;d.dataset.seen=1})}
 /* ---------- navigation ---------- */
-const views=['tournois','referentiel','gymnases','hof','tour','classement','joueurs','regles','confidentialite'];
+const views=['tournois','referentiel','gymnases','hof','tour','classement','joueurs','regles','confidentialite','aide'];
 const TVIEWS=['tour','classement','joueurs','regles'];
-const curView=()=>{let h=location.hash.slice(1);if(h==='historique')h='tour';if(h==='hof')return 'hof';if(h==='confidentialite')return h;if(h==='referentiel')return isAdm()?'referentiel':'tournois';if(h==='gymnases')return isAdm()?'gymnases':'tournois';if(h==='tournois'||!S)return 'tournois';return views.includes(h)?h:'tour'};
+const curView=()=>{let h=location.hash.slice(1);if(h==='historique')h='tour';if(h==='hof')return 'hof';if(h==='confidentialite'||h==='aide')return h;if(h==='referentiel')return isAdm()?'referentiel':'tournois';if(h==='gymnases')return isAdm()?'gymnases':'tournois';if(h==='tournois'||!S)return 'tournois';return views.includes(h)?h:'tour'};
 /* droits sur le tournoi ouvert : organisateur (sauf s'il est géré hors connexion ailleurs) ou tournoi en gestion locale sur cet appareil */
 const LOFF=KEY+'-offline';
 const offMap=()=>{try{return JSON.parse(lsGet(LOFF))||{}}catch(e){return {}}};
@@ -1622,7 +1729,7 @@ function renderHeader(){
     $('#backT').hidden=!S;if(S)$('#backT').textContent='← Revenir au tournoi « '+S.settings.name+' »';
   }
 }
-function route(){const v=curView();if(v==='tournois'){renderList();renderArb()}if(v==='confidentialite')loadInfo();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='gymnases')renderGyms();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
+function route(){const v=curView();if(v==='tournois'){renderList();renderArb()}if(v==='confidentialite')loadInfo();if(v==='aide')renderAide();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='gymnases')renderGyms();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
   views.forEach(x=>{$('#v-'+x).hidden=x!==v;document.querySelectorAll(`a[href="#${x}"]`).forEach(a=>{if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})});
   if(v==='classement'&&S&&isDefi())renderChart();
   scrollTo(0,0)}
@@ -1666,7 +1773,7 @@ $('#meCode').onclick=()=>openCode(false);
 /* droit d'accès : tout ce que le site garde sur moi, dans un fichier */
 $('#meData').onclick=async()=>{try{const {status,j}=await call('GET',null,{me:1});if(status!==200)return toast(j.error||'Téléchargement impossible.');
   download('mes-donnees-'+(me&&me.nick||'joueur')+'.json',JSON.stringify(j.export,null,2),'application/json')}catch(e){toast('Serveur injoignable.')}};
-['#lgPriv','#mePriv'].forEach(id=>$(id).addEventListener('click',()=>{$('#logM').hidden=true;$('#phM').hidden=true}));
+['#lgPriv','#mePriv','#lgAide'].forEach(id=>$(id).addEventListener('click',()=>{$('#logM').hidden=true;$('#phM').hidden=true}));
 /* mentions légales : éditeur et contact réglés dans config.php */
 let infoLoaded=false;
 async function loadInfo(){if(infoLoaded||!API)return;

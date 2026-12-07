@@ -29,7 +29,8 @@ Code organisateur et lecture publique (config.php)
   Choisissez un code organisateur long (8 caractères ou plus) : après 5 essais ratés depuis une même
   connexion, ou 50 au total, la connexion organisateur est bloquée 15 minutes.
 Menu
-  En haut : Tournois (liste, création, import), Joueurs (référentiel, organisateur) et Hall of Fame.
+  En haut : Tournois (liste, création, import), Joueurs (référentiel, organisateur), Hall of Fame et
+  Aide (mode d'emploi par rôle : joueur, arbitre, organisateur ; « ? » sur téléphone).
   Dans un tournoi ouvert : Tours (tour en cours, chrono, tours précédents), Classement (+ exports),
   Inscrits (inscriptions, paires) et Règles (format, terrains, prime, données, hors connexion).
 
