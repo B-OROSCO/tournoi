@@ -53,6 +53,13 @@ Sans connexion internet (gymnase sans réseau)
 Référentiel des joueurs et rôles
   Rôle organisateur (administrateur) : bouton « Se connecter » > Organisateur > code organisateur.
     Gère le référentiel, les tournois, les tours, les scores et les codes des joueurs.
+  Rôle arbitre (co-organisateur) : bouton « Se connecter » > Arbitre > identifiant + code personnel.
+    Gère les tours, les scores, les défis et les présences des tournois existants, et peut ajouter des
+    invités. Ne peut ni modifier le référentiel, les gymnases ou les codes, ni créer ou supprimer un
+    tournoi, ni retirer d'un tournoi un joueur du référentiel. Comptes créés par l'organisateur dans
+    Tournois > Arbitres : code provisoire montré une seule fois, à remplacer à la première connexion ;
+    « Nouveau code » en cas d'oubli. Empreintes dans data/arbitres.json, mêmes blocages que les joueurs
+    (8 essais ratés par identifiant, 30 par adresse IP, puis 15 minutes).
   Rôle joueur : bouton « Se connecter » > Joueur > pseudo + code personnel.
     Ne voit que les tournois où il est inscrit et ne peut saisir que le score de son propre match
     (le serveur le vérifie). Le classement indique sa ligne « (vous) ».

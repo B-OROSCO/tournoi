@@ -389,14 +389,15 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 <section id="v-tournois" hidden>
   <div class="bar" style="justify-content:space-between;margin-bottom:16px">
     <h2 id="tTitle">Tournois</h2>
-    <div class="bar edit">
+    <div class="bar edit adm">
       <label class="btnlike" for="tFile">Importer un tournoi (.json)</label>
       <input type="file" id="tFile" accept=".json,application/json" multiple style="display:none">
     </div>
   </div>
   <div class="tgrid">
     <ul class="tlist" id="tlist"><li>Chargement…</li></ul>
-    <form class="card newt edit" id="newT">
+    <div>
+    <form class="card newt edit adm" id="newT">
       <h3>Nouveau tournoi</h3>
       <label for="ntName">Nom du tournoi</label><input id="ntName" placeholder="Ex. Tournoi de Noël" autocomplete="off" required>
       <label for="ntFrom">Reprendre les inscrits et les règles de</label>
@@ -407,7 +408,16 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
       <select id="ntGym"><option value="">Non précisé</option></select>
       <button class="pri" style="width:100%;margin-top:14px">Créer et ouvrir</button>
     </form>
-  </div>
+    <div class="card adm" id="arbCard" hidden style="margin-top:16px">
+      <h3>Arbitres</h3>
+      <p class="note" style="margin-top:0">Un arbitre gère les tours, les scores et les défis des tournois, avec son propre code. Il ne peut ni modifier le référentiel des joueurs ou les gymnases, ni créer ou supprimer un tournoi.</p>
+      <ul class="plist" id="arbList"></ul>
+      <form class="bar" id="arbF" autocomplete="off" style="margin-top:10px">
+        <input id="arbN" placeholder="Nom de l'arbitre" aria-label="Nom de l'arbitre" maxlength="40" style="flex:1">
+        <button class="pri">Ajouter</button>
+      </form>
+    </div>
+    </div>
 </section>
 
 <section id="v-hof" hidden>
@@ -498,7 +508,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 
 <section id="v-joueurs" hidden>
   <div class="grid2">
-    <div class="card edit" id="pick">
+    <div class="card edit adm" id="pick">
       <h3>Ajouter depuis le référentiel</h3>
       <div class="pk">
         <input type="search" id="pkQ" placeholder="Rechercher un joueur" aria-label="Rechercher dans le référentiel">
@@ -680,9 +690,9 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 <div class="modal" id="logM" hidden role="dialog" aria-modal="true" aria-labelledby="logT">
   <form class="card" id="logF">
     <h3 id="logT">Connexion</h3>
-    <div class="seg" role="group" aria-label="Type de compte" style="margin-bottom:6px"><button type="button" data-lt="player" aria-pressed="true">Joueur</button><button type="button" data-lt="admin" aria-pressed="false">Organisateur</button></div>
+    <div class="seg" role="group" aria-label="Type de compte" style="margin-bottom:6px"><button type="button" data-lt="player" aria-pressed="true">Joueur</button><button type="button" data-lt="arbitre" aria-pressed="false">Arbitre</button><button type="button" data-lt="admin" aria-pressed="false">Organisateur</button></div>
     <div id="lgP">
-      <label for="lgN" style="display:block;margin-top:10px">Pseudo</label><input id="lgN" autocomplete="username" autocapitalize="none" spellcheck="false" style="width:100%">
+      <label for="lgN" style="display:block;margin-top:10px" id="lgNL">Pseudo</label><input id="lgN" autocomplete="username" autocapitalize="none" spellcheck="false" style="width:100%">
       <label for="lgC" style="display:block;margin-top:10px">Code</label><input id="lgC" type="password" maxlength="40" autocomplete="current-password" autocapitalize="none" spellcheck="false" style="width:100%;letter-spacing:.2em">
     </div>
     <div id="lgA" hidden>
@@ -707,7 +717,7 @@ td .mv{min-height:36px;width:36px;padding:0;font-size:18px}
 <div class="modal" id="accM" hidden role="dialog" aria-modal="true" aria-labelledby="accT">
   <div class="card">
     <h3 id="accT">Codes provisoires</h3>
-    <p class="note">Ces codes ne seront plus affichés : envoyez-les maintenant aux joueurs (SMS ou e-mail). À sa première connexion, chaque joueur choisit son propre code.</p>
+    <p class="note" id="accNote">Ces codes ne seront plus affichés : envoyez-les maintenant aux joueurs (SMS ou e-mail). À sa première connexion, chaque joueur choisit son propre code.</p>
     <textarea id="accTxt" class="acc" readonly aria-label="Accès à transmettre"></textarea>
     <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="accX">Fermer</button><button type="button" class="pri" id="accCopy">Copier</button></div>
   </div>
@@ -774,6 +784,9 @@ let AUTH=(()=>{try{return JSON.parse(lsGet(KEY+'-auth'))||{}}catch(e){return {}}
 if(!AUTH.pin&&!AUTH.nick&&lsGet(KEY+'-pin'))AUTH={pin:lsGet(KEY+'-pin')};
 let role=API_REL?'anon':'admin',me=null,adminCodeSet=false,publicRead=false;
 canEdit=role==='admin';
+/* organisateur (tous les droits) ; l'arbitre gère seulement les tournois existants (tours, scores, défis, présences) */
+const isAdm=()=>role==='admin';
+const isArb=()=>role==='arbitre'&&!!me;
 const now=()=>Date.now()+off;
 let TID=null;
 const validId=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9-]{0,47}$/.test(id);
@@ -787,6 +800,7 @@ async function call(method,body,q){
   const h={'Content-Type':'application/json'};
   if(AUTH.pin)h['X-Pin']=AUTH.pin;
   if(AUTH.nick&&AUTH.code){h['X-Player']=encodeURIComponent(AUTH.nick);h['X-Code']=AUTH.code}
+  if(AUTH.arb&&AUTH.code){h['X-Arbitre']=encodeURIComponent(AUTH.arb);h['X-Code']=AUTH.code}
   const qs=new URLSearchParams(q||(TID?{t:TID}:{})).toString();
   const r=await fetch(API+(qs?(API.includes('?')?'&':'?')+qs:''),{method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'});
   const txt=await r.text();let j={};
@@ -794,7 +808,7 @@ async function call(method,body,q){
   return {status:r.status,j};
 }
 function meta(j){if(!j)return;if(typeof j.now==='number')off=j.now-Date.now();
-  if('role' in j){role=j.role;me=j.me||null;adminCodeSet=!!j.adminCodeSet;publicRead=!!j.publicRead;canEdit=role==='admin';pinReq=adminCodeSet;
+  if('role' in j){role=j.role;me=j.me||null;adminCodeSet=!!j.adminCodeSet;publicRead=!!j.publicRead;canEdit=role==='admin'||role==='arbitre';pinReq=adminCodeSet;
     /* code provisoire : le joueur doit d'abord choisir son propre code */
     if(me&&me.mustChange&&typeof openCode==='function')openCode(true)}}
 const isPlayer=()=>role==='player'&&!!me;
@@ -864,6 +878,7 @@ async function push(){
     if(tid!==TID){saving=false;return}
     if(status===200){ver=j.version;dirty=false;setOnline(true)}
     else if(status===409){S=norm(j.data);ver=j.version;dirty=false;setOnline(true);render();toast('Un autre appareil a modifié le tournoi : affichage mis à jour, refaites votre dernière action.')}
+    else if(status===403&&isArb()&&j.error){dirty=false;if(j.data){S=norm(j.data);ver=j.version}render();toast(j.error)}
     else if(status===401||status===403){dirty=false;render();await reload();openLogin('Connexion organisateur nécessaire : vos modifications n\'ont pas été enregistrées.','admin')}
     else throw new Error(status);
   }catch(e){setOnline(false);clearTimeout(saveT);saveT=setTimeout(push,5000)}
@@ -1352,7 +1367,7 @@ function renderRank(){
 function renderPlayers(){
   const se=S.settings,ed=ED();
   $('#count').textContent=`${presN()} présents / ${S.players.length}`;
-  $('#plist').innerHTML=S.players.length?S.players.map(p=>`<li class="${p.active?'':'off'}"><label><input type="checkbox" class="chk" data-act="${p.id}" ${p.active?'checked':''} ${ed?'':'disabled'}><span>${pn(p.id,av(p.id)+`<span class="pnt">${esc(p.name)}</span>`)}${p.category?' <span class="note">'+esc(p.category)+'</span>':''}${!p.rid&&ed?' <span class="note">(invité)</span>':''}</span></label>${ed?`${!p.rid?`<button class="del" style="color:var(--court)" data-fiche="${p.id}">Créer la fiche</button>`:''}${!p.rid?`<button class="del" data-ren="${p.id}">Renommer</button>`:''}<button class="del" data-del="${p.id}" aria-label="Supprimer ${esc(p.name)}">✕</button>`:''}</li>`).join(''):'<li><label>Aucun inscrit.</label></li>';
+  $('#plist').innerHTML=S.players.length?S.players.map(p=>`<li class="${p.active?'':'off'}"><label><input type="checkbox" class="chk" data-act="${p.id}" ${p.active?'checked':''} ${ed?'':'disabled'}><span>${pn(p.id,av(p.id)+`<span class="pnt">${esc(p.name)}</span>`)}${p.category?' <span class="note">'+esc(p.category)+'</span>':''}${!p.rid&&ed?' <span class="note">(invité)</span>':''}</span></label>${ed?`${!p.rid&&!isArb()?`<button class="del" style="color:var(--court)" data-fiche="${p.id}">Créer la fiche</button>`:''}${!p.rid?`<button class="del" data-ren="${p.id}">Renommer</button>`:''}${!p.rid||!isArb()?`<button class="del" data-del="${p.id}" aria-label="Supprimer ${esc(p.name)}">✕</button>`:''}`:''}</li>`).join(''):'<li><label>Aucun inscrit.</label></li>';
   for(const [id,k] of [['#sName','name'],['#sCourts','courts'],['#sDur','duration'],['#sBonus','bonus'],['#sTie','tie']]){const el=$(id);if(document.activeElement!==el)el.value=se[k];el.disabled=!ed}
   $('#sFill').value=mixOf(se);$('#qFill').value=mixOf(se);$('#qFill').hidden=fmtOf(se)!=='melee';$('#sFill').disabled=!ed;renderCourtNames();
   $('#sFmt').value=fmtOf(se);$('#sFmt').disabled=!ed;
@@ -1436,7 +1451,7 @@ async function renderList(){
   listing=false;renderListItems(L,false);
 }
 function renderListItems(L,offlineOnly){
-  const ed=canEdit&&!offlineOnly;
+  const ed=isAdm()&&!offlineOnly;
   $('#tTitle').textContent=isPlayer()?'Mes tournois':'Tournois';$('#navT').textContent=isPlayer()?'Mes tournois':'Tournois';
   $('#tlist').innerHTML=L.length?L.map(t=>`<li class="${t.id===TID?'cur':''}"><div><div class="nm">${esc(t.name)}${t.local?'<span class="bd" style="background:var(--acc)">Sur cet appareil</span>':''}${t.live?'<span class="bd">'+(t.format==='defi'?'Défi en cours':'Tour en cours')+'</span>':''}${t.id===TID?'<span class="bd cur">Ouvert</span>':''}</div>
     <div class="note" style="margin:4px 0 0">${FMT_SHORT[t.format]||'Mêlée'} · ${t.players} inscrit${t.players>1?'s':''} · ${t.rounds} ${t.format==='defi'?'défi':'tour'}${t.rounds>1?'s':''} joué${t.rounds>1?'s':''}${t.gym?' · '+esc(t.gym):''}${t.updated?' · modifié le '+esc(fmtDate(t.updated)):''}</div></div>
@@ -1568,14 +1583,14 @@ $('#mCsv').onclick=()=>{if(!mRows.length)return toast('Rien à exporter.');
 /* ---------- navigation ---------- */
 const views=['tournois','referentiel','gymnases','hof','tour','classement','joueurs','regles','confidentialite'];
 const TVIEWS=['tour','classement','joueurs','regles'];
-const curView=()=>{let h=location.hash.slice(1);if(h==='historique')h='tour';if(h==='hof')return 'hof';if(h==='confidentialite')return h;if(h==='referentiel')return canEdit?'referentiel':'tournois';if(h==='gymnases')return canEdit?'gymnases':'tournois';if(h==='tournois'||!S)return 'tournois';return views.includes(h)?h:'tour'};
+const curView=()=>{let h=location.hash.slice(1);if(h==='historique')h='tour';if(h==='hof')return 'hof';if(h==='confidentialite')return h;if(h==='referentiel')return isAdm()?'referentiel':'tournois';if(h==='gymnases')return isAdm()?'gymnases':'tournois';if(h==='tournois'||!S)return 'tournois';return views.includes(h)?h:'tour'};
 /* droits sur le tournoi ouvert : organisateur (sauf s'il est géré hors connexion ailleurs) ou tournoi en gestion locale sur cet appareil */
 const LOFF=KEY+'-offline';
 const offMap=()=>{try{return JSON.parse(lsGet(LOFF))||{}}catch(e){return {}}};
 const isLocalT=id=>!!API&&!!id&&!!offMap()[id];
 const lockedElsewhere=()=>!!(S&&S.settings&&S.settings.offline&&S.settings.offline.since&&!isLocalT(TID));
 const ED=()=>!!S&&(isLocalT(TID)||(canEdit&&!lockedElsewhere()));
-function applyRO(){const v=curView();document.body.classList.toggle('ro',TVIEWS.includes(v)?!ED():!canEdit);document.body.classList.toggle('noadm',!canEdit)}
+function applyRO(){const v=curView();document.body.classList.toggle('ro',TVIEWS.includes(v)?!ED():!canEdit);document.body.classList.toggle('noadm',!isAdm())}
 function renderHeader(){
   const v=curView(),tv=TVIEWS.includes(v);
   document.querySelectorAll('.tourTab').forEach(a=>a.textContent=isDefi()?'Défis':'Tours');
@@ -1591,7 +1606,7 @@ function renderHeader(){
     $('#backT').hidden=!S;if(S)$('#backT').textContent='← Revenir au tournoi « '+S.settings.name+' »';
   }
 }
-function route(){const v=curView();if(v==='tournois')renderList();if(v==='confidentialite')loadInfo();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='gymnases')renderGyms();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
+function route(){const v=curView();if(v==='tournois'){renderList();renderArb()}if(v==='confidentialite')loadInfo();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='gymnases')renderGyms();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
   views.forEach(x=>{$('#v-'+x).hidden=x!==v;document.querySelectorAll(`a[href="#${x}"]`).forEach(a=>{if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})});
   if(v==='classement'&&S&&isDefi())renderChart();
   scrollTo(0,0)}
@@ -1599,19 +1614,19 @@ addEventListener('hashchange',route);
 
 /* ---------- connexion ---------- */
 let lgType='player';
-function setLgType(t){lgType=t;document.querySelectorAll('[data-lt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lt===t));$('#lgP').hidden=t!=='player';$('#lgA').hidden=t!=='admin'}
-function openLogin(msg,t){if(!API)return;setLgType(t||(AUTH.pin?'admin':'player'));$('#lgMsg').textContent=msg||'Votre pseudo et votre code provisoire vous sont donnés par l\'organisateur.';$('#lgN').value=AUTH.nick||'';$('#lgC').value='';$('#lgPin').value='';$('#logM').hidden=false;setTimeout(()=>(lgType==='admin'?$('#lgPin'):($('#lgN').value?$('#lgC'):$('#lgN'))).focus(),50)}
+function setLgType(t){lgType=t;document.querySelectorAll('[data-lt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lt===t));$('#lgP').hidden=t==='admin';$('#lgA').hidden=t!=='admin';$('#lgNL').textContent=t==='arbitre'?'Identifiant d\'arbitre':'Pseudo'}
+function openLogin(msg,t){if(!API)return;setLgType(t||(AUTH.pin?'admin':AUTH.arb?'arbitre':'player'));$('#lgMsg').textContent=msg||'Votre pseudo et votre code provisoire vous sont donnés par l\'organisateur.';$('#lgN').value=AUTH.nick||AUTH.arb||'';$('#lgC').value='';$('#lgPin').value='';$('#logM').hidden=false;setTimeout(()=>(lgType==='admin'?$('#lgPin'):($('#lgN').value?$('#lgC'):$('#lgN'))).focus(),50)}
 document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>setLgType(b.dataset.lt));
 $('#lgX').onclick=()=>$('#logM').hidden=true;
 $('#logF').onsubmit=async e=>{e.preventDefault();
-  const cand=lgType==='admin'?{pin:$('#lgPin').value.trim()}:{nick:$('#lgN').value.trim().toLowerCase(),code:$('#lgC').value.trim()};
-  if(lgType==='admin'?!cand.pin:(!cand.nick||!cand.code)){$('#lgMsg').textContent='Renseignez tous les champs.';return}
+  const cand=lgType==='admin'?{pin:$('#lgPin').value.trim()}:lgType==='arbitre'?{arb:$('#lgN').value.trim().toLowerCase(),code:$('#lgC').value.trim()}:{nick:$('#lgN').value.trim().toLowerCase(),code:$('#lgC').value.trim()};
+  if(lgType==='admin'?!cand.pin:(!(cand.nick||cand.arb)||!cand.code)){$('#lgMsg').textContent='Renseignez tous les champs.';return}
   const prev=AUTH;AUTH=cand;$('#lgMsg').textContent='Vérification…';
   try{const {j}=await call('GET',null,{list:1});
-    if(j&&j.role===(lgType==='admin'?'admin':'player')){lsSet(KEY+'-auth',JSON.stringify(cand));lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload();return}
-    AUTH=prev;$('#lgMsg').textContent=j&&j.locked?j.error:lgType==='admin'?'Code organisateur incorrect.':'Pseudo ou code incorrect.';
+    if(j&&j.role===lgType){lsSet(KEY+'-auth',JSON.stringify(cand));lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload();return}
+    AUTH=prev;$('#lgMsg').textContent=j&&j.locked?j.error:lgType==='admin'?'Code organisateur incorrect.':lgType==='arbitre'?'Identifiant ou code d\'arbitre incorrect.':'Pseudo ou code incorrect.';
   }catch(err){AUTH=prev;$('#lgMsg').textContent='Serveur injoignable, réessayez.'}};
-$('#pinBtn').onclick=async()=>{if(isPlayer()||(role==='admin'&&adminCodeSet&&AUTH.pin)){if(isPlayer())await pushOff(true);lsSet(KEY+'-auth','{}');lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload()}else openLogin()};
+$('#pinBtn').onclick=async()=>{if(isPlayer()||isArb()||(role==='admin'&&adminCodeSet&&AUTH.pin)){if(isPlayer())await pushOff(true);lsSet(KEY+'-auth','{}');lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload()}else openLogin()};
 /* ---------- mon code : choisi par le joueur (obligatoire après un code provisoire) ---------- */
 let codeForced=false;
 function openCode(force){if(!$('#codeM').hidden&&codeForced===!!force)return;codeForced=!!force;
@@ -1627,7 +1642,7 @@ $('#codeF').onsubmit=async e=>{e.preventDefault();const n=$('#cdN').value.trim()
   err.textContent='Enregistrement…';
   try{const {status,j}=await call('POST',{code:n},{me:1,action:'code'});
     if(status!==200){err.textContent=j.error||'Enregistrement impossible.';return}
-    AUTH={nick:AUTH.nick,code:n};lsSet(KEY+'-auth',JSON.stringify(AUTH));
+    AUTH={...AUTH,code:n};lsSet(KEY+'-auth',JSON.stringify(AUTH));
     if(codeForced){location.reload();return}
     $('#codeM').hidden=true;toast('Votre nouveau code est enregistré.')}
   catch(x){err.textContent='Serveur injoignable, réessayez.'}};
@@ -1645,9 +1660,31 @@ async function loadInfo(){if(infoLoaded||!API)return;
 function renderWho(){const b=$('#pinBtn');$('#meBtn').hidden=!(API&&isPlayer());pushSync();renderPushTip();
   if(!API){b.hidden=true;return}
   if(isPlayer()){b.hidden=false;b.textContent=cap(me.nick||me.first)+' · Se déconnecter'}
+  else if(isArb()){b.hidden=false;b.textContent='Arbitre '+(me.name||me.nick)+' · Se déconnecter'}
   else if(role==='admin'){b.hidden=!(adminCodeSet&&AUTH.pin);b.textContent='Organisateur · Se déconnecter'}
   else{b.hidden=false;b.textContent='Se connecter'}
 }
+
+/* ---------- arbitres : comptes de co-organisateurs, gérés par l'organisateur ---------- */
+let ARB=null;
+async function renderArb(force){const c=$('#arbCard');
+  if(!API||!isAdm()||!adminCodeSet){c.hidden=true;return}
+  c.hidden=false;
+  if(!ARB||force){try{const {status,j}=await call('GET',null,{arb:1});if(status!==200){c.hidden=true;return}ARB=j.arbitres||[]}catch(e){$('#arbList').innerHTML='<li><label>Serveur injoignable.</label></li>';return}}
+  $('#arbList').innerHTML=ARB.length?ARB.map(a=>`<li style="flex-wrap:wrap"><label style="flex:1 1 100%"><span>${esc(a.name)} <span class="note">identifiant « ${esc(a.nick)} »${a.temp?' · code provisoire':''}</span></span></label><button class="del" style="color:var(--court)" data-arbc="${esc(a.id)}">Nouveau code</button><button class="del" data-arbd="${esc(a.id)}" aria-label="Supprimer l'arbitre ${esc(a.name)}">Supprimer</button></li>`).join(''):'<li><label>Aucun arbitre pour l\'instant.</label></li>'}
+function arbAccess(a,code){if(!a||!code)return;
+  $('#accT').textContent='Code provisoire de l\'arbitre';
+  $('#accNote').textContent='Ce code ne sera plus affiché : envoyez-le maintenant à l\'arbitre (SMS ou e-mail). À sa première connexion, il choisit son propre code.';
+  $('#accTxt').value=`Bonjour ${a.name}, voici ton accès arbitre aux tournois de badminton : ${location.origin+basePath}\nChoisis « Arbitre » à la connexion.\nIdentifiant : ${a.nick}\nCode provisoire : ${code}\nÀ la première connexion, choisis ton propre code.`;
+  $('#accM').hidden=false;$('#accTxt').select()}
+async function arbPost(action,body){try{const {status,j}=await call('POST',body,{arb:1,action});meta(j);
+  if(status!==200){toast(j.error||'Enregistrement impossible.');return null}ARB=j.arbitres||[];renderArb();return j}catch(e){toast('Serveur injoignable.');return null}}
+$('#arbF').onsubmit=async e=>{e.preventDefault();const n=$('#arbN').value.trim();if(!n)return;
+  const j=await arbPost('add',{name:n});if(j){$('#arbN').value='';arbAccess(ARB[ARB.length-1],j.code)}};
+$('#arbList').addEventListener('click',async e=>{const b=e.target.closest('[data-arbc],[data-arbd]');if(!b)return;
+  if(!b.dataset.c){b.dataset.c=1;const t=b.textContent;b.textContent=b.dataset.arbd?'Confirmer la suppression':'Confirmer le nouveau code';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent=t}},4000);return}
+  if(b.dataset.arbd){if(await arbPost('delete',{id:b.dataset.arbd}))toast('Arbitre supprimé.')}
+  else{const id=b.dataset.arbc,j=await arbPost('code',{id});if(j)arbAccess(ARB.find(a=>a.id===id),j.code)}});
 
 /* ---------- gymnases : nom, adresse, plages d'ouverture {d:0-6 (0 = dimanche), from, to} ---------- */
 const DAYS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'],WEEK=[1,2,3,4,5,6,0];
@@ -1879,6 +1916,7 @@ const stripReg=r=>({id:r.id,first:r.first||'',last:r.last||'',nick:(r.nick||'').
 const codesOn=()=>!!API&&adminCodeSet;
 /* codes provisoires renvoyés par le serveur ({id: code}) : montrés une seule fois, à transmettre aux joueurs */
 function showAccess(codes){const ids=Object.keys(codes||{});if(!ids.length)return;
+  $('#accT').textContent='Codes provisoires';$('#accNote').textContent='Ces codes ne seront plus affichés : envoyez-les maintenant aux joueurs (SMS ou e-mail). À sa première connexion, chaque joueur choisit son propre code.';
   const url=location.origin+basePath;
   const lines=ids.map(id=>{const r=REG.players.find(x=>x.id===id)||{nick:'?'};return `${fullName(r)} : pseudo « ${r.nick} », code provisoire ${codes[id]}`});
   $('#accTxt').value=(ids.length===1?`Bonjour ${(REG.players.find(x=>x.id===ids[0])||{}).first||''}, voici ton accès aux tournois de badminton : ${url}\n`:`Accès aux tournois de badminton : ${url}\n`)+lines.join('\n')+'\nÀ la première connexion, choisis ton propre code.';
@@ -1888,7 +1926,7 @@ $('#accCopy').onclick=()=>{const t=$('#accTxt').value;try{navigator.clipboard.wr
 async function loadReg(){
   if(!API){try{const o=JSON.parse(lsGet(LREG));if(o&&Array.isArray(o.players))REG=o}catch(e){}regLoaded=true;return}
   const fromCache=()=>{try{const o=JSON.parse(lsGet(KEY+'-regcache'));if(o&&Array.isArray(o.players)){REG=o;regLoaded=true}}catch(e){}};
-  if(role!=='admin'){if(TID&&isLocalT(TID))fromCache();return}
+  if(role!=='admin'){if(TID&&isLocalT(TID)&&!isArb())fromCache();return}
   try{const {status,j}=await call('GET',null,{reg:1});meta(j);if(status===200){REG={version:j.version,players:j.players||[]};regLoaded=true;regCache()}else fromCache()}catch(e){fromCache()}
 }
 async function saveReg(players){
@@ -2155,7 +2193,7 @@ $('#pairList').addEventListener('click',e=>{const b=e.target.closest('[data-spli
 
 /* ---------- inscription depuis le référentiel ---------- */
 function renderPicker(){
-  if(!S||!ED())return;
+  if(!S||!ED()||isArb())return;
   if(!regLoaded){$('#pkList').innerHTML='<li><label>Chargement du référentiel…</label></li>';loadReg().then(()=>regLoaded&&renderPicker());return}
   fillFilters($('#pkG'),$('#pkC'));
   const inT=new Set(S.players.map(p=>p.rid).filter(Boolean));
@@ -2392,7 +2430,7 @@ async function boot(){
   let needLogin=false;
   try{
     const L=await listT();
-    if(role==='admin'){await loadReg();await loadGyms()}
+    if(role==='admin'){await loadReg();await loadGyms()}else if(isArb())await loadGyms();
     if(id&&!L.some(t=>t.id===id)){if(q)toast('Ce tournoi est introuvable.');id=null}
     if(!id){const live=L.filter(t=>t.live);if(L.length===1&&(isPlayer()||lsGet(KEY+'-cur')===null))id=L[0].id;else if(isPlayer()&&live.length===1)id=live[0].id}
   }catch(e){if(e.status===401&&!isLocalT(id)){needLogin=true;id=null;setOnline(true)}else if(e.status!==401){setOnline(false);if(!isLocalT(id))toast(srvError(e))}}
