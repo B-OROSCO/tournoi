@@ -6,5 +6,4 @@ data/*
 !data/.htaccess
 !data/index.html
 
-
 .DS_Store
