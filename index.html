@@ -1341,7 +1341,7 @@ function checkSets(T,raw){
   return {sets,sa:wa,sb:wb};
 }
 const setsTxt=d=>Array.isArray(d.sets)&&d.sets.length?' ('+d.sets.map(x=>x[0]+'-'+x[1]).join(', ')+')':d.min?' (match de '+d.min+' min)':'';
-/* même logique que le serveur (api-core.php et node/app.js) : renvoie un message d'erreur, ou '' si tout va bien */
+/* même logique que le serveur (api-core.php) : renvoie un message d'erreur, ou '' si tout va bien */
 function applyDefi(T,op,b,by){
   T.defis=Array.isArray(T.defis)?T.defis:[];T.ladder=ladder(T);
   if(op==='create'){const e=defiErr(T,b.a,b.b);if(e)return e;const sl=normSlots(b.slots);if(by&&!sl.length)return 'Proposez au moins un créneau.';
