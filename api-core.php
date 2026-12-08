@@ -10,6 +10,9 @@
  *             au référentiel, aux codes, aux gymnases, ni créer ou supprimer un tournoi.
  *   data/arbitres.json        les comptes arbitre (codes hachés comme ceux des joueurs)
  *
+ * Connexion : POST ?login=1 {type:'admin',pin} | {type:'player',nick,code} | {type:'arbitre',arb,code} renvoie {token} ;
+ *   le navigateur garde ce jeton (jamais le code) et l'envoie dans l'en-tête X-Session. Voir sesNew().
+ * GET  ?session=1                   mes appareils connectés ; POST ?session=1&action=logout (cet appareil) | action=all (tous)
  * GET  ?list=1                      liste des tournois (un joueur ne voit que les siens)
  * GET  ?t=<id>[&since=N]            un tournoi
  * POST ?t=<id> {base,data}          enregistre un tournoi (admin)
@@ -125,6 +128,75 @@ function weakCode($c) {
     if (strpos('0123456789012345678909876543210', $c) !== false || strpos('abcdefghijklmnopqrstuvwxyz', $c) !== false || in_array($c, ['azerty', 'qwerty', 'badminton', 'password', 'motdepasse'], true)) return 'Code trop facile à deviner : choisissez-en un autre.';
     return '';
 }
+/*
+ * Sessions : le code n'est envoyé qu'une fois, à la connexion (POST ?login=1). Le serveur rend un jeton
+ * aléatoire (256 bits) que le navigateur garde à la place du code et renvoie dans l'en-tête X-Session.
+ *   data/sessions.json   une entrée par appareil connecté, rangée sous l'empreinte HMAC du jeton
+ *                        (le jeton lui-même n'est jamais écrit sur le serveur)
+ *     r, u   rôle (admin, player, arbitre) et identifiant du compte ('admin' pour l'organisateur)
+ *     k      empreinte du code au moment de la connexion : si le code change (changé par la personne,
+ *            réinitialisé ou retiré par l'organisateur, code organisateur modifié dans config.php),
+ *            toutes les sessions ouvertes avec l'ancien code tombent d'elles-mêmes
+ *     at, seen, ua   création, dernière utilisation (à l'heure près), appareil (« iPhone · Safari »)
+ * Une session sans usage pendant 90 jours expire. 20 appareils au plus par compte.
+ */
+$SES_TTL = 90 * 86400000; $SES_MAX = 20;
+function sesFile() { global $dir; return $dir . '/sessions.json'; }
+function sesDef() { return ['version' => 0, 'list' => []]; }
+function sesKey($tok) { return hash_hmac('sha256', 'session:' . $tok, siteSecret()); }
+function sesFp($role, $rec) {
+    global $ADMIN_PIN;
+    if ($role === 'admin') return substr(hash_hmac('sha256', 'admin:' . $ADMIN_PIN, siteSecret()), 0, 20);
+    $h = is_array($rec) ? (string)($rec['h2'] ?? $rec['hash'] ?? $rec['pin'] ?? '') : '';
+    return $h === '' ? '' : substr(hash_hmac('sha256', 'code:' . $h, siteSecret()), 0, 20);
+}
+function uaLabel() {
+    $u = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+    $dev = preg_match('/iPhone/', $u) ? 'iPhone' : (preg_match('/iPad/', $u) ? 'iPad' : (preg_match('/Android/', $u) ? 'Android' : (preg_match('/Windows/', $u) ? 'Windows' : (preg_match('/Macintosh|Mac OS/', $u) ? 'Mac' : (preg_match('/Linux|CrOS/', $u) ? 'Linux' : 'Appareil')))));
+    $nav = preg_match('/Edg\//', $u) ? 'Edge' : (preg_match('/Firefox|FxiOS/', $u) ? 'Firefox' : (preg_match('/SamsungBrowser/', $u) ? 'Samsung Internet' : (preg_match('/Chrome|CriOS/', $u) ? 'Chrome' : (preg_match('/Safari/', $u) ? 'Safari' : ''))));
+    return $nav !== '' ? $dev . ' · ' . $nav : $dev;
+}
+/* fiche à jour d'un compte (joueur ou arbitre), ou null s'il n'existe plus */
+function accountOf($role, $id) {
+    global $regFile, $arbFile;
+    if ($role === 'player') { foreach (readJson($regFile, ['version' => 0, 'players' => []])['players'] as $p) if (($p['id'] ?? null) === $id) return $p; }
+    elseif ($role === 'arbitre') { foreach (readJson($arbFile, ['version' => 0, 'arbitres' => []])['arbitres'] as $a) if (($a['id'] ?? null) === $id) return $a; }
+    return null;
+}
+/* ouvre une session pour ce compte et renvoie le jeton (montré une seule fois au navigateur) */
+function sesNew($role, $uid) {
+    global $SES_TTL, $SES_MAX;
+    $k = sesFp($role, $role === 'admin' ? null : accountOf($role, $uid));
+    $tok = bin2hex(random_bytes(32));
+    $key = sesKey($tok);
+    $t = nowMs();
+    locked(sesFile(), sesDef(), function ($s) use ($role, $uid, $k, $key, $t, $SES_TTL, $SES_MAX) {
+        $l = is_array($s['list']) ? $s['list'] : [];
+        /* ménage : sessions expirées, et celles de ce compte ouvertes avec un ancien code */
+        foreach ($l as $kk => $e) if (!is_array($e) || $t - (int)($e['seen'] ?? 0) >= $SES_TTL || (($e['r'] ?? '') === $role && ($e['u'] ?? '') === $uid && ($e['k'] ?? '') !== $k)) unset($l[$kk]);
+        $mine = array_filter($l, function ($e) use ($role, $uid) { return $e['r'] === $role && $e['u'] === $uid; });
+        if (count($mine) >= $SES_MAX) { uasort($mine, function ($a, $b) { return (int)$a['seen'] <=> (int)$b['seen']; }); foreach (array_slice(array_keys($mine), 0, count($mine) - $SES_MAX + 1) as $kk) unset($l[$kk]); }
+        $l[$key] = ['r' => $role, 'u' => $uid, 'k' => $k, 'at' => $t, 'seen' => $t, 'ua' => uaLabel()];
+        $s['list'] = $l;
+        $s['version']++;
+        return $s;
+    });
+    return $tok;
+}
+/* ferme des sessions : $fn(entrée, clé) renvoie true pour celles à fermer ; renvoie le nombre fermé */
+function sesDrop($fn) {
+    $n = 0;
+    locked(sesFile(), sesDef(), function ($s) use ($fn, &$n) {
+        foreach ($s['list'] as $kk => $e) if ($fn($e, $kk)) { unset($s['list'][$kk]); $n++; }
+        if (!$n) return null;
+        $s['version']++;
+        return $s;
+    });
+    return $n;
+}
+function sesDropUser($role, $uids) { $uids = array_flip((array)$uids); return sesDrop(function ($e) use ($role, $uids) { return ($e['r'] ?? '') === $role && isset($uids[$e['u'] ?? '']); }); }
+function sesOf($role, $uid) { return array_filter(readJson(sesFile(), sesDef())['list'], function ($e) use ($role, $uid) { return is_array($e) && ($e['r'] ?? '') === $role && ($e['u'] ?? '') === $uid; }); }
+
 /* numéro de licence FFBaD : chiffres seulement (8 en général) ; '' si vide, null si invalide */
 function licence($s) {
     $s = preg_replace('/[\s.\-]/', '', (string)$s);
@@ -169,6 +241,7 @@ function out($code, $obj) {
     global $ADMIN_PIN, $PUBLIC_READ, $AUTH;
     if (!empty($AUTH['failed'])) usleep(400000); /* ralentit les essais de code */
     if (!empty($AUTH['locked'])) $obj = ['locked' => true, 'error' => $AUTH['locked'] === 'admin' ? 'Trop d\'essais : la connexion organisateur est bloquée 15 minutes.' : ($AUTH['locked'] === 'arbitre' ? 'Trop d\'essais : connexion bloquée 15 minutes pour cet arbitre.' : 'Trop d\'essais : connexion bloquée 15 minutes pour ce pseudo.')] + $obj;
+    if (!empty($AUTH['expired'])) $obj += ['expired' => true]; /* session fermée ou expirée : le navigateur oublie son jeton */
     $obj += ['now' => nowMs(), 'role' => $AUTH['role'], 'me' => $AUTH['role'] === 'arbitre' ? pubArb($AUTH['me']) : pubMe($AUTH['me']), 'adminCodeSet' => $ADMIN_PIN !== '', 'publicRead' => $PUBLIC_READ];
     http_response_code($code);
     echo json_encode($obj, JSON_UNESCAPED_UNICODE);
@@ -433,6 +506,7 @@ function defiMails($id, $old, $new) {
 function forgetPlayers($gone) {
     global $tdir;
     $rids = $gone; $nicks = array_flip(array_filter(array_values($gone), 'strlen'));
+    sesDropUser('player', array_keys($gone));
     locked(pushFile(), pushDef(), function ($p) use ($rids) {
         $n = count($p['subs']);
         $p['subs'] = array_values(array_filter($p['subs'], function ($s) use ($rids) { return !isset($rids[$s['rid'] ?? '']); }));
@@ -487,7 +561,8 @@ function myData($me) {
     }
     $subs = 0;
     foreach (readJson(pushFile(), pushDef())['subs'] as $s) if (($s['rid'] ?? null) === $me['id']) $subs++;
-    return ['date' => date('c'), 'fiche' => $fiche, 'tournois' => $ts, 'appareils abonnés aux notifications' => $subs];
+    $dev = array_values(array_map(function ($e) { return ['appareil' => (string)($e['ua'] ?? ''), 'connecté le' => date('c', intdiv((int)($e['at'] ?? 0), 1000)), 'dernière utilisation' => date('c', intdiv((int)($e['seen'] ?? 0), 1000))]; }, sesOf('player', $me['id'])));
+    return ['date' => date('c'), 'fiche' => $fiche, 'tournois' => $ts, 'appareils abonnés aux notifications' => $subs, 'appareils connectés' => $dev];
 }
 
 require __DIR__ . '/push.php';
@@ -517,6 +592,9 @@ function dailyPurge() {
         $p['version']++;
         return $p;
     });
+    /* sessions sans usage depuis 90 jours */
+    global $SES_TTL;
+    sesDrop(function ($e) use ($SES_TTL) { return !is_array($e) || nowMs() - (int)($e['seen'] ?? 0) >= $SES_TTL; });
     foreach (glob($pdir . '/*.jpg') ?: [] as $f) {
         if (!preg_match('/^(.+)-([a-f0-9]{12})\.jpg$/', basename($f), $m)) continue;
         if (($keep[$m[1]] ?? '') !== $m[2] && filemtime($f) < time() - 3600) @unlink($f);
@@ -581,10 +659,25 @@ function authTx($fn) {
     return $res;
 }
 function failHit(&$f, $keys, $t) { foreach ($keys as $k) $f[$k] = ['n' => (int)($f[$k]['n'] ?? 0) + 1, 't' => $t]; }
-$pin = (string)($_SERVER['HTTP_X_PIN'] ?? '');
-$nick = rawurldecode((string)($_SERVER['HTTP_X_PLAYER'] ?? ''));
-$code = (string)($_SERVER['HTTP_X_CODE'] ?? '');
-$arbNick = rawurldecode((string)($_SERVER['HTTP_X_ARBITRE'] ?? ''));
+$method = $_SERVER['REQUEST_METHOD'];
+if ($method !== 'GET' && $method !== 'POST') out(405, ['error' => 'méthode']);
+$body = null;
+if ($method === 'POST') {
+    $raw = file_get_contents('php://input');
+    if (strlen($raw) > 2 * 1024 * 1024) out(413, ['error' => 'trop gros']);
+    $body = $raw === '' ? [] : json_decode($raw, true);
+    if (!is_array($body)) out(400, ['error' => 'json']);
+}
+$action = (string)($_GET['action'] ?? '');
+/* le code n'est lu qu'à la connexion (POST ?login=1 {type, pin | nick + code | arb + code}) ; ensuite le jeton de session suffit */
+$login = $method === 'POST' && isset($_GET['login']);
+$lt = $login ? (string)($body['type'] ?? '') : '';
+$pin = $lt === 'admin' ? (string)($body['pin'] ?? '') : '';
+$nick = $lt === 'player' ? (string)($body['nick'] ?? '') : '';
+$arbNick = $lt === 'arbitre' ? (string)($body['arb'] ?? '') : '';
+$code = ($lt === 'player' || $lt === 'arbitre') ? (string)($body['code'] ?? '') : '';
+$tok = $login ? '' : (string)($_SERVER['HTTP_X_SESSION'] ?? '');
+if (!preg_match('/^[a-f0-9]{64}$/', $tok)) $tok = '';
 $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
 $fallback = $PUBLIC_READ ? 'public' : 'anon';
 $adm = '';
@@ -639,6 +732,24 @@ if ($adm === 'ok') {
     } else {
         $AUTH = $deny2 + ($found === 'locked' ? ['locked' => 'joueur'] : []);
     }
+} elseif ($tok !== '') {
+    /* session : jeton connu, pas expiré, compte toujours là et code inchangé depuis la connexion */
+    $sk = sesKey($tok);
+    $e = readJson(sesFile(), sesDef())['list'][$sk] ?? null;
+    $rec = null; $ok = false;
+    if (is_array($e) && nowMs() - (int)($e['seen'] ?? 0) < $SES_TTL) {
+        $r = (string)($e['r'] ?? '');
+        if ($r === 'admin') $ok = $ADMIN_PIN !== '' && hash_equals(sesFp('admin', null), (string)($e['k'] ?? ''));
+        elseif ($r === 'player' || $r === 'arbitre') { $rec = accountOf($r, (string)($e['u'] ?? '')); $ok = $rec && hasCode($rec) && hash_equals(sesFp($r, $rec), (string)($e['k'] ?? '')); }
+    }
+    if ($ok) {
+        $AUTH = ['role' => $e['r'], 'me' => $rec, 'failed' => false, 'sid' => $sk];
+        /* dernière utilisation, notée à l'heure près pour ne pas réécrire le fichier à chaque appel */
+        if (nowMs() - (int)$e['seen'] > 3600000) { $ua = uaLabel(); locked(sesFile(), sesDef(), function ($s) use ($sk, $ua) { if (!isset($s['list'][$sk])) return null; $s['list'][$sk]['seen'] = nowMs(); $s['list'][$sk]['ua'] = $ua; return $s; }); }
+    } else {
+        if (is_array($e)) sesDrop(function ($x, $kk) use ($sk) { return $kk === $sk; });
+        $AUTH = ['role' => $ADMIN_PIN === '' ? 'admin' : $fallback, 'me' => null, 'failed' => false, 'expired' => true];
+    }
 } elseif ($ADMIN_PIN === '') {
     $AUTH = ['role' => 'admin', 'me' => null, 'failed' => false];
 } else {
@@ -650,20 +761,42 @@ $arb = $AUTH['role'] === 'arbitre';
 $canRead = $admin || $arb || $player || $AUTH['role'] === 'public';
 $deny = function () use ($AUTH) { out(($AUTH['role'] === 'anon' || $AUTH['failed']) ? 401 : 403, ['error' => 'admin']); };
 
-$method = $_SERVER['REQUEST_METHOD'];
-if ($method !== 'GET' && $method !== 'POST') out(405, ['error' => 'méthode']);
-$body = null;
-if ($method === 'POST') {
-    $raw = file_get_contents('php://input');
-    if (strlen($raw) > 2 * 1024 * 1024) out(413, ['error' => 'trop gros']);
-    $body = $raw === '' ? [] : json_decode($raw, true);
-    if (!is_array($body)) out(400, ['error' => 'json']);
-}
-$action = (string)($_GET['action'] ?? '');
-
 try {
+/* ---------- connexion : le code est vérifié une seule fois, puis une session est ouverte sur cet appareil ---------- */
+if ($login) {
+    if ($lt === 'admin' && $ADMIN_PIN === '') out(400, ['error' => 'Aucun code organisateur n\'est défini dans config.php.']);
+    if (!empty($AUTH['failed']) || $AUTH['role'] !== $lt) out(401, ['error' => $lt === 'admin' ? 'Code organisateur incorrect.' : ($lt === 'arbitre' ? 'Identifiant ou code d\'arbitre incorrect.' : 'Pseudo ou code incorrect.')]);
+    out(200, ['token' => sesNew($lt, $lt === 'admin' ? 'admin' : $AUTH['me']['id'])]);
+}
+
+/* ---------- mes appareils connectés : liste, déconnexion de cet appareil, ou de tous ---------- */
+if (isset($_GET['session'])) {
+    if (empty($AUTH['sid'])) out(401, ['error' => 'connexion']);
+    $sr = $AUTH['role']; $su = $sr === 'admin' ? 'admin' : $AUTH['me']['id']; $sid = $AUTH['sid'];
+    if ($method === 'GET') {
+        $l = [];
+        foreach (sesOf($sr, $su) as $kk => $e) $l[] = ['ua' => (string)($e['ua'] ?? ''), 'at' => (int)($e['at'] ?? 0), 'seen' => (int)($e['seen'] ?? 0), 'cur' => $kk === $sid];
+        usort($l, function ($a, $b) { return [$b['cur'], $b['seen']] <=> [$a['cur'], $a['seen']]; });
+        out(200, ['devices' => $l]);
+    }
+    if ($action === 'logout') { sesDrop(function ($e, $kk) use ($sid) { return $kk === $sid; }); out(200, ['ok' => true]); }
+    if ($action === 'all') {
+        $n = sesDropUser($sr, $su);
+        /* un appareil perdu ne doit plus recevoir les avis de défi de ce joueur */
+        if ($sr === 'player') locked(pushFile(), pushDef(), function ($p) use ($su) {
+            $c = count($p['subs']);
+            $p['subs'] = array_values(array_filter($p['subs'], function ($x) use ($su) { return ($x['rid'] ?? '') !== $su; }));
+            if (count($p['subs']) === $c) return null;
+            $p['version']++;
+            return $p;
+        });
+        out(200, ['ok' => true, 'n' => $n]);
+    }
+    out(400, ['error' => 'Action inconnue.']);
+}
+
 /* ---------- code provisoire : tant que le joueur n'a pas choisi son code, il ne peut rien faire d'autre ---------- */
-if (($player || $arb) && !empty($AUTH['me']['temp']) && !isset($_GET['me']) && !(isset($_GET['push']) && $action === 'delete'))
+if (($player || $arb) && !empty($AUTH['me']['temp']) && !isset($_GET['me']) && !isset($_GET['session']) && !(isset($_GET['push']) && $action === 'delete'))
     out(403, ['error' => 'Choisissez d\'abord votre code personnel.', 'mustChange' => true]);
 
 /* ---------- mon compte (joueur) : changer de code, télécharger mes données ---------- */
@@ -683,7 +816,8 @@ if (isset($_GET['me']) && $arb) {
             return $r;
         });
         unset($AUTH['me']['temp']);
-        out(200, ['ok' => true]);
+        /* le nouveau code ferme les sessions ouvertes avec l'ancien : cet appareil reçoit un nouveau jeton */
+        out(200, ['ok' => true, 'token' => sesNew('arbitre', $aid)]);
     }
     if ($method === 'GET') out(200, ['export' => ['compte' => 'arbitre', 'nom' => $AUTH['me']['name'] ?? '', 'identifiant' => $AUTH['me']['nick'] ?? '', 'créé le' => (new DateTime('@' . intdiv((int)($AUTH['me']['created'] ?? 0), 1000)))->setTimezone(new DateTimeZone('Europe/Paris'))->format('d/m/Y'), 'code' => 'enregistré sous forme d\'empreinte : personne ne peut le lire, pas même l\'organisateur']]);
     out(400, ['error' => 'Action inconnue.']);
@@ -705,7 +839,7 @@ if (isset($_GET['me'])) {
             return $r;
         });
         unset($AUTH['me']['temp']);
-        out(200, ['ok' => true]);
+        out(200, ['ok' => true, 'token' => sesNew('player', $rid)]);
     }
     if ($method === 'GET') out(200, ['export' => myData($AUTH['me'])]);
     out(400, ['error' => 'Action inconnue.']);
@@ -840,7 +974,7 @@ if (isset($_GET['arb'])) {
             foreach ($r['arbitres'] as $k => $a) if ($a['id'] === ($body['id'] ?? null)) $i = $k;
             if ($i === null) throw new Reply(404, ['error' => 'Arbitre introuvable.']);
             if ($action === 'code') { $newCode = tempCode(); setCode($r['arbitres'][$i], $newCode, true); }
-            else array_splice($r['arbitres'], $i, 1);
+            else { sesDropUser('arbitre', $r['arbitres'][$i]['id']); array_splice($r['arbitres'], $i, 1); }
         } else throw new Reply(400, ['error' => 'Action inconnue.']);
         $r['version']++;
         return $r;
