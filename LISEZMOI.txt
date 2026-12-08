@@ -81,6 +81,13 @@ Référentiel des joueurs et rôles
   Les empreintes des codes sont dans data/joueurs.json, la clé secrète qui va avec dans data/secret.json
   (dossier protégé, jamais servi au navigateur, jamais écrasé par le déploiement).
   Les anciens codes PIN à 4 chiffres restent valables une fois, puis le joueur doit choisir son code.
+  Sessions : le code (organisateur, arbitre ou joueur) n'est envoyé qu'une fois, à la connexion. Le
+    serveur rend un jeton de session que le navigateur garde à la place du code. Les sessions sont dans
+    data/sessions.json (empreinte du jeton, type d'appareil, dates ; ni code ni adresse IP). Une session
+    tombe après 90 jours sans usage, quand le code change (changé, réinitialisé, retiré, ou code
+    organisateur modifié dans config.php), ou avec « Déconnecter tous mes appareils » (toucher son nom
+    en haut de l'écran). Les appareils connectés avec une version précédente passent seuls au jeton.
+    Supprimer data/sessions.json déconnecte tout le monde.
   Photo de profil : menu Joueurs > Modifier > « Choisir une photo » (organisateur), ou bouton
   « Ma photo » en haut de l'écran pour le joueur connecté. La photo est recadrée en carré et réduite
   dans le navigateur (320 px, JPEG) ; elle s'affiche en vignette dans les inscrits, les terrains,

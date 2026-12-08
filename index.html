@@ -264,6 +264,9 @@ tr.me td{background:light-dark(#fff6cc,#3a3205)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px;z-index:50}
 .modal[hidden]{display:none}
 .modal .card{width:min(100%,380px)}
+.seslist{list-style:none;padding:0;margin:10px 0;max-height:40vh;overflow:auto}
+.seslist li{padding:8px 0;border-bottom:1px solid var(--bd)}
+.seslist .sescur{color:var(--court);font-weight:600}
 /* notifications push */
 .pushsec{border-top:1px solid var(--bd);margin-top:18px;padding-top:14px}
 .pushsec h4{margin:0 0 4px;font-size:16px}
@@ -724,6 +727,8 @@ body.lvon{overflow:hidden}
       <ul>
         <li><strong>Trois rôles.</strong> Le <em>joueur</em> voit ses tournois et saisit le score de ses matchs. L'<em>arbitre</em> mène les tours, les scores et les défis. L'<em>organisateur</em> gère tout : joueurs, gymnases, tournois, arbitres et codes.</li>
         <li><strong>Se connecter :</strong> bouton « Se connecter » en haut, puis Joueur, Arbitre ou Organisateur. Le joueur et l'arbitre reçoivent de l'organisateur un identifiant et un code provisoire, à remplacer par leur propre code (6 caractères ou plus) à la première connexion.</li>
+        <li><strong>Rester connecté :</strong> votre code n'est demandé qu'à la connexion ; l'appareil garde ensuite une session, sans le code. Elle prend fin après 90 jours sans utilisation, ou dès que votre code change (vous le changez, ou l'organisateur vous en donne un nouveau) : vos autres appareils sont alors déconnectés.</li>
+        <li><strong>Mes appareils connectés :</strong> touchez votre nom en haut (« … · Se déconnecter ») pour voir les appareils connectés à votre compte, vous déconnecter de celui-ci, ou « Déconnecter tous mes appareils » (téléphone perdu, ordinateur partagé). Votre code ne change pas ; les notifications de ces appareils sont coupées.</li>
         <li><strong>Code oublié :</strong> demandez un « Nouveau code » à l'organisateur. Personne ne peut lire votre code, pas même lui.</li>
         <li><strong>Sur le téléphone comme une appli :</strong> menu du navigateur, « Ajouter à l'écran d'accueil » (sur iPhone : bouton Partager de Safari). La page reste disponible même sans réseau.</li>
         <li><strong>Les menus :</strong> Tournois (ou Mes tournois), Hall of Fame, Aide, et pour l'organisateur Joueurs et Gymnases. Dans un tournoi ouvert : Tours (ou Défis), Classement, Inscrits et Règles.</li>
@@ -831,6 +836,7 @@ body.lvon{overflow:hidden}
       <summary>Vos données et la confidentialité</summary>
       <ul>
         <li>Les codes ne sont jamais lisibles : seule une empreinte est gardée. Après plusieurs essais ratés, la connexion est bloquée 15 minutes.</li>
+        <li>Votre navigateur ne garde pas votre code, seulement une session que vous pouvez fermer à distance (« Déconnecter tous mes appareils »).</li>
         <li>La photo et les notifications ne sont activées qu'avec votre accord, et se retirent à tout moment.</li>
         <li>Aucune publicité ni mesure d'audience ; les polices sont hébergées sur le site.</li>
         <li>« Télécharger mes données » dans « Mon profil » donne tout ce que le site garde sur vous. Détails dans <a href="#confidentialite">Confidentialité et mentions légales</a>.</li>
@@ -852,6 +858,7 @@ body.lvon{overflow:hidden}
       <ul>
         <li><strong>Fiche joueur</strong> (saisie par l'organisateur) : prénom, nom, pseudo, catégorie ; genre et e-mail facultatifs.</li>
         <li><strong>Code de connexion</strong> : enregistré sous forme d'empreinte, personne ne peut le lire, pas même l'organisateur.</li>
+        <li><strong>Sessions de connexion</strong> : pour chaque appareil connecté, le type d'appareil et de navigateur (par exemple « iPhone · Safari »), la date de connexion et de dernière utilisation. Ni adresse IP ni localisation.</li>
         <li><strong>Photo de profil</strong> (facultative) : publiée seulement avec votre accord, ou celui de vos parents si vous avez moins de 15 ans. Cet accord est gardé sur votre fiche avec sa date, pour ne pas vous le redemander ; vous pouvez le retirer à tout moment depuis « Mon profil », ce qui supprime aussi la photo.</li>
         <li><strong>Résultats</strong> : matchs, scores, défis et créneaux proposés.</li>
         <li><strong>E-mail</strong> (facultatif) : sert seulement à vous prévenir d'un défi.</li>
@@ -868,6 +875,7 @@ body.lvon{overflow:hidden}
         <li>Fiche joueur et photo : tant que vous faites partie des joueurs du club ; elles sont effacées dès que l'organisateur retire la fiche.</li>
         <li>Tournois : tant qu'ils sont utiles au classement. Un tournoi supprimé est effacé définitivement après 30 jours.</li>
         <li>Notifications : jusqu'à leur désactivation ou votre déconnexion.</li>
+        <li>Sessions de connexion : jusqu'à votre déconnexion, et au plus 90 jours sans utilisation.</li>
         <li>Essais de connexion ratés : 15 minutes.</li>
       </ul>
       <h3>Vos droits</h3>
@@ -911,6 +919,15 @@ body.lvon{overflow:hidden}
     <p class="note" id="cdErr" role="alert" style="color:var(--bad,#c0392b)"></p>
     <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="cdX">Se déconnecter</button><button class="pri">Enregistrer</button></div>
   </form>
+</div>
+<div class="modal" id="sesM" hidden role="dialog" aria-modal="true" aria-labelledby="sesT">
+  <div class="card">
+    <h3 id="sesT">Mes appareils connectés</h3>
+    <p class="note" id="sesWho"></p>
+    <ul class="seslist" id="sesList"></ul>
+    <p class="note">Téléphone perdu, ordinateur partagé ? «&nbsp;Déconnecter tous mes appareils&nbsp;» ferme toutes vos sessions d'un coup, y compris celle-ci. Votre code ne change pas.</p>
+    <div class="bar" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="sesX">Fermer</button><button type="button" class="del" id="sesAll">Déconnecter tous mes appareils</button><button type="button" class="pri" id="sesOut">Se déconnecter</button></div>
+  </div>
 </div>
 <div class="modal" id="accM" hidden role="dialog" aria-modal="true" aria-labelledby="accT">
   <div class="card">
@@ -980,9 +997,12 @@ const API_REL=document.querySelector('meta[name=api]').content;
 const basePath=(()=>{const p=location.pathname;if(p.endsWith('/'))return p;if(/\.[a-z0-9]+$/i.test(p))return p.replace(/[^/]*$/,'');return p+'/'})();
 const API=API_REL?basePath+API_REL:null;
 let ver=0,off=0,canEdit=true,pinReq=false,online=true,dirty=false,saving=false,again=false,saveT=null;
-/* identité : {pin} pour l'organisateur, {nick,code} pour un joueur */
+/* identité : {tok,t,n} = jeton de session donné par le serveur à la connexion, rôle (admin, player, arbitre)
+   et pseudo ou identifiant (pour préremplir la connexion). Le code lui-même n'est jamais gardé dans le navigateur.
+   Anciennes versions : {pin} ou {nick|arb,code} en clair, échangés contre un jeton au premier appel (upgradeAuth). */
 let AUTH=(()=>{try{return JSON.parse(lsGet(KEY+'-auth'))||{}}catch(e){return {}}})();
-if(!AUTH.pin&&!AUTH.nick&&lsGet(KEY+'-pin'))AUTH={pin:lsGet(KEY+'-pin')};
+if(!AUTH.tok&&!AUTH.pin&&!AUTH.nick&&lsGet(KEY+'-pin'))AUTH={pin:lsGet(KEY+'-pin')};
+const saveAuth=a=>{AUTH=a||{};lsSet(KEY+'-auth',JSON.stringify(AUTH));lsSet(KEY+'-pin','')};
 let role=API_REL?'anon':'admin',me=null,adminCodeSet=false,publicRead=false;
 canEdit=role==='admin';
 /* organisateur (tous les droits) ; l'arbitre gère seulement les tournois existants (tours, scores, défis, présences) */
@@ -997,11 +1017,17 @@ const LALL=KEY+'-all';
 const lAll=()=>{try{return JSON.parse(lsGet(LALL))||{}}catch(e){return {}}};
 const lPut=(id,d)=>{const a=lAll();if(d)a[id]=d;else delete a[id];lsSet(LALL,JSON.stringify(a))};
 const cacheKey=id=>KEY+'-t-'+id;
+let upP=null;
+function upgradeAuth(){return upP||(upP=(async()=>{const a=AUTH,t=a.pin?'admin':a.arb?'arbitre':'player',n=a.arb||a.nick||'';
+  try{const {status,j}=await call('POST',t==='admin'?{type:t,pin:a.pin}:{type:t,[t==='arbitre'?'arb':'nick']:n,code:a.code},{login:1});
+    if(status===200&&j.token)saveAuth({tok:j.token,t,n});
+    else if(status===400||status===401)saveAuth({t,n})}/* code refusé : on l'oublie, la personne se reconnectera */
+  catch(e){}/* hors connexion : l'échange se fera plus tard */
+  finally{upP=null}})())}
 async function call(method,body,q){
+  if(!AUTH.tok&&(AUTH.pin||AUTH.code)&&!(q&&q.login))await upgradeAuth();
   const h={'Content-Type':'application/json'};
-  if(AUTH.pin)h['X-Pin']=AUTH.pin;
-  if(AUTH.nick&&AUTH.code){h['X-Player']=encodeURIComponent(AUTH.nick);h['X-Code']=AUTH.code}
-  if(AUTH.arb&&AUTH.code){h['X-Arbitre']=encodeURIComponent(AUTH.arb);h['X-Code']=AUTH.code}
+  if(AUTH.tok)h['X-Session']=AUTH.tok;
   const qs=new URLSearchParams(q||(TID?{t:TID}:{})).toString();
   const r=await fetch(API+(qs?(API.includes('?')?'&':'?')+qs:''),{method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'});
   const txt=await r.text();let j={};
@@ -1009,6 +1035,8 @@ async function call(method,body,q){
   return {status:r.status,j};
 }
 function meta(j){if(!j)return;if(typeof j.now==='number')off=j.now-Date.now();
+  /* session fermée (déconnexion de tous les appareils, code changé ou réinitialisé) ou expirée */
+  if(j.expired&&AUTH.tok){const t=AUTH.t;saveAuth({t,n:AUTH.n});if(typeof openLogin==='function')setTimeout(()=>openLogin('Votre session a pris fin (code changé ou appareils déconnectés) : reconnectez-vous.',t),0)}
   if('role' in j){role=j.role;me=j.me||null;adminCodeSet=!!j.adminCodeSet;publicRead=!!j.publicRead;canEdit=role==='admin'||role==='arbitre';pinReq=adminCodeSet;
     /* code provisoire : le joueur doit d'abord choisir son propre code */
     if(me&&me.mustChange&&typeof openCode==='function')openCode(true)}}
@@ -1822,36 +1850,55 @@ addEventListener('hashchange',route);
 /* ---------- connexion ---------- */
 let lgType='player';
 function setLgType(t){lgType=t;document.querySelectorAll('[data-lt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lt===t));$('#lgP').hidden=t==='admin';$('#lgA').hidden=t!=='admin';$('#lgNL').textContent=t==='arbitre'?'Identifiant d\'arbitre':'Pseudo'}
-function openLogin(msg,t){if(!API)return;setLgType(t||(AUTH.pin?'admin':AUTH.arb?'arbitre':'player'));$('#lgMsg').textContent=msg||'Votre pseudo et votre code provisoire vous sont donnés par l\'organisateur.';$('#lgN').value=AUTH.nick||AUTH.arb||'';$('#lgC').value='';$('#lgPin').value='';$('#logM').hidden=false;setTimeout(()=>(lgType==='admin'?$('#lgPin'):($('#lgN').value?$('#lgC'):$('#lgN'))).focus(),50)}
+function openLogin(msg,t){if(!API)return;setLgType(t||AUTH.t||(AUTH.pin?'admin':AUTH.arb?'arbitre':'player'));$('#lgMsg').textContent=msg||'Votre pseudo et votre code provisoire vous sont donnés par l\'organisateur.';$('#lgN').value=AUTH.n||AUTH.nick||AUTH.arb||'';$('#lgC').value='';$('#lgPin').value='';$('#logM').hidden=false;setTimeout(()=>(lgType==='admin'?$('#lgPin'):($('#lgN').value?$('#lgC'):$('#lgN'))).focus(),50)}
 document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>setLgType(b.dataset.lt));
 $('#lgX').onclick=()=>$('#logM').hidden=true;
 $('#logF').onsubmit=async e=>{e.preventDefault();
-  const cand=lgType==='admin'?{pin:$('#lgPin').value.trim()}:lgType==='arbitre'?{arb:$('#lgN').value.trim().toLowerCase(),code:$('#lgC').value.trim()}:{nick:$('#lgN').value.trim().toLowerCase(),code:$('#lgC').value.trim()};
-  if(lgType==='admin'?!cand.pin:(!(cand.nick||cand.arb)||!cand.code)){$('#lgMsg').textContent='Renseignez tous les champs.';return}
-  const prev=AUTH;AUTH=cand;$('#lgMsg').textContent='Vérification…';
-  try{const {j}=await call('GET',null,{list:1});
-    if(j&&j.role===lgType){lsSet(KEY+'-auth',JSON.stringify(cand));lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload();return}
-    AUTH=prev;$('#lgMsg').textContent=j&&j.locked?j.error:lgType==='admin'?'Code organisateur incorrect.':lgType==='arbitre'?'Identifiant ou code d\'arbitre incorrect.':'Pseudo ou code incorrect.';
-  }catch(err){AUTH=prev;$('#lgMsg').textContent='Serveur injoignable, réessayez.'}};
-$('#pinBtn').onclick=async()=>{if(isPlayer()||isArb()||(role==='admin'&&adminCodeSet&&AUTH.pin)){if(isPlayer())await pushOff(true);lsSet(KEY+'-auth','{}');lsSet(KEY+'-pin','');lsSet(KEY+'-cur','');location.reload()}else openLogin()};
+  const n=$('#lgN').value.trim().toLowerCase();
+  const cand=lgType==='admin'?{type:'admin',pin:$('#lgPin').value.trim()}:lgType==='arbitre'?{type:'arbitre',arb:n,code:$('#lgC').value.trim()}:{type:'player',nick:n,code:$('#lgC').value.trim()};
+  if(lgType==='admin'?!cand.pin:(!n||!cand.code)){$('#lgMsg').textContent='Renseignez tous les champs.';return}
+  $('#lgMsg').textContent='Vérification…';
+  /* le code part une seule fois au serveur, qui rend un jeton de session propre à cet appareil */
+  try{const {status,j}=await call('POST',cand,{login:1});
+    if(status===200&&j.token&&j.role===lgType){saveAuth({tok:j.token,t:lgType,n:lgType==='admin'?'':n});lsSet(KEY+'-cur','');location.reload();return}
+    $('#lgMsg').textContent=j&&j.locked?j.error:lgType==='admin'?'Code organisateur incorrect.':lgType==='arbitre'?'Identifiant ou code d\'arbitre incorrect.':'Pseudo ou code incorrect.';
+  }catch(err){$('#lgMsg').textContent='Serveur injoignable, réessayez.'}};
+/* déconnexion : de cet appareil, ou de tous les appareils du compte (téléphone perdu, ordinateur partagé…) */
+async function logout(all){
+  if(all){try{const {status,j}=await call('POST',{},{session:1,action:'all'});if(status!==200)return toast(j.error||'Déconnexion impossible.')}catch(e){return toast('Serveur injoignable : réessayez une fois connecté à internet.')}}
+  if(isPlayer())await pushOff(true);
+  if(!all&&AUTH.tok)try{await call('POST',{},{session:1,action:'logout'})}catch(e){}
+  saveAuth({t:AUTH.t,n:AUTH.n});lsSet(KEY+'-cur','');location.reload()}
+const fmtWhen=ms=>new Date(ms).toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+async function openSes(){$('#sesWho').textContent=isPlayer()?'Connecté comme '+cap(me.nick||me.first)+'.':isArb()?'Connecté comme arbitre '+(me.name||me.nick)+'.':'Connecté comme organisateur.';
+  const ul=$('#sesList');ul.innerHTML='<li class="note">Chargement…</li>';$('#sesM').hidden=false;
+  try{const {status,j}=await call('GET',null,{session:1});if(status!==200)throw 0;
+    ul.innerHTML=(j.devices||[]).map(d=>`<li><b>${esc(d.ua||'Appareil')}</b>${d.cur?' <span class="sescur">· cet appareil</span>':''}<br><span class="note">Connecté le ${esc(fmtWhen(d.at))} · utilisé le ${esc(fmtWhen(d.seen))}</span></li>`).join('')||'<li class="note">Aucun appareil.</li>'}
+  catch(e){ul.innerHTML='<li class="note">Liste indisponible : serveur injoignable.</li>'}}
+$('#sesX').onclick=()=>$('#sesM').hidden=true;
+$('#sesOut').onclick=()=>logout(false);
+$('#sesAll').onclick=e=>{const b=e.currentTarget;if(b.dataset.c)return logout(true);
+  b.dataset.c=1;b.textContent='Confirmer : tout déconnecter';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Déconnecter tous mes appareils'}},4000)};
+$('#pinBtn').onclick=()=>{if(isPlayer()||isArb()||(role==='admin'&&adminCodeSet&&AUTH.tok))openSes();else openLogin()};
 /* ---------- mon code : choisi par le joueur (obligatoire après un code provisoire) ---------- */
 let codeForced=false;
 function openCode(force){if(!$('#codeM').hidden&&codeForced===!!force)return;codeForced=!!force;
   $('#codeT').textContent=force?'Choisissez votre code':'Changer mon code';
-  $('#codeMsg').textContent=force?'Ce code provisoire vous a été donné par l\'organisateur : remplacez-le par un code personnel que vous seul connaissez.':'Votre nouveau code remplacera l\'ancien sur tous vos appareils.';
+  $('#codeMsg').textContent=force?'Ce code provisoire vous a été donné par l\'organisateur : remplacez-le par un code personnel que vous seul connaissez.':'Votre nouveau code remplacera l\'ancien. Vos autres appareils seront déconnectés : reconnectez-les avec ce nouveau code.';
   $('#cdX').textContent=force?'Se déconnecter':'Annuler';$('#cdN').value='';$('#cdN2').value='';$('#cdErr').textContent='';
   $('#phM').hidden=true;$('#logM').hidden=true;$('#codeM').hidden=false;setTimeout(()=>$('#cdN').focus(),50)}
 $('#cdX').onclick=async()=>{if(!codeForced){$('#codeM').hidden=true;return}
-  await pushOff(true);lsSet(KEY+'-auth','{}');lsSet(KEY+'-cur','');location.reload()};
+  logout(false)};
 $('#codeF').onsubmit=async e=>{e.preventDefault();const n=$('#cdN').value.trim(),n2=$('#cdN2').value.trim(),err=$('#cdErr');
   if(n.length<6){err.textContent='Au moins 6 caractères.';return}
   if(n!==n2){err.textContent='Les deux codes ne sont pas identiques.';return}
   err.textContent='Enregistrement…';
   try{const {status,j}=await call('POST',{code:n},{me:1,action:'code'});
     if(status!==200){err.textContent=j.error||'Enregistrement impossible.';return}
-    AUTH={...AUTH,code:n};lsSet(KEY+'-auth',JSON.stringify(AUTH));
+    /* le nouveau code ferme les autres sessions ; cet appareil reçoit un nouveau jeton */
+    if(j.token)saveAuth({...AUTH,tok:j.token});
     if(codeForced){location.reload();return}
-    $('#codeM').hidden=true;toast('Votre nouveau code est enregistré.')}
+    $('#codeM').hidden=true;toast('Votre nouveau code est enregistré. Vos autres appareils sont déconnectés.')}
   catch(x){err.textContent='Serveur injoignable, réessayez.'}};
 $('#meCode').onclick=()=>openCode(false);
 /* droit d'accès : tout ce que le site garde sur moi, dans un fichier */
@@ -1868,7 +1915,7 @@ function renderWho(){const b=$('#pinBtn');$('#meBtn').hidden=!(API&&isPlayer());
   if(!API){b.hidden=true;return}
   if(isPlayer()){b.hidden=false;b.textContent=cap(me.nick||me.first)+' · Se déconnecter'}
   else if(isArb()){b.hidden=false;b.textContent='Arbitre '+(me.name||me.nick)+' · Se déconnecter'}
-  else if(role==='admin'){b.hidden=!(adminCodeSet&&AUTH.pin);b.textContent='Organisateur · Se déconnecter'}
+  else if(role==='admin'){b.hidden=!(adminCodeSet&&AUTH.tok);b.textContent='Organisateur · Se déconnecter'}
   else{b.hidden=false;b.textContent='Se connecter'}
 }
 
