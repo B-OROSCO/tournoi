@@ -13,7 +13,7 @@
  * GET  ?list=1                      liste des tournois (un joueur ne voit que les siens)
  * GET  ?t=<id>[&since=N]            un tournoi
  * POST ?t=<id> {base,data}          enregistre un tournoi (admin)
- * POST ?t=<id>&action=score {round,match,sa,sb}   score d'un match du tour en cours (admin, ou joueur sur son match)
+ * POST ?t=<id>&action=score {round,match,sa,sb[,live]}   score d'un match du tour en cours (admin, ou joueur sur son match)
  * POST ?t=<id>&action=defi {op,...}  mode défi : op=create {a,b,slots} | slot {d,t} | result {d,sets:[[a,b],…]} (en temps limité, settings.defiMode="duree" : un seul [a,b]) | cancel {d} (admin, ou joueur concerné)
  * POST ?t=<id>&action=delete        met le tournoi à la corbeille (admin)
  * GET  ?reg=1                       référentiel (admin) ou sa propre fiche (joueur)
@@ -342,6 +342,25 @@ function defiSets($raw, $d) {
         $sets[] = [$x, $y]; if ($x > $y) $wa++; else $wb++;
     }
     return ['sets' => $sets, 'sa' => $wa, 'sb' => $wb];
+}
+/* chronographie d'une saisie en direct : par set, la liste des points [équipe gagnante 0|1, temps de jeu en ms depuis le début du set] */
+function liveOf($raw) {
+    if (!is_array($raw) || !isset($raw['sets']) || !is_array($raw['sets'])) return null;
+    $sets = [];
+    foreach (array_slice(array_values($raw['sets']), 0, 5) as $st) {
+        if (!is_array($st)) continue;
+        $pts = []; $prev = 0;
+        foreach (array_slice(array_values($st), 0, 300) as $p) {
+            if (!is_array($p) || count($p) < 2 || !is_numeric($p[1])) continue;
+            $t = max($prev, min(86400000, (int)round((float)$p[1])));
+            $pts[] = [(int)$p[0] === 1 ? 1 : 0, $t]; $prev = $t;
+        }
+        if ($pts) $sets[] = $pts;
+    }
+    if (!$sets) return null;
+    $srv = [];
+    foreach (array_slice(is_array($raw['srv'] ?? null) ? array_values($raw['srv']) : [], 0, 5) as $v) $srv[] = (int)$v === 1 ? 1 : 0;
+    return ['at' => max(0, (int)($raw['at'] ?? 0)), 'dur' => max(0, min(86400000, (int)($raw['dur'] ?? 0))), 'srv' => $srv, 'sets' => $sets];
 }
 function okMail($m) { return strlen($m) <= 120 && filter_var($m, FILTER_VALIDATE_EMAIL) !== false && !preg_match('/[\r\n,;<>]/', $m); }
 /* Prévient par e-mail le joueur défié de chaque nouveau défi (si sa fiche a une adresse). Envoi par la fonction mail() de l'hébergement. */
@@ -960,6 +979,7 @@ if ($action === 'score') {
         $val = function ($v) { return ($v === null || $v === '') ? null : max(0, min(999, (int)round((float)$v))); };
         if (array_key_exists('sa', $body)) $m['sa'] = $val($body['sa']);
         if (array_key_exists('sb', $body)) $m['sb'] = $val($body['sb']);
+        if (array_key_exists('live', $body)) { $lv = liveOf($body['live']); if ($lv) $m['live'] = $lv; else unset($m['live']); }
         unset($m);
         $d['updated'] = nowMs();
         return ['version' => $s['version'] + 1, 'data' => $d];
@@ -1022,6 +1042,7 @@ if ($action === 'defi') {
                 $up = $ra !== false && $rb !== false && $sa > $sb && $ra > $rb;
                 $x['sa'] = $sa; $x['sb'] = $sb; $x['done'] = true; $x['doneAt'] = $t; $x['ra'] = $ra + 1; $x['rb'] = $rb + 1; $x['up'] = $up;
                 if ($player) $x['vby'] = $me['nick'];
+                $lv = liveOf($body['live'] ?? null); if ($lv) $x['live'] = $lv; else unset($x['live']);
                 if ($up) { array_splice($L, $ra, 1); array_splice($L, $rb, 0, [$x['a']]); $d['ladder'] = $L; }
                 unset($x);
             } else $fail(400, 'Action inconnue.');
