@@ -737,6 +737,7 @@ body.lvon{overflow:hidden}
       <ul>
         <li>À chaque tour, l'application tire au sort les matchs : votre terrain et vos partenaires s'affichent dans « Tours ». Si vous êtes « Au repos », vous êtes prioritaire au tour suivant.</li>
         <li>Après le match, saisissez le score de <em>votre</em> match avec les boutons + et − (ou au clavier). Vous ne pouvez pas modifier celui des autres.</li>
+        <li>Ou suivez-le point par point : « ● Saisie en direct » sur votre terrain (voir le chapitre « Saisie des scores en direct » plus bas).</li>
         <li>Le chrono du tour est affiché en haut ; « Plein écran » le rend lisible de loin. Une alerte sonne à la fin du temps.</li>
         <li>« Classement » montre votre ligne marquée « (vous) ». Chacun marque les points de son côté du filet, plus une prime s'il gagne.</li>
       </ul>
@@ -745,7 +746,7 @@ body.lvon{overflow:hidden}
         <li>Dans « Défis », choisissez un joueur mieux classé (jusqu'au nombre de rangs fixé par l'organisateur) et touchez « Défier ».</li>
         <li>Choisissez le gymnase, puis proposez 1 à 3 créneaux pendant ses horaires d'ouverture, et « Envoyer le défi ». Vous ne lancez qu'un défi à la fois.</li>
         <li>Le joueur défié est prévenu (notification et e-mail s'il en a un) et touche le créneau qui lui convient. Il peut recevoir plusieurs défis en même temps.</li>
-        <li>Après le match, l'un des deux saisit le score avec + et − : les points de chaque set (match en sets) ou les points de chacun (match en temps limité), puis « Valider le résultat ».</li>
+        <li>Après le match, l'un des deux saisit le score avec + et − : les points de chaque set (match en sets) ou les points de chacun (match en temps limité), puis « Valider le résultat ». Ou, pendant le match, « ● Saisie en direct » compte les points un par un et valide le résultat à la fin.</li>
         <li>Si le challenger gagne, il prend la place du défié et les joueurs entre les deux reculent d'un rang. S'il perd, rien ne change. « Évolution du classement » trace l'historique.</li>
       </ul>
       <h4>Mon profil</h4>
@@ -764,6 +765,7 @@ body.lvon{overflow:hidden}
         <li><strong>Lancer un tour :</strong> réglez le nombre de terrains (+ et −) et le type de matchs (simples et doubles, doubles seulement, simples seulement, ou avec des 1 contre 2), puis « Lancer un nouveau tour ».</li>
         <li><strong>Chrono :</strong> « Démarrer », « Remettre à zéro » et « Plein écran » pour l'afficher en grand sur une tablette ou un écran du gymnase.</li>
         <li><strong>Remplacer un joueur :</strong> touchez son nom sur un terrain, puis celui du remplaçant (sur un autre terrain ou dans « En attente »).</li>
+        <li><strong>Score en direct :</strong> « ● Saisie en direct » sur n'importe quel terrain ou défi en cours pour compter les points au bord du terrain ; le score s'affiche sur les autres appareils à chaque point.</li>
         <li><strong>Fin du tour :</strong> vérifiez les scores, « Valider les scores », puis lancez le tour suivant. « Annuler ce tour » refait le tirage.</li>
         <li>Vous ne pouvez ni modifier le référentiel, les gymnases ou les codes, ni créer ou supprimer un tournoi.</li>
       </ul>
@@ -792,6 +794,36 @@ body.lvon{overflow:hidden}
         <li><strong>Gymnase sans réseau :</strong> Règles &gt; « Gérer sur cet appareil » avant de perdre le réseau, puis « Renvoyer au serveur » au retour.</li>
         <li><strong>Exports :</strong> classement et matchs en .csv (Excel), tournoi complet en .json, réimportable depuis la liste des tournois.</li>
         <li><strong>Hall of Fame :</strong> cochez les tournois à additionner pour le classement de tous les temps.</li>
+      </ul>
+    </details>
+
+    <details class="card" id="aideLive">
+      <summary>Saisie des scores en direct</summary>
+      <p class="note" style="margin-top:0">Pour compter les points au bord du terrain, échange par échange, sur un téléphone ou une tablette.</p>
+      <h4>Où la trouver</h4>
+      <ul>
+        <li><strong>Match du tour en cours :</strong> bouton « ● Saisie en direct » sur le terrain (le joueur sur son propre match, l'arbitre et l'organisateur sur tous).</li>
+        <li><strong>Défi en cours :</strong> bouton « ● Saisie en direct » à côté de « Valider le résultat ».</li>
+        <li><strong>Match libre :</strong> page Tournois, « ● Score en direct d'un match libre », sans rapport avec un tournoi (entraînement, match amical). Il est gardé sur cet appareil (30 derniers matchs), sans connexion.</li>
+      </ul>
+      <h4>Avant de commencer</h4>
+      <ul>
+        <li><strong>Format :</strong> pour un match du tour ou un défi, il est repris des règles. En match libre, choisissez simple ou double, tapez les noms, puis « En sets » (1 set, 2 ou 3 sets gagnants, points par set, 2 points d'écart ou non) ou « Temps limité » (durée en minutes).</li>
+        <li><strong>Service et côtés :</strong> touchez le joueur qui sert, en double celui qui reçoit (placé à droite), et « ⇄ Inverser les côtés » si le dessin du terrain ne correspond pas. Puis « ▶ Commencer le match ».</li>
+      </ul>
+      <h4>Pendant le match</h4>
+      <ul>
+        <li>Touchez la moitié de l'écran de l'équipe qui <em>gagne l'échange</em> : le point lui est compté, et l'appli indique qui sert, depuis quelle case (droite ou gauche) et où se placent les joueurs en double.</li>
+        <li>« ↶ Annuler » retire le dernier point. « ⇄ Côtés » retourne l'affichage si vous changez de place.</li>
+        <li><strong>Chrono :</strong> il compte le temps de jeu (ou le temps restant en temps limité). « ⏸ Pause » l'arrête pendant une interruption ; aucun point n'est compté avant « ▶ Reprendre ».</li>
+        <li><strong>Fin de set :</strong> le chrono s'arrête, l'appli annonce le changement de côté et le premier serveur du set suivant ; « ▶ Commencer le set » relance. Au set décisif, elle annonce aussi le changement de côté à mi-set (11 points en 21).</li>
+        <li>En temps limité, « Terminer » au coup de sifflet. « Abandonner » (à confirmer) arrête la saisie sans rien enregistrer.</li>
+        <li>« ✕ » réduit l'écran pour consulter l'appli ; la pastille « ● En direct » en bas le rouvre, le match continue.</li>
+      </ul>
+      <h4>À la fin</h4>
+      <ul>
+        <li>« Reporter le score au match », « Valider le résultat du défi » ou, en match libre, « Enregistrer sur cet appareil ».</li>
+        <li><strong>Chronographie :</strong> la courbe du score de chaque équipe au fil du temps de jeu, set par set. Touchez-la pour lire le score à un instant. On la retrouve avec 📈 dans l'historique des tours et des défis, et dans « Saisies en direct sur cet appareil ».</li>
       </ul>
     </details>
 
