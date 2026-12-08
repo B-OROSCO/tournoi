@@ -402,8 +402,6 @@ body.lvon{overflow:hidden}
 .lvfx{margin:4px 0;font-weight:600}
 .lvpick{display:flex;flex-wrap:wrap;gap:8px}.lvpick button{flex:1 1 140px}
 .lvpick button[aria-pressed=true],.lv .seg button[aria-pressed=true]{background:var(--court);color:#fff}
-.lvmini{background:var(--court);border:3px solid var(--line);border-radius:6px;color:#fff;text-align:center;font:700 20px "Barlow Condensed",sans-serif}
-.lvmini>div{padding:12px}.lvmini .lvminet{padding:0;border-top:3px solid #fff;font:600 11px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.1em;opacity:.8}
 .lvgo1{width:100%;min-height:56px;font-size:20px;margin-top:16px}
 .lvhist{list-style:none;padding:0;margin:0}.lvhist li{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}.lvhist li>div{flex:1}
 .lvplay{position:relative;display:grid;grid-template-rows:auto 1fr auto 1fr auto;gap:8px;height:calc(100dvh - 24px - var(--st) - var(--sb));max-width:900px;margin:0 auto}
@@ -414,7 +412,7 @@ body.lvon{overflow:hidden}
 .lvteam:active{transform:translateY(3px);box-shadow:0 2px 0 var(--court2)}
 .lvteam.srv{border-color:var(--acc);border-left-color:var(--tc)}
 .lvnm{display:flex;gap:4px 14px;flex-wrap:wrap;justify-content:center;font:700 22px "Barlow Condensed",sans-serif}.lvnm .sv{color:var(--acc)}.lvnm .rc{text-decoration:underline;text-underline-offset:4px}
-.lvsc{font:800 clamp(72px,18vh,150px)/.95 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.lvsc{font:800 clamp(60px,14vh,140px)/.95 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .lvinfo{font-size:16px}.lvinfo strong{color:var(--acc)}.lvpos{font-size:13px;opacity:.85}
 .lvnet{text-align:center;font-size:14px;color:var(--mute);border-top:3px dashed var(--bd);padding-top:4px}
 .lvbot{display:flex;gap:8px}.lvbot button{flex:1;min-height:52px;padding:6px}
@@ -436,6 +434,21 @@ body.lvon{overflow:hidden}
   .lvsc{font-size:clamp(64px,24vh,160px)}
 }
 @media(max-width:760px){.lvpill{bottom:calc(84px + var(--sb))}}
+/* demi-terrain dessiné dans chaque moitié : lignes, cases de service, place des joueurs ; portrait ou paysage selon la disposition */
+.lvcourt{display:block;width:min(100%,360px);height:auto;max-height:17vh;overflow:visible}
+.lvcourt .ln{stroke:rgba(255,255,255,.8);stroke-width:2;fill:none}.lvcourt .nt{stroke:#fff;stroke-width:4;stroke-dasharray:6 4}
+.lvcourt .bx{fill:rgba(255,213,49,.42)}.lvcourt .bx.rc{fill:rgba(255,255,255,.18);stroke:var(--acc);stroke-width:2;stroke-dasharray:5 3}
+.lvcourt text{fill:#fff;font:700 17px "Barlow Condensed",sans-serif;paint-order:stroke;stroke:var(--court);stroke-width:4px}.lvcourt text.sv{fill:var(--acc)}.lvcourt text.ar{font:600 11px Barlow,sans-serif;opacity:.8;stroke-width:3px}
+.lvcourt.ls{display:none}.lvteam.dn .lvcourt{order:-2}.lvteam.dn .lvinfo{order:-1}
+.lvsetc{display:grid;gap:4px;justify-items:center;background:var(--court);border:3px solid var(--line);border-radius:6px;padding:10px 8px}.lvsetc .lvcourt{max-height:none}
+.lvsetc .nm{color:#fff;font:700 18px "Barlow Condensed",sans-serif}.lvsetc .lvminet{width:100%;border-top:3px solid #fff;color:#fff;text-align:center;font:600 11px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.1em;opacity:.8}
+.lvexp{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}.lvexp button{flex:1 1 120px}
+.lfl{list-style:none;padding:0;margin:0}.lfl li{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--bd)}.lfl li:last-child{border-bottom:0}
+.lfl .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lfl .acts button{min-height:36px;padding:4px 10px;font-size:14px}
+#lfCard h4{margin:14px 0 2px;font:700 18px "Barlow Condensed",sans-serif}
+@media(orientation:landscape) and (max-height:600px),(min-width:900px) and (orientation:landscape){
+  .lvplay .lvcourt.pt{display:none}.lvteam.dn .lvcourt,.lvteam.dn .lvinfo{order:0}.lvplay .lvcourt.ls{display:block;width:min(100%,230px);max-height:26vh}
+}
 </style>
 </head>
 <body>
@@ -474,6 +487,12 @@ body.lvon{overflow:hidden}
   <div class="tgrid">
     <ul class="tlist" id="tlist"><li>Chargement…</li></ul>
     <div>
+    <div class="card" id="lfCard" style="margin-bottom:16px">
+      <h3>Matchs libres</h3>
+      <p class="note" style="margin-top:0">Entraînements et matchs amicaux comptés en direct, gardés sur cet appareil seulement. Les nouveaux se lancent avec « ● Score en direct d'un match libre ».</p>
+      <div id="lfList"></div>
+      <div class="bar" style="margin-top:12px"><label class="btnlike" for="lfFile">Importer un match (.json)</label><input type="file" id="lfFile" accept=".json,application/json" style="display:none"></div>
+    </div>
     <form class="card newt edit adm" id="newT">
       <h3>Nouveau tournoi</h3>
       <label for="ntName">Nom du tournoi</label><input id="ntName" placeholder="Ex. Tournoi de Noël" autocomplete="off" required>
@@ -809,16 +828,18 @@ body.lvon{overflow:hidden}
       <ul>
         <li><strong>Match du tour en cours :</strong> bouton « ● Saisie en direct » sur le terrain (le joueur sur son propre match, l'arbitre et l'organisateur sur tous).</li>
         <li><strong>Défi en cours :</strong> bouton « ● Saisie en direct » à côté de « Valider le résultat ».</li>
-        <li><strong>Match libre :</strong> page Tournois, « ● Score en direct d'un match libre », sans rapport avec un tournoi (entraînement, match amical). Il est gardé sur cet appareil (30 derniers matchs), sans connexion.</li>
+        <li><strong>Match libre :</strong> page Tournois, « ● Score en direct d'un match libre », sans rapport avec un tournoi (entraînement, match amical). Il est gardé sur cet appareil seulement, sans connexion, et retrouvé dans la section « Matchs libres » de la page Tournois.</li>
       </ul>
       <h4>Avant de commencer</h4>
       <ul>
         <li><strong>Format :</strong> pour un match du tour ou un défi, il est repris des règles. En match libre, choisissez simple ou double, tapez les noms, puis « En sets » (1 set, 2 ou 3 sets gagnants, points par set, 2 points d'écart ou non) ou « Temps limité » (durée en minutes).</li>
-        <li><strong>Service et côtés :</strong> touchez le joueur qui sert, en double celui qui reçoit (placé à droite), et « ⇄ Inverser les côtés » si le dessin du terrain ne correspond pas. Puis « ▶ Commencer le match ».</li>
+        <li><strong>Changement de côté au set décisif :</strong> case cochée, l'appli fait changer de côté au milieu du dernier set (quand une équipe atteint 11 points en 21) ; décochez-la si vous ne changez pas de côté en cours de set.</li>
+        <li><strong>Service et côtés :</strong> touchez le joueur qui sert, en double celui qui reçoit. Le terrain dessiné montre chaque joueur dans sa case : le serveur (🏸, case jaune) commence à droite, le receveur (case pointillée) en face en diagonale. « ⇄ Inverser les côtés » si le dessin ne correspond pas à la salle. Puis « ▶ Commencer le match ».</li>
       </ul>
       <h4>Pendant le match</h4>
       <ul>
-        <li>Touchez la moitié de l'écran de l'équipe qui <em>gagne l'échange</em> : le point lui est compté, et l'appli indique qui sert, depuis quelle case (droite ou gauche) et où se placent les joueurs en double.</li>
+        <li>Touchez la moitié de l'écran de l'équipe qui <em>gagne l'échange</em> : le point lui est compté.</li>
+        <li><strong>Terrain :</strong> chaque moitié de l'écran dessine le demi-terrain de l'équipe, filet au milieu, avec les joueurs dans leur case. La case jaune est celle du serveur (🏸), la case pointillée celle du receveur, en diagonale. « droite » et « gauche » s'entendent du point de vue des joueurs, face au filet. Score pair : service à droite ; impair : à gauche.</li>
         <li>« ↶ Annuler » retire le dernier point. « ⇄ Côtés » retourne l'affichage si vous changez de place.</li>
         <li><strong>Chrono :</strong> il compte le temps de jeu (ou le temps restant en temps limité). « ⏸ Pause » l'arrête pendant une interruption ; aucun point n'est compté avant « ▶ Reprendre ».</li>
         <li><strong>Fin de set :</strong> le chrono s'arrête, l'appli annonce le changement de côté et le premier serveur du set suivant ; « ▶ Commencer le set » relance. Au set décisif, elle annonce aussi le changement de côté à mi-set (11 points en 21).</li>
@@ -828,7 +849,15 @@ body.lvon{overflow:hidden}
       <h4>À la fin</h4>
       <ul>
         <li>« Reporter le score au match », « Valider le résultat du défi » ou, en match libre, « Enregistrer sur cet appareil ».</li>
-        <li><strong>Chronographie :</strong> la courbe du score de chaque équipe au fil du temps de jeu, set par set. Touchez-la pour lire le score à un instant. On la retrouve avec 📈 dans l'historique des tours et des défis, et dans « Saisies en direct sur cet appareil ».</li>
+        <li><strong>Chronographie :</strong> la courbe du score de chaque équipe au fil du temps de jeu, set par set. Touchez-la pour lire le score à un instant. On la retrouve avec 📈 dans l'historique des tours et des défis, et dans la section « Matchs libres ».</li>
+        <li><strong>Exporter :</strong> depuis la chronographie, « Exporter en .csv » (chaque échange : set, vainqueur, serveur, score, temps de jeu, durée ; s'ouvre dans Excel), « Image .png » (les courbes, à partager) ou « Fichier .json » (le match complet, réimportable sur un autre appareil).</li>
+      </ul>
+      <h4>Section « Matchs libres » (page Tournois)</h4>
+      <ul>
+        <li><strong>Commencés :</strong> les matchs libres en cours. Lancer un nouveau match libre met le précédent de côté, chrono arrêté. « Reprendre » le rouvre là où il en était (touchez « ▶ Reprendre le match » pour relancer le chrono), « Archiver » l'arrête et le range dans les archivés (marqué « interrompu » s'il n'est pas fini), « ✕ » le supprime.</li>
+        <li><strong>Archivés :</strong> les matchs terminés (100 derniers). « 📈 Consulter et exporter » ouvre la chronographie et ses exports, « ✕ » supprime.</li>
+        <li><strong>Importer un match (.json) :</strong> ajoute aux archivés un match exporté depuis un autre appareil.</li>
+        <li>Ces matchs restent dans le navigateur de cet appareil : effacer les données du site les efface. Exportez ceux que vous voulez garder.</li>
       </ul>
     </details>
 
@@ -1841,7 +1870,7 @@ function renderHeader(){
     $('#backT').hidden=!S;if(S)$('#backT').textContent='← Revenir au tournoi « '+S.settings.name+' »';
   }
 }
-function route(){const v=curView();if(v==='tournois'){renderList();renderArb()}if(v==='confidentialite')loadInfo();if(v==='aide')renderAide();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='gymnases')renderGyms();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
+function route(){const v=curView();if(v==='tournois'){renderList();renderArb();renderLibres()}if(v==='confidentialite')loadInfo();if(v==='aide')renderAide();if(v==='hof')renderHof();if(v==='referentiel')renderReg();if(v==='gymnases')renderGyms();if(v==='joueurs')renderPicker();if(v==='regles')renderOff();renderHeader();applyRO();
   views.forEach(x=>{$('#v-'+x).hidden=x!==v;document.querySelectorAll(`a[href="#${x}"]`).forEach(a=>{if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})});
   if(v==='classement'&&S&&isDefi())renderChart();
   scrollTo(0,0)}
@@ -2742,7 +2771,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 /* Une saisie à la fois sur cet appareil, gardée dans le navigateur (téléphone verrouillé, page rechargée, réseau coupé).
    Chaque point note le temps de jeu écoulé (pauses et entre-sets exclus) : on en tire la durée de chaque échange
    et la chronographie de chaque set. À la fin, le score et la chronographie sont reportés au match du tour ou au défi ;
-   un match libre reste sur l'appareil (30 derniers). Équipe 0 = côté a du match (ou du défi), équipe 1 = côté b. */
+   un match libre reste sur l'appareil (voir « matchs libres » plus bas). Équipe 0 = côté a du match (ou du défi), équipe 1 = côté b. */
 const LVK=KEY+'-live',LVH=KEY+'-livehist';
 let LV=(()=>{try{const o=JSON.parse(lsGet(LVK));return o&&Array.isArray(o.teams)&&Array.isArray(o.sets)?o:null}catch(e){return null}})();
 let lvDraft=null,lvView=null,lvBusy=false;
@@ -2759,7 +2788,7 @@ const lvNeed=f=>(f.n>>1)+1;
 const lvCap=f=>f.ecart?Math.min(99,f.p+9):f.p;
 const lvTeamTxt=t=>t.names.join(' & ');
 function lvFmtTxt(f){if(f.mode==='duree')return 'Temps limité : '+f.min+' min, le plus de points à la fin gagne';
-  return (f.n===1?'1 set':lvNeed(f)+' sets gagnants')+' de '+f.p+' points'+(f.ecart?' (2 points d\'écart, plafond '+lvCap(f)+')':'')}
+  return (f.n===1?'1 set':lvNeed(f)+' sets gagnants')+' de '+f.p+' points'+(f.ecart?' (2 points d\'écart, plafond '+lvCap(f)+')':'')+(f.mid===false?', sans changement de côté en cours de set':'')}
 /* vainqueur du set (0 ou 1), ou -1 s'il continue */
 function lvSetOver(f,sc){if(f.mode==='duree')return -1;const [a,b]=sc,hi=Math.max(a,b),lo=Math.min(a,b);
   return hi>=lvCap(f)||(hi>=f.p&&(!f.ecart||hi-lo>=2))?(a>b?0:1):-1}
@@ -2772,11 +2801,31 @@ function lvReplay(s){let srv=s.srv;const right=s.right.slice(),sc=[0,0];
   return {srv,right,sc,side,server:at(srv,side),recv:at(1-srv,side)}}
 const lvCur=()=>LV.sets[LV.sets.length-1];
 const lvWins=()=>{const w=[0,0];LV.sets.forEach(s=>{if(s.win===0||s.win===1)w[s.win]++});return w};
-/* set décisif : changement de côté quand le premier atteint la moitié des points (11 en 21) */
-function lvMid(s,st){if(LV.fmt.mode!=='sets')return false;const w=[0,0],need=lvNeed(LV.fmt);LV.sets.forEach(x=>{if(x!==s&&(x.win===0||x.win===1))w[x.win]++});
+/* set décisif : changement de côté quand le premier atteint la moitié des points (11 en 21), sauf si le réglage l'écarte (fmt.mid false) */
+function lvMid(s,st){if(LV.fmt.mode!=='sets'||LV.fmt.mid===false)return false;const w=[0,0],need=lvNeed(LV.fmt);LV.sets.forEach(x=>{if(x!==s&&(x.win===0||x.win===1))w[x.win]++});
   return w[0]===need-1&&w[1]===need-1&&Math.max(st.sc[0],st.sc[1])>=Math.ceil(LV.fmt.p/2)}
 const lvTop=(s,st)=>s.top^(s.flip?1:0)^(lvMid(s,st)?1:0);
 const lvScores=()=>LV.sets.filter(s=>s.pts.length||s.win!=null).map(s=>{const sc=[0,0];s.pts.forEach(p=>sc[p.w]++);return sc});
+/* demi-terrain d'une équipe vu d'en haut, cotes réelles (13,40 × 6,10 m) : along = distance au filet, u = distance à la ligne
+   de côté gauche du joueur (0 à 6,10). pos dit où se trouve ce demi-terrain à l'écran ; le joueur regarde le filet,
+   donc sa droite est à gauche de l'écran pour le demi-terrain du haut, à droite pour celui du bas.
+   o = {names, right (indice du joueur à droite), dbl, side ('droite'|'gauche' : case en jeu), role ('sv'|'rc'|''), act (joueur en jeu)} */
+function lvHalf(o,pos){const ls=pos==='left'||pos==='right',W=ls?220:300,H=ls?170:118,L=6.7,Wd=6.1;
+  const P=(a,u)=>pos==='top'?[(Wd-u)*W/Wd,H-a*H/L]:pos==='bottom'?[u*W/Wd,a*H/L]:pos==='left'?[W-a*W/L,u*H/Wd]:[a*W/L,(Wd-u)*H/Wd];
+  const ln=(a1,u1,a2,u2,c='ln')=>{const [x1,y1]=P(a1,u1),[x2,y2]=P(a2,u2);return `<line class="${c}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`};
+  const rc=(a1,u1,a2,u2,c)=>{const [x1,y1]=P(a1,u1),[x2,y2]=P(a2,u2);return `<rect class="${c}" x="${Math.min(x1,x2).toFixed(1)}" y="${Math.min(y1,y2).toFixed(1)}" width="${Math.abs(x2-x1).toFixed(1)}" height="${Math.abs(y2-y1).toFixed(1)}"/>`};
+  const box=s=>{const r=s==='droite';return o.dbl?[1.98,r?3.05:0,5.94,r?Wd:3.05]:[1.98,r?3.05:.46,L,r?5.64:3.05]};
+  const mid=s=>{const b=box(s);return P((b[0]+b[2])/2,(b[1]+b[3])/2)};
+  let h='';
+  if(o.role&&o.side){const b=box(o.side);h+=rc(b[0],b[1],b[2],b[3],'bx'+(o.role==='rc'?' rc':''))}
+  h+=rc(0,0,L,Wd,'ln')+ln(0,.46,L,.46)+ln(0,5.64,L,5.64)+ln(1.98,0,1.98,Wd)+ln(5.94,0,5.94,Wd)+ln(1.98,3.05,L,3.05)+ln(0,0,0,Wd,'nt');
+  /* noms : en double chacun dans sa case, en simple le joueur dans la case en jeu (à droite avant le premier point) */
+  const who=o.dbl?[['droite',o.right],['gauche',1-o.right]]:[[o.side||'droite',0]];
+  h+=who.map(([s,i])=>{const [x,y]=mid(s),n=String(o.names[i]||''),sv=o.role==='sv'&&i===o.act,t=(sv?'🏸 ':'')+(n.length>14?n.slice(0,13)+'…':n);
+    return `<text x="${x.toFixed(1)}" y="${(y+6).toFixed(1)}" text-anchor="middle" class="${sv?'sv':''}"${o.role==='rc'&&i===o.act?' text-decoration="underline"':''}>${esc(t)}</text>`}).join('');
+  /* repères droite / gauche du point de vue des joueurs, près du fond */
+  if(!ls)h+=['droite','gauche'].map(s=>{const b=box(s),[x,y]=P(6.32,(b[1]+b[3])/2);return `<text class="ar" x="${x.toFixed(1)}" y="${(y+4).toFixed(1)}" text-anchor="middle">${s}</text>`}).join('');
+  return `<svg class="lvcourt ${ls?'ls':'pt'}" viewBox="-3 -3 ${W+6} ${H+6}" aria-hidden="true">${h}</svg>`}
 
 /* ouverture : depuis un match du tour en cours, un défi, ou un match libre */
 function lvSrcKey(s){return s.kind==='libre'?'libre':s.kind+':'+s.tid+':'+(s.kind==='match'?s.ri+'_'+s.mi:s.d)}
@@ -2786,13 +2835,13 @@ function lvOpen(src){
   src=src||{kind:'libre'};
   const teams=src.teams||[{names:['',''],ids:[]},{names:['',''],ids:[]}];
   lvDraft={src,teams:teams.map(t=>({names:t.names.slice(),ids:(t.ids||[]).slice()})),dbl:src.kind==='libre'?false:teams.some(t=>t.names.length>1),
-    fmt:src.fmt?{...src.fmt}:(()=>{let f={};try{f=JSON.parse(lsGet(KEY+'-livefmt'))||{}}catch(e){}return {mode:f.mode==='duree'?'duree':'sets',n:[1,3,5].includes(f.n)?f.n:3,p:f.p>0&&f.p<100?f.p:21,ecart:f.ecart!==false,min:f.min>0&&f.min<=90?f.min:15,tie:true}})(),
+    fmt:src.fmt?{...src.fmt}:(()=>{let f={};try{f=JSON.parse(lsGet(KEY+'-livefmt'))||{}}catch(e){}return {mode:f.mode==='duree'?'duree':'sets',n:[1,3,5].includes(f.n)?f.n:3,p:f.p>0&&f.p<100?f.p:21,ecart:f.ecart!==false,min:f.min>0&&f.min<=90?f.min:15,mid:f.mid!==false,tie:true}})(),
     srv:0,si:0,ri:0,top:0};
   if(src.kind==='libre')lvDraft.teams.forEach(t=>t.names=['','']);
   lvView=null;lvShow();
 }
 function lvShow(){$('#lv').hidden=false;document.body.classList.add('lvon');lvPaint()}
-function lvHide(){$('#lv').hidden=true;document.body.classList.remove('lvon');lvView=null;lvPill()}
+function lvHide(){$('#lv').hidden=true;document.body.classList.remove('lvon');lvView=null;lvPill();renderLibres()}
 function lvPill(){const p=$('#lvPill');if(!LV||lvOpenNow()){p.hidden=true;return}p.hidden=false;
   const sc=lvScores(),last=sc[sc.length-1]||[0,0];p.textContent=(LV.done?'Score en direct terminé':'● En direct')+' · '+last[0]+'-'+last[1]+(lvRun()?'':' (pause)')}
 function lvTeamsOf(D){return D.dbl||D.src.kind!=='libre'?D.teams.map(t=>t.names.length>1?t:{...t}):D.teams.map(t=>({...t,names:t.names.slice(0,1)}))}
@@ -2817,19 +2866,26 @@ function lvSetupPane(){const D=lvDraft,src=D.src,lib=src.kind==='libre',T=D.team
     (f.mode==='sets'?`<div class="lvfmt"><label>Sets<select data-lvs="n"><option value="1"${f.n===1?' selected':''}>1 set</option><option value="3"${f.n===3?' selected':''}>2 sets gagnants</option><option value="5"${f.n===5?' selected':''}>3 sets gagnants</option></select></label><label>Points par set<input type="number" inputmode="numeric" min="1" max="99" data-lvs="p" value="${f.p}"></label></div>`:
       `<div class="lvfmt"><label>Durée (minutes)<input type="number" inputmode="numeric" min="1" max="90" data-lvs="min" value="${f.min}"></label></div>`);
   }else h+=`<h4>Format</h4><p class="lvfx">${esc(lvFmtTxt(f))}<br><span class="note">Repris ${src.kind==='defi'?'des règles du défi':'du tournoi'}.</span></p>`;
-  if(f.mode==='sets')h+=`<label class="consent"><input type="checkbox" data-lvs="ecart"${f.ecart?' checked':''}><span>2 points d'écart pour gagner un set (plafond ${Math.min(99,f.p+9)} points)</span></label>`;
+  if(f.mode==='sets')h+=`<label class="consent"><input type="checkbox" data-lvs="ecart"${f.ecart?' checked':''}><span>2 points d'écart pour gagner un set (plafond ${Math.min(99,f.p+9)} points)</span></label>
+    <label class="consent"><input type="checkbox" data-lvs="mid"${f.mid!==false?' checked':''}><span>Changement de côté au milieu du ${f.n===1?'set':'set décisif'} (quand une équipe atteint ${Math.ceil(f.p/2)} points)</span></label>`;
   const r=1-D.srv;
   h+=`<h4>Au service</h4><div class="lvpick">${[0,1].flatMap(k=>Array.from({length:n(k)},(_,i)=>`<button type="button" data-lvsrv="${k}_${i}" aria-pressed="${D.srv===k&&D.si===i}">🏸 ${esc(nm(k,i))}</button>`)).join('')}</div>`;
   if(n(r)>1)h+=`<h4>À la réception <span class="note">(placé à droite)</span></h4><div class="lvpick">${Array.from({length:n(r)},(_,i)=>`<button type="button" data-lvrcv="${i}" aria-pressed="${D.ri===i}">${esc(nm(r,i))}</button>`).join('')}</div>`;
-  const tn=k=>esc(Array.from({length:n(k)},(_,i)=>nm(k,i)).join(' & '));
-  h+=`<h4>Côtés du terrain</h4><div class="lvmini"><div>${tn(D.top)}</div><div class="lvminet">filet</div><div>${tn(1-D.top)}</div></div>
+  h+=`<h4>Côtés du terrain</h4><div class="lvsetc">${lvSetupCourt(D)}</div>
     <button type="button" class="ghost" data-lv="sides" style="margin-top:8px">⇄ Inverser les côtés</button>
     <p class="note">Le serveur commence à droite. Ensuite l'appli indique qui sert, de quel côté, et le changement de côté entre les sets.</p>
     <button type="button" class="acc lvgo1" data-lv="start">▶ Commencer le match</button>`;
-  const H=lvHist();
-  if(H.length)h+=`<h4 style="margin-top:22px">Saisies en direct sur cet appareil</h4><ul class="lvhist">${H.map((x,i)=>`<li><div><strong>${esc(x.names.join(' contre '))}</strong><br><span class="note">${esc(x.score)} · ${esc(fmtDate(x.at))}${x.title?' · '+esc(x.title):''}</span></div><button type="button" class="ghost" data-lvhv="${i}">Chronographie</button><button type="button" class="del" data-lvhx="${i}" aria-label="Supprimer">✕</button></li>`).join('')}</ul>`;
+  const H=lvHist().filter(x=>!lvIsLib(x));
+  if(lib)h+=`<p class="note" style="margin-top:18px">Les matchs libres commencés ou terminés sont dans la page Tournois, section « Matchs libres » : reprendre, consulter, exporter, supprimer.</p>`;
+  if(H.length)h+=`<h4 style="margin-top:22px">Saisies de tournoi sur cet appareil</h4><ul class="lvhist">${H.map(x=>`<li><div><strong>${esc(x.names.join(' contre '))}</strong><br><span class="note">${esc(x.score)} · ${esc(fmtDate(x.at))}${x.title?' · '+esc(x.title):''}</span></div><button type="button" class="ghost" data-lvhv="${esc(x.id)}">Chronographie</button><button type="button" class="del" data-lvhx="${esc(x.id)}" aria-label="Supprimer">✕</button></li>`).join('')}</ul>`;
   return h+'</div>'}
 
+/* terrain du réglage : chaque équipe dans sa moitié, le serveur dans sa case de droite, le receveur en face */
+function lvSetupCourt(D){const lib=D.src.kind==='libre',n=k=>D.dbl||!lib?D.teams[k].names.length:1;
+  const nm=(k,i)=>D.teams[k].names[i]||(lib?'Joueur '+(k*2+i+1):'?');
+  const o=k=>{const sv=k===D.srv,dbl=n(k)>1,r=dbl?(sv?D.si:D.ri):0;return {names:Array.from({length:n(k)},(_,i)=>nm(k,i)),right:r,dbl,side:'droite',role:sv?'sv':'rc',act:r}};
+  const tn=k=>esc(Array.from({length:n(k)},(_,i)=>nm(k,i)).join(' & '));
+  return `<span class="nm">${tn(D.top)}</span>${lvHalf(o(D.top),'top')}<div class="lvminet">filet</div>${lvHalf(o(1-D.top),'bottom')}<span class="nm">${tn(1-D.top)}</span>`}
 function lvStart(){const D=lvDraft;if(!D)return;
   const teams=lvTeamsOf(D).map((t,k)=>({names:t.names.map((x,i)=>String(x||'').trim().slice(0,40)||('Joueur '+(k*2+i+1))),ids:t.ids||[]}));
   const f=D.fmt;f.n=[1,3,5].includes(+f.n)?+f.n:3;f.p=Math.min(99,Math.max(1,Math.floor(+f.p)||21));f.min=Math.min(90,Math.max(1,Math.floor(+f.min)||15));
@@ -2864,16 +2920,16 @@ function lvEnd(){/* temps limité : on arrête au coup de sifflet */
   s.win=st.sc[0]>st.sc[1]?0:st.sc[1]>st.sc[0]?1:-1;s.t1=s.pts.length?s.pts[s.pts.length-1].t:lvClk();lvPause(true);LV.done=true;lvSave();lvPaint()}
 
 function lvPlayPane(){const s=lvCur(),st=lvReplay(s),top=lvTop(s,st),W=lvWins(),f=LV.fmt,last=s.pts[s.pts.length-1],prev=s.pts[s.pts.length-2];
-  const team=k=>{const t=LV.teams[k],sv=st.srv===k,dbl=t.names.length>1,rk=sv?st.server:st.recv;
-    const ppl=t.names.map((x,i)=>`<span class="${i===rk?(sv?'sv':'rc'):''}">${i===rk&&sv?'🏸 ':''}${esc(x)}</span>`).join('');
-    const pos=dbl?`À droite : ${esc(t.names[st.right[k]])} · à gauche : ${esc(t.names[1-st.right[k]])}`:'';
-    return `<button type="button" class="lvteam${sv?' srv':''}" data-lvp="${k}" style="--tc:${serCol(k)}" aria-label="Point pour ${esc(lvTeamTxt(t))}">
-      <span class="lvnm">${ppl}</span><span class="lvsc">${st.sc[k]}</span>
-      <span class="lvinfo">${sv?`Sert depuis la <strong>${st.side}</strong>`:`Reçoit à ${st.side}`}${f.mode==='sets'&&f.n>1?` · sets ${'●'.repeat(W[k])}${'○'.repeat(lvNeed(f)-W[k])}`:''}</span>${pos?`<span class="lvpos">${pos}</span>`:''}</button>`};
+  const team=(k,up)=>{const t=LV.teams[k],sv=st.srv===k,dbl=t.names.length>1,rk=sv?st.server:st.recv;
+    const o={names:t.names,right:st.right[k],dbl,side:st.side,role:sv?'sv':'rc',act:rk};
+    const pos=dbl?`À droite : ${esc(t.names[st.right[k]])}, à gauche : ${esc(t.names[1-st.right[k]])}. `:'';
+    return `<button type="button" class="lvteam${sv?' srv':''}${up?'':' dn'}" data-lvp="${k}" style="--tc:${serCol(k)}" aria-label="Point pour ${esc(lvTeamTxt(t))}. ${pos}${sv?esc(t.names[rk])+' sert depuis la '+st.side:esc(t.names[rk])+' reçoit à '+st.side}">
+      ${[`<span class="lvsc">${st.sc[k]}</span>`,`<span class="lvinfo">${sv?`🏸 ${esc(t.names[rk])} sert depuis la <strong>${st.side}</strong>`:`${esc(t.names[rk])} reçoit à ${st.side}`}${f.mode==='sets'&&f.n>1?` · sets ${'●'.repeat(W[k])}${'○'.repeat(lvNeed(f)-W[k])}`:''}</span>`,
+        lvHalf(o,up?'top':'bottom')+lvHalf(o,up?'left':'right')].join('')}</button>`};
   return `<div class="lvplay${lvRun()?'':' paused'}"><div class="lvtop"><button type="button" class="lvx" data-lv="hide" aria-label="Réduire la saisie en direct">✕</button>
     <div class="lvclk"><span id="lvTime">0:00</span><small id="lvSub">${f.mode==='duree'?'temps restant':'Set '+LV.sets.length+' · temps de jeu'}</small></div>
     <button type="button" class="lvpz" data-lv="pause">${lvRun()?'⏸ Pause':'▶ Reprendre'}</button></div>
-    ${team(top)}<div class="lvnet"><span>${last?'Dernier échange : '+durTxt(last.t-(prev?prev.t:s.t0))+' · point '+esc(LV.teams[last.w].names.join(' & ')):'Touchez la moitié de l\'équipe qui gagne l\'échange'}</span></div>${team(1-top)}
+    ${team(top,1)}<div class="lvnet"><span>${last?'Dernier échange : '+durTxt(last.t-(prev?prev.t:s.t0))+' · point '+esc(LV.teams[last.w].names.join(' & ')):'Touchez la moitié de l\'équipe qui gagne l\'échange'}</span></div>${team(1-top,0)}
     <div class="lvbot"><button type="button" data-lv="undo">↶ Annuler</button><button type="button" data-lv="flip">⇄ Côtés</button>${f.mode==='duree'?'<button type="button" class="acc" data-lv="end">Terminer</button>':'<button type="button" data-lv="quit">Abandonner</button>'}</div>
     ${lvRun()?'':'<button type="button" class="lvres" data-lv="pause">▶ Reprendre le match</button>'}</div>`}
 function lvPickers(nx){const a=LV.teams[nx.srv],b=LV.teams[1-nx.srv];let h='';
@@ -2888,8 +2944,8 @@ function lvBreakPane(){const s=lvCur(),st=lvReplay(s),nx=LV.nx||{srv:s.win,si:0,
 function lvEntry(){/* résumé de la saisie : enregistré sur l'appareil, et forme compacte envoyée au tournoi */
   const sc=lvScores(),W=lvWins(),f=LV.fmt,s0=LV.sets[LV.sets.length-1];
   const w=f.mode==='duree'?s0.win:W[0]>W[1]?0:W[1]>W[0]?1:-1;
-  const score=(f.mode==='duree'?sc[0].join('-'):sc.map(x=>x.join('-')).join(', '))+' · '+durTxt(lvClk());
-  return {id:LV.id,at:LV.at,names:LV.teams.map(lvTeamTxt),title:LV.src.kind==='libre'?'Match libre':LV.src.label||'',score,win:w,fmt:f,
+  const score=(f.mode==='duree'?(sc[0]||[0,0]).join('-'):sc.map(x=>x.join('-')).join(', ')||'0-0')+' · '+durTxt(lvClk());
+  return {id:LV.id,kind:LV.src.kind,at:LV.at,names:LV.teams.map(lvTeamTxt),title:LV.src.kind==='libre'?'Match libre':LV.src.label||'',score,win:w,fmt:f,
     live:{at:LV.at,dur:lvClk(),srv:LV.sets.map(x=>x.srv),sets:LV.sets.filter(x=>x.pts.length).map(x=>x.pts.map(p=>[p.w,Math.max(0,p.t-x.t0)]))}}}
 function lvEndPane(){const e=lvEntry(),k=LV.src.kind;
   return `<div class="lvbox"><div class="lvhd"><h3 id="lvT">${e.win<0?'Match nul':'Victoire de '+esc(e.names[e.win])}</h3></div><p class="lvfx">${esc(e.score)}</p>
@@ -2906,13 +2962,15 @@ async function lvStore(){if(!LV||!LV.done||lvBusy)return;const e=lvEntry(),src=L
       else{const sc=e.live.sets.length?lvScores()[0]:[0,0];m.live=e.live;m.sa=sc[0];m.sb=sc[1];touch();queueScore(src.mi);render()}}
     if(ok&&src.kind==='defi'){const sets=lvScores().map(x=>[x[0],x[1]]);ok=await defiOp('result',{d:src.d,sets,live:e.live});if(!ok)msg='Résultat refusé'}
   }finally{lvBusy=false}
-  const H=lvHist().filter(x=>x.id!==e.id);H.unshift(e);lsSet(LVH,JSON.stringify(H.slice(0,30)));
+  lvHistAdd(e);
   if(!ok){toast(msg+' : la chronographie reste sur cet appareil.');if(src.kind!=='defi'){LV=null;lvSave();lvView=e}lvPaint();return}
-  LV=null;lvSave();lvView=e;lvPaint();if(src.kind==='match')toast('Score reporté au match.');else if(src.kind==='libre')toast('Match enregistré sur cet appareil.')}
+  LV=null;lvSave();lvView=e;lvPaint();renderLibres();if(src.kind==='match')toast('Score reporté au match.');else if(src.kind==='libre')toast('Match enregistré dans « Matchs libres ».')}
 
 /* chronographie : courbe en escalier du score de chaque équipe au fil du temps de jeu, set par set */
-function lvChronoPane(v){return `<div class="lvbox"><div class="lvhd"><h3 id="lvT">Chronographie</h3><button type="button" class="ghost" data-lv="${LV||lvDraft?'back':'close'}">${LV||lvDraft?'Retour':'Fermer'}</button></div>
-  <p class="lvfx"><strong>${esc(v.names.join(' contre '))}</strong>${v.score?'<br>'+esc(v.score):''}${v.title?'<br><span class="note">'+esc(v.title)+'</span>':''}</p>${lvChrono({names:v.names,sets:v.live?v.live.sets:v.sets})}</div>`}
+function lvChronoPane(v){const bk=(LV||lvDraft)&&v.from!=='list';return `<div class="lvbox"><div class="lvhd"><h3 id="lvT">Chronographie</h3><button type="button" class="ghost" data-lv="${bk?'back':'close'}">${bk?'Retour':'Fermer'}</button></div>
+  <p class="lvfx"><strong>${esc(v.names.join(' contre '))}</strong>${v.score?'<br>'+esc(v.score):''}${v.title?'<br><span class="note">'+esc(v.title)+(v.partial?' · interrompu':'')+'</span>':''}</p>
+  ${v.live&&v.live.sets&&v.live.sets.some(x=>x&&x.length)?`<div class="lvexp" role="group" aria-label="Exporter le match"><button type="button" data-lvx="csv">Exporter en .csv</button><button type="button" data-lvx="png">Image .png</button><button type="button" data-lvx="json">Fichier .json</button></div>`:''}
+  ${lvChrono({names:v.names,sets:v.live?v.live.sets:v.sets})}</div>`}
 function lvChrono(v){const sets=(v.sets||[]).filter(x=>Array.isArray(x)&&x.length);if(!sets.length)return '<p class="note">Aucun point saisi.</p>';
   const lg=`<div class="lvlg">${v.names.map((n,k)=>`<span><i class="sw" style="background:${serCol(k)}"></i>${esc(n)}</span>`).join('')}</div>`;
   return lg+sets.map((pts,si)=>{const T=Math.max(1000,pts[pts.length-1][1]),sc=[0,0],rows=[],ser=[0,0];let best=[0,0],run=0,rw=-1,long=null,prevT=0;
@@ -2948,7 +3006,7 @@ function lvFromMatch(i){const r=cur();if(!r||!S)return;const m=r.matches[i];if(!
     teams:[m.a,m.b].map(t=>({ids:t.slice(),names:t.map(name)})),fmt:{mode:'duree',min:Math.min(90,Math.max(1,+S.settings.duration||12)),n:1,p:21,ecart:true,tie:true}})}
 function lvFromDefi(id){const d=S&&S.defis.find(x=>x.id===id&&!x.done);if(!d)return;
   lvOpen({kind:'defi',tid:TID,d:id,label:S.settings.name+' · Défi '+name(d.a)+' contre '+name(d.b),teams:[d.a,d.b].map(x=>({ids:[x],names:[name(x)]})),
-    fmt:{mode:dMode(),n:dSets(),p:dPts(),min:dMin(),ecart:true,tie:false}})}
+    fmt:{mode:dMode(),n:dSets(),p:dPts(),min:dMin(),ecart:true,mid:true,tie:false}})}
 $('#lv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,D=lvDraft;
   if(d.lvp!=null)return lvPoint(+d.lvp);
   const a=d.lv;
@@ -2970,21 +3028,118 @@ $('#lv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(d.lvsrv&&D){const [k,i]=d.lvsrv.split('_').map(Number);D.srv=k;D.si=i;D.ri=0;return lvPaint()}
   if(d.lvrcv!=null&&D){D.ri=+d.lvrcv;return lvPaint()}
   if(d.lvnx&&LV){LV.nx=LV.nx||{srv:lvCur().win,si:0,ri:0};LV.nx[d.lvnx]=+d.v;lvSave();return lvPaint()}
-  if(d.lvhv!=null){lvView=lvHist()[+d.lvhv];return lvPaint()}
+  if(d.lvhv!=null){lvView=lvHist().find(x=>x.id===d.lvhv)||null;return lvPaint()}
+  if(d.lvx)return lvExport(d.lvx);
   if(d.lvhx!=null){if(!b.dataset.c){b.dataset.c=1;b.textContent='Supprimer ?';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='✕'}},4000);return}
-    const H=lvHist();H.splice(+d.lvhx,1);lsSet(LVH,JSON.stringify(H));return lvPaint()}});
+    lsSet(LVH,JSON.stringify(lvHist().filter(x=>x.id!==d.lvhx)));return lvPaint()}});
 $('#lv').addEventListener('change',e=>{const d=e.target.dataset,D=lvDraft;if(!D)return;
-  if(d.lvs){D.fmt[d.lvs]=d.lvs==='ecart'?e.target.checked:+e.target.value;lvPaint()}});
+  if(d.lvs){D.fmt[d.lvs]=d.lvs==='ecart'||d.lvs==='mid'?e.target.checked:+e.target.value;lvPaint()}});
 /* noms tapés : mis à jour sur place, sans redessiner (le clavier reste ouvert sur le champ suivant) */
 $('#lv').addEventListener('input',e=>{const d=e.target.dataset,D=lvDraft;if(!D||!d.lvn)return;const [k,i]=d.lvn.split('_').map(Number);D.teams[k].names[i]=e.target.value.trim();
-  const nm=(k,i)=>D.teams[k].names[i]||'Joueur '+(k*2+i+1),n=D.dbl?2:1;
+  const nm=(k,i)=>D.teams[k].names[i]||'Joueur '+(k*2+i+1);
   document.querySelectorAll('#lv [data-lvsrv]').forEach(b=>{const [k,i]=b.dataset.lvsrv.split('_').map(Number);b.textContent='🏸 '+nm(k,i)});
   document.querySelectorAll('#lv [data-lvrcv]').forEach(b=>b.textContent=nm(1-D.srv,+b.dataset.lvrcv));
-  const mini=document.querySelectorAll('#lv .lvmini>div:not(.lvminet)');[D.top,1-D.top].forEach((t,j)=>{if(mini[j])mini[j].textContent=Array.from({length:n},(_,i)=>nm(t,i)).join(' & ')})});
+  const c=document.querySelector('#lv .lvsetc');if(c)c.innerHTML=lvSetupCourt(D)});
 $('#lv').addEventListener('pointermove',e=>{const s=e.target.closest('.lvsvg');if(s)lvChronoHover(s,e)});
 $('#lv').addEventListener('pointerdown',e=>{const s=e.target.closest('.lvsvg');if(s)lvChronoHover(s,e)});
 $('#lvPill').onclick=()=>lvShow();
-$('#lvFree').onclick=()=>lvOpen({kind:'libre'});
+$('#lvFree').onclick=lvNewFree;
+/* ---------- matchs libres : en cours (mis de côté) et archivés, sur cet appareil ---------- */
+/* Un seul match est saisi à la fois (LV). Les autres matchs libres commencés sont mis de côté, chrono arrêté,
+   dans LVP ; les terminés sont archivés dans l'historique LVH (100 matchs libres, 30 saisies de tournoi). */
+const LVP=KEY+'-livepark';
+const lvIsLib=e=>!!e&&(e.kind==='libre'||(!e.kind&&e.title==='Match libre'));
+const lvParked=()=>{try{const a=JSON.parse(lsGet(LVP));return Array.isArray(a)?a.filter(o=>o&&Array.isArray(o.teams)&&Array.isArray(o.sets)):[]}catch(e){return []}};
+const lvParkSave=a=>lsSet(LVP,JSON.stringify(a));
+function lvHistAdd(e){let nl=0,no=0;const H=lvHist().filter(x=>x.id!==e.id);H.unshift(e);
+  lsSet(LVH,JSON.stringify(H.filter(x=>lvIsLib(x)?++nl<=100:++no<=30)))}
+/* met de côté le match libre en cours (ou l'archive s'il est terminé) pour en saisir un autre */
+function lvPark(){if(!LV||LV.src.kind!=='libre')return false;
+  if(LV.done)lvHistAdd(lvEntry());else{lvPause(true);lvParkSave([LV,...lvParked().filter(x=>x.id!==LV.id)])}
+  LV=null;lvSave();return true}
+function lvNewFree(){if(LV&&LV.src.kind==='libre'){const was=!LV.done;lvPark();toast(was?'Le match libre en cours est mis de côté dans « Matchs libres ».':'Le match terminé est archivé dans « Matchs libres ».')}
+  lvOpen({kind:'libre'})}
+function lvBusyElse(){if(LV&&LV.src.kind!=='libre'){toast(LV.done?'Enregistrez d\'abord la saisie terminée.':'Une saisie de tournoi est en cours : terminez-la ou abandonnez-la d\'abord.');lvShow();return true}return false}
+function lvResume(id){if(LV&&LV.id===id){lvView=null;return lvShow()}if(lvBusyElse())return;
+  const a=lvParked(),i=a.findIndex(x=>x.id===id);if(i<0)return renderLibres();
+  if(LV)lvPark();const b=lvParked().filter(x=>x.id!==id);LV=a[i];lvParkSave(b);lvSave();lvDraft=null;lvView=null;lvShow();
+  if(!LV.done)toast('Touchez « Reprendre le match » pour relancer le chrono.')}
+/* termine un match commencé là où il en est et le range dans les archivés */
+function lvArchive(id){const cur0=LV&&LV.id===id,o=cur0?LV:lvParked().find(x=>x.id===id);if(!o)return renderLibres();
+  const keep=LV;if(!cur0)LV=o;if(LV.clk.run)lvPause(true);const e=lvEntry();if(!LV.done)e.partial=true;LV=cur0?null:keep;
+  if(cur0)lvSave();else lvParkSave(lvParked().filter(x=>x.id!==id));lvHistAdd(e);lvPill();renderLibres();toast('Match archivé.')}
+function lvDropStarted(id){if(LV&&LV.id===id){LV=null;lvSave();lvPill()}else lvParkSave(lvParked().filter(x=>x.id!==id));renderLibres();toast('Match supprimé.')}
+const lvObjScore=o=>o.sets.filter(s=>s.pts.length||s.win!=null).map(s=>{const c=[0,0];s.pts.forEach(p=>c[p.w]++);return c.join('-')}).join(', ')||'0-0';
+function renderLibres(){const box=$('#lfList');if(!box)return;
+  const st=[...(LV&&LV.src.kind==='libre'?[LV]:[]),...lvParked()],ar=lvHist().filter(lvIsLib);
+  const del=(k,id)=>`<button type="button" class="del" data-${k}="${esc(id)}" aria-label="Supprimer">✕</button>`;
+  box.innerHTML=(st.length?`<h4>Commencés</h4><ul class="lfl">${st.map(o=>{const on=o===LV,run=on&&lvRun();
+      return `<li><div><strong>${esc(o.teams.map(lvTeamTxt).join(' contre '))}</strong><br><span class="note">${esc(lvObjScore(o))} · ${o.done?'terminé, à enregistrer':run?'en cours':'en pause'} · ${esc(fmtDate(o.at))}</span></div>
+      <div class="acts"><button type="button" class="acc" data-lfr="${esc(o.id)}">${o.done?'Ouvrir':'Reprendre'}</button><button type="button" data-lfa="${esc(o.id)}">Archiver</button>${del('lfx',o.id)}</div></li>`}).join('')}</ul>`:'')+
+    `<h4>Archivés</h4>`+(ar.length?`<ul class="lfl">${ar.map(x=>`<li><div><strong>${esc(x.names.join(' contre '))}</strong><br><span class="note">${esc(x.score)}${x.partial?' · interrompu':''} · ${esc(fmtDate(x.at))}</span></div>
+      <div class="acts"><button type="button" data-lfv="${esc(x.id)}">📈 Consulter et exporter</button>${del('lfd',x.id)}</div></li>`).join('')}</ul>`:'<p class="note" style="margin:4px 0">Aucun match libre archivé sur cet appareil.</p>')}
+$('#lfCard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  const sure=()=>{if(b.dataset.c)return true;b.dataset.c=1;const t=b.textContent;b.textContent='Supprimer ?';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent=t}},4000);return false};
+  if(d.lfr)return lvResume(d.lfr);
+  if(d.lfa)return lvArchive(d.lfa);
+  if(d.lfx){if(sure())lvDropStarted(d.lfx);return}
+  if(d.lfv){const x=lvHist().find(y=>y.id===d.lfv);if(x){lvView={...x,from:'list'};$('#lv').hidden=false;document.body.classList.add('lvon');lvPaint()}return}
+  if(d.lfd){if(sure()){lsSet(LVH,JSON.stringify(lvHist().filter(y=>y.id!==d.lfd)));renderLibres();toast('Match supprimé.')}return}});
+/* import d'un match exporté en .json (depuis un autre appareil, par exemple) */
+$('#lfFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{if(f.size>2e6)throw 0;const o=JSON.parse(await f.text()),L=o&&o.live;
+    if(!o||!Array.isArray(o.names)||o.names.length!==2||!L||!Array.isArray(L.sets))throw 0;
+    const sets=L.sets.slice(0,9).map(x=>Array.isArray(x)?x.slice(0,500).filter(p=>Array.isArray(p)&&(p[0]===0||p[0]===1)&&Number.isFinite(+p[1])).map(p=>[p[0],Math.max(0,Math.round(+p[1]))]):[]).filter(x=>x.length);
+    if(!sets.length)throw 0;
+    const dur=Number.isFinite(+L.dur)?Math.max(0,+L.dur):sets.reduce((a,x)=>a+x[x.length-1][1],0),at=Number.isFinite(+o.at)?+o.at:Date.now();
+    const sc=sets.map(x=>{const c=[0,0];x.forEach(p=>c[p[0]]++);return c});
+    const W=[0,0];sc.forEach(c=>{if(c[0]!==c[1])W[c[0]>c[1]?0:1]++});
+    const id=/^[a-z0-9]{1,12}$/.test(o.id)?o.id:uid();
+    lvHistAdd({id,kind:'libre',at,names:o.names.map(x=>String(x).slice(0,90)),title:'Match libre',score:sc.map(c=>c.join('-')).join(', ')+' · '+durTxt(dur),
+      win:W[0]>W[1]?0:W[1]>W[0]?1:-1,partial:!!o.partial,live:{at,dur,srv:Array.isArray(L.srv)?L.srv.slice(0,9).map(x=>x===1?1:0):[],sets}});
+    renderLibres();toast('Match importé dans « Matchs libres ».')}
+  catch(err){toast('Ce fichier n\'est pas un match exporté par l\'appli.')}};
+
+/* ---------- export d'un match avec sa chronographie : .csv (tableur), .json (réimportable), .png (image des courbes) ---------- */
+function lvExpName(v,ext){const d=new Date(v.at||(v.live&&v.live.at)||Date.now()),p=n=>String(n).padStart(2,'0');
+  const nm=v.names.join(' contre ').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
+  return `match-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}h${p(d.getMinutes())}-${nm||'libre'}.${ext}`}
+function lvCsv(v){const N=v.names,rows=[['Set','Échange','Point pour','Au service','Score '+N[0],'Score '+N[1],'Temps de jeu du set','Durée de l\'échange (s)']];
+  v.live.sets.forEach((pts,si)=>{if(!Array.isArray(pts))return;const sc=[0,0];let prevT=0,srv=v.live.srv&&v.live.srv[si]!=null?v.live.srv[si]:null;
+    pts.forEach(([w,t],i)=>{sc[w]++;rows.push([si+1,i+1,N[w],srv==null?'':N[srv],sc[0],sc[1],mmss(t),dec(Math.round((t-prevT)/100)/10)]);prevT=t;srv=w})});
+  return toCsv(rows)}
+/* image autonome (couleurs fixes, police système) : en-tête puis une courbe par set */
+function lvPngSvg(v){const sets=v.live.sets.filter(x=>Array.isArray(x)&&x.length),Wd=1200,HS=360,HH=150,C=[SERIES[0][0],SERIES[1][0]];
+  const H=HH+sets.length*(HS+30)+30,t=(x,y,s,txt,o='')=>`<text x="${x}" y="${y}" font-size="${s}" ${o}>${esc(txt)}</text>`;
+  let g=`<rect width="${Wd}" height="${H}" fill="#ffffff"/><g font-family="Helvetica,Arial,sans-serif" fill="#10201a">`+
+    t(40,58,34,v.names.join(' contre '),'font-weight="700"')+t(40,96,22,(v.score||'')+(v.partial?' · interrompu':''))+t(40,128,18,[v.title,fmtDate(v.at||v.live.at)].filter(Boolean).join(' · '),'fill="#5a6b63"');
+  g+=v.names.map((n,k)=>`<rect x="${Wd-360}" y="${38+k*34}" width="18" height="18" rx="3" fill="${C[k]}"/>`+t(Wd-332,53+k*34,20,n)).join('');
+  sets.forEach((pts,si)=>{const top=HH+si*(HS+30),T=Math.max(1000,pts[pts.length-1][1]),sc=[0,0];pts.forEach(([w])=>sc[w]++);
+    const M=Math.max(sc[0],sc[1],1),P={l:70,r:60,t:top+40,b:top+HS-34},x=tt=>P.l+(Wd-P.l-P.r)*tt/T,y=n=>P.b-(P.b-P.t)*n/M;
+    g+=t(40,top+24,22,`Set ${si+1} · ${sc[0]}-${sc[1]} · ${durTxt(T)}`,'font-weight="700"');
+    const ys=M>12?5:M>5?2:1,xs=T>20*60000?5:T>6*60000?2:1;
+    for(let n=0;n<=M;n+=ys)g+=`<line x1="${P.l}" x2="${Wd-P.r}" y1="${y(n)}" y2="${y(n)}" stroke="#dbe3dd"/>`+t(P.l-10,y(n)+6,16,String(n),'text-anchor="end" fill="#5a6b63"');
+    for(let m=0;m*60000<=T;m+=xs)g+=t(x(m*60000),P.b+26,16,m+' min','text-anchor="middle" fill="#5a6b63"');
+    [0,1].forEach(k=>{let c=0,d=`M${x(0)},${y(0)}`;pts.forEach(([w,tt])=>{if(w!==k)return;d+=`H${x(tt).toFixed(1)}V${y(++c).toFixed(1)}`});
+      g+=`<path d="${d}H${x(T)}" fill="none" stroke="${C[k]}" stroke-width="4"/>`+t(Wd-P.r+10,y(sc[k])+(sc[0]===sc[1]?(k?18:-6):6),20,String(sc[k]),`font-weight="700" fill="${C[k]}"`)})});
+  return {w:Wd,h:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}">${g}</g></svg>`}}
+async function lvSaveBlob(name,blob){
+  try{const fl=new File([blob],name,{type:blob.type});
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:name});return}}
+  catch(e){if(e&&e.name==='AbortError')return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Fichier exporté : '+name)}
+  catch(e){toast('Export impossible sur cet appareil.')}}
+async function lvExport(kind){const v=lvView;if(!v||!v.live||!Array.isArray(v.live.sets))return;
+  if(kind==='csv')return download(lvExpName(v,'csv'),lvCsv(v),'text/csv;charset=utf-8');
+  if(kind==='json')return download(lvExpName(v,'json'),JSON.stringify({app:'tournoi-badminton',type:'match',version:1,id:v.id,kind:v.kind||(lvIsLib(v)?'libre':''),at:v.at||v.live.at,
+    title:v.title||'',names:v.names,score:v.score||'',win:v.win,partial:!!v.partial,fmt:v.fmt||null,live:v.live},null,1),'application/json');
+  const im=lvPngSvg(v);
+  if(await dlCap)return download(lvExpName(v,'svg'),im.svg,'image/svg+xml');/* hôte qui n'enregistre que du texte : l'image en .svg */
+  try{const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(im.svg);await img.decode();
+    const c=document.createElement('canvas');c.width=im.w*2;c.height=im.h*2;const x=c.getContext('2d');x.scale(2,2);x.drawImage(img,0,0);
+    const b=await new Promise(r=>c.toBlob(r,'image/png'));if(!b)throw 0;await lvSaveBlob(lvExpName(v,'png'),b)}
+  catch(e){download(lvExpName(v,'svg'),im.svg,'image/svg+xml')}}
 /* chronographie d'un match ou d'un défi déjà joué */
 function lvShowSaved(names,live,score,title){lvView={names,live,score,title};$('#lv').hidden=false;document.body.classList.add('lvon');lvPaint()}
 $('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-lvh]');if(!b)return;const [ri,mi]=b.dataset.lvh.split('_').map(Number),m=S.rounds[ri]&&S.rounds[ri].matches[mi];if(!m||!m.live)return;
