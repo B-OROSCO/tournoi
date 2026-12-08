@@ -47,5 +47,4 @@ jobs:
             data/corbeille/**
             data/photos/**
             data/*.json
-            node/**
             README.md

@@ -241,7 +241,7 @@ function summary($id, $d) {
     ];
 }
 
-/* ---------- gymnases (même logique que dans index.html et node/app.js) ---------- */
+/* ---------- gymnases (même logique que dans index.html) ---------- */
 function loadGyms() { global $gymFile; static $g = null; if ($g === null) $g = readJson($gymFile, ['version' => 0, 'gyms' => []]); return $g; }
 /* le gymnase d'un tournoi (settings.gym), ou null */
 function gymById($gid) {
@@ -287,7 +287,7 @@ function gymSlotErr($g, $slots) {
     return '';
 }
 
-/* ---------- mode défi (même logique que applyDefi dans index.html et node/app.js) ---------- */
+/* ---------- mode défi (même logique que applyDefi dans index.html) ---------- */
 function ladderOf($d) {
     $ids = []; foreach ($d['players'] as $p) if (is_array($p) && isset($p['id'])) $ids[] = $p['id'];
     $l = [];
