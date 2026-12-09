@@ -50,6 +50,11 @@ Sans connexion internet (gymnase sans réseau)
   Si le tournoi a changé sur le serveur entre-temps, l'application demande quelle version garder.
   « Reprendre la main ici » (sur un autre appareil organisateur) sert si l'appareil local est perdu.
   Nécessite une adresse en https (fournie par LWS).
+  Coupure imprévue : un score de match ou un résultat de défi saisi sans réseau (joueur, arbitre
+  ou organisateur) est gardé dans le navigateur, même si l'appli est fermée, et renvoyé au retour
+  du réseau ou à la réouverture. Une nouvelle saisie du même match remplace l'ancienne ; le serveur
+  refuse un score plus ancien qu'un score saisi entre-temps ailleurs (champ « at » des matchs).
+  Le voyant en haut (« Hors ligne · N en attente ») ouvre la liste des envois en attente.
 
 Référentiel des joueurs et rôles
   Rôle organisateur (administrateur) : bouton « Se connecter » > Organisateur > code organisateur.
