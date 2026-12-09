@@ -1182,7 +1182,7 @@ async function poll(){
     const tid=TID,{status,j}=await call('GET',null,{t:tid,since:ver});if(status!==200)throw 0;
     if(tid!==TID)return;
     const ce=canEdit;meta(j);setOnline(true);const phCh=setPH(j.photos)|setTGym(j.gym);
-    if(j.version===0&&!j.data&&ver>0){closeT();toast('Ce tournoi a été supprimé depuis un autre appareil.');return}
+    if(j.deleted===true&&j.version===0&&!j.data&&ver>0){closeT();toast('Ce tournoi a été supprimé depuis un autre appareil.');return}
     if(j.data&&j.version!==ver){
       const a=document.activeElement;if(a&&a.matches('main input,main textarea,main select')&&Date.now()-lastInput<5000)return;
       S=norm(j.data);ver=j.version;lsSet(cacheKey(TID),JSON.stringify(S));render();
