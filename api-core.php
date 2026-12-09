@@ -88,15 +88,13 @@ function siteSecret() {
     $f = $dir . '/secret.json';
     $j = @json_decode((string)@file_get_contents($f), true);
     if (!is_array($j) || empty($j['k'])) {
-        $fp = @fopen($f, 'c+');
-        if (!$fp) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
-        flock($fp, LOCK_EX);
-        $j = @json_decode((string)stream_get_contents($fp), true);
+        $lp = lockOpen($f);
+        $j = @json_decode((string)@file_get_contents($f), true);
         if (!is_array($j) || empty($j['k'])) {
             $j = ['k' => bin2hex(random_bytes(32)), 'created' => nowMs()];
-            ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode($j)); fflush($fp);
+            if (!writeAtomic($f, json_encode($j))) { lockClose($lp); out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']); }
         }
-        flock($fp, LOCK_UN); fclose($fp);
+        lockClose($lp);
     }
     return $k = (string)$j['k'];
 }
@@ -247,27 +245,60 @@ function out($code, $obj) {
     echo json_encode($obj, JSON_UNESCAPED_UNICODE);
     exit;
 }
+/*
+ * Enregistrement des fichiers de data/ :
+ *   - écriture dans un fichier temporaire, puis rename() qui remplace l'ancien d'un coup :
+ *     un lecteur voit toujours l'ancienne version complète ou la nouvelle, jamais un fichier vide ou à moitié écrit,
+ *     et une coupure pendant l'écriture laisse l'ancienne version intacte ;
+ *   - le verrou est pris sur un fichier à côté (<fichier>.lock), qui ne change pas quand les données sont remplacées.
+ */
+function lockOpen($file) {
+    $lp = @fopen($file . '.lock', 'c');
+    if (!$lp || !flock($lp, LOCK_EX)) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
+    return $lp;
+}
+function lockClose($lp) { flock($lp, LOCK_UN); fclose($lp); }
+function writeAtomic($file, $data) {
+    $tmp = $file . '.tmp-' . bin2hex(random_bytes(6));
+    $fp = @fopen($tmp, 'x');
+    $ok = $fp && fwrite($fp, $data) === strlen($data) && fflush($fp);
+    if ($ok && function_exists('fsync')) @fsync($fp);
+    if ($fp) fclose($fp);
+    if (!$ok || !@rename($tmp, $file)) { @unlink($tmp); return false; }
+    return true;
+}
+/* contenu brut -> tableau ; null si fichier absent ou vide ; false si illisible */
+function parseState($raw) {
+    if ($raw === false || $raw === '') return null;
+    $j = json_decode($raw, true);
+    return (is_array($j) && isset($j['version'])) ? $j : false;
+}
+function unreadable() { out(503, ['error' => 'Données momentanément illisibles : réessayez dans un instant.', 'retry' => true]); }
 function readJson($file, $def) {
-    $raw = @file_get_contents($file);
-    $j = $raw ? json_decode($raw, true) : null;
-    return (is_array($j) && isset($j['version'])) ? $j : $def;
+    for ($i = 0; ; $i++) {
+        $j = parseState(@file_get_contents($file));
+        if ($j === null) return $def;
+        if ($j !== false) return $j;
+        /* illisible : on réessaie, puis on refuse plutôt que de faire comme si le fichier était vide */
+        if ($i >= 3) unreadable();
+        usleep(50000);
+    }
 }
 /* Lecture-modification-écriture sous verrou exclusif. $fn reçoit le contenu et renvoie le nouveau (ou null pour ne rien écrire). */
 function locked($file, $def, $fn) {
-    $fp = @fopen($file, 'c+');
-    if (!$fp) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
-    flock($fp, LOCK_EX);
-    $raw = stream_get_contents($fp);
-    $cur = $raw ? json_decode($raw, true) : null;
-    if (!is_array($cur) || !isset($cur['version'])) $cur = $def;
+    $lp = lockOpen($file);
+    $cur = parseState(@file_get_contents($file));
+    /* fichier illisible : surtout ne pas l'écraser avec un contenu vide */
+    if ($cur === false) { lockClose($lp); unreadable(); }
+    if ($cur === null) $cur = $def;
     try { $next = $fn($cur); }
-    catch (Exception $e) { flock($fp, LOCK_UN); fclose($fp); throw $e; }
+    catch (Exception $e) { lockClose($lp); throw $e; }
     if ($next !== null) {
         $json = json_encode($next, JSON_UNESCAPED_UNICODE);
-        if ($json === false) { flock($fp, LOCK_UN); fclose($fp); out(400, ['error' => 'encodage']); }
-        ftruncate($fp, 0); rewind($fp); fwrite($fp, $json); fflush($fp);
+        if ($json === false) { lockClose($lp); out(400, ['error' => 'encodage']); }
+        if (!writeAtomic($file, $json)) { lockClose($lp); out(500, ['error' => 'Enregistrement impossible : réessayez.']); }
     }
-    flock($fp, LOCK_UN); fclose($fp);
+    lockClose($lp);
     return $next;
 }
 class Reply extends Exception { public $c; public $o; function __construct($c, $o) { parent::__construct(''); $this->c = $c; $this->o = $o; } }
@@ -583,6 +614,8 @@ function dailyPurge() {
     @file_put_contents($mark, json_encode(['t' => nowMs()]), LOCK_EX);
     /* le nom du fichier porte la date de mise à la corbeille : <id>-<ms>.json */
     foreach (glob($dir . '/corbeille/*.json') ?: [] as $f) if (preg_match('/-(\d{13})\.json$/', $f, $m) && (int)$m[1] < nowMs() - 30 * 86400000) @unlink($f);
+    /* fichiers temporaires laissés par une écriture interrompue (coupure, délai dépassé) */
+    foreach (array_merge(glob($dir . '/*.tmp-*') ?: [], glob($dir . '/*/*.tmp-*') ?: []) as $f) if (@filemtime($f) < time() - 3600) @unlink($f);
     $reg = readJson($regFile, ['version' => 0, 'players' => []])['players'];
     $keep = []; foreach ($reg as $p) if (isset($p['id'])) $keep[$p['id']] = (string)($p['photo'] ?? '');
     locked(pushFile(), pushDef(), function ($p) use ($keep) {
@@ -644,18 +677,16 @@ if (strpos((string)@file_get_contents($regFile), '"pin":') !== false) {
  */
 function authTx($fn) {
     global $failFile, $LOCK;
-    $fp = @fopen($failFile, 'c+');
-    if (!$fp) out(500, ['error' => 'Le dossier data n\'est pas accessible en écriture']);
-    flock($fp, LOCK_EX);
-    $f = @json_decode((string)stream_get_contents($fp), true);
+    $lp = lockOpen($failFile);
+    $f = @json_decode((string)@file_get_contents($failFile), true);
     if (!is_array($f)) $f = [];
     $before = json_encode($f);
     $t = nowMs();
     foreach ($f as $k => $e) if (!is_array($e) || !isset($e['n'], $e['t']) || $t - (int)$e['t'] >= $LOCK) unset($f[$k]);
     $res = $fn($f, $t);
     $after = json_encode($f);
-    if ($after !== $before) { ftruncate($fp, 0); rewind($fp); fwrite($fp, $after); fflush($fp); }
-    flock($fp, LOCK_UN); fclose($fp);
+    if ($after !== $before) writeAtomic($failFile, $after);
+    lockClose($lp);
     return $res;
 }
 function failHit(&$f, $keys, $t) { foreach ($keys as $k) $f[$k] = ['n' => (int)($f[$k]['n'] ?? 0) + 1, 't' => $t]; }
@@ -1069,7 +1100,10 @@ if ($method === 'GET' && isset($_GET['list'])) {
     foreach (glob($tdir . '/*.json') ?: [] as $f) {
         $id = basename($f, '.json');
         if (!validId($id)) continue;
-        $d = readJson($f, ['version' => 0, 'data' => null])['data'];
+        /* un fichier illisible ne doit pas empêcher d'afficher les autres tournois */
+        $j = parseState(@file_get_contents($f));
+        if (!is_array($j)) continue;
+        $d = $j['data'];
         if ($player && !isIn($d, $AUTH['me'])) continue;
         $list[] = summary($id, $d);
     }
@@ -1088,7 +1122,8 @@ if ($method === 'GET') {
     $cur = readJson($file, $defT);
     if ($player && $cur['data'] && !isIn($cur['data'], $AUTH['me'])) out(403, ['error' => 'pas votre tournoi']);
     $same = isset($_GET['since']) && (int)$_GET['since'] === (int)$cur['version'];
-    out(200, ['version' => (int)$cur['version'], 'data' => $same ? null : $cur['data'], 'photos' => photosOf($cur['data']), 'gym' => gymOf($cur['data'])]);
+    /* deleted : le fichier n'existe pas (tournoi mis à la corbeille), seul cas où l'appareil doit fermer le tournoi */
+    out(200, ['version' => (int)$cur['version'], 'data' => $same ? null : $cur['data'], 'deleted' => !$cur['version'] && !is_file($file), 'photos' => photosOf($cur['data']), 'gym' => gymOf($cur['data'])]);
 }
 
 if ($action === 'score') {
@@ -1202,11 +1237,13 @@ if (!$admin && !$arb) $deny();
 
 if ($action === 'delete') {
     if (!$admin) $deny();
+    $lp = lockOpen($file);
     if (is_file($file)) {
         $trash = $dir . '/corbeille';
         if (!is_dir($trash)) @mkdir($trash, 0755, true);
-        if (!@rename($file, $trash . '/' . $id . '-' . nowMs() . '.json')) out(500, ['error' => 'suppression impossible']);
+        if (!@rename($file, $trash . '/' . $id . '-' . nowMs() . '.json')) { lockClose($lp); out(500, ['error' => 'suppression impossible']); }
     }
+    lockClose($lp);
     out(200, ['ok' => true]);
 }
 

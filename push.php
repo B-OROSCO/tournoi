@@ -49,17 +49,15 @@ function vapidKeys() {
     $f = $dir . '/push-vapid.json';
     $j = @json_decode((string)@file_get_contents($f), true);
     if (!is_array($j) || empty($j['pem'])) {
-        $fp = @fopen($f, 'c+');
-        if (!$fp) return $k = false;
-        flock($fp, LOCK_EX);
-        $j = @json_decode((string)stream_get_contents($fp), true);
+        $lp = lockOpen($f);
+        $j = @json_decode((string)@file_get_contents($f), true);
         if (!is_array($j) || empty($j['pem'])) {
             $key = ecNew(); $pem = '';
-            if (!$key || !openssl_pkey_export($key, $pem) || ecRawPub($key) === '') { flock($fp, LOCK_UN); fclose($fp); return $k = false; }
+            if (!$key || !openssl_pkey_export($key, $pem) || ecRawPub($key) === '') { lockClose($lp); return $k = false; }
             $j = ['pub' => b64u(ecRawPub($key)), 'pem' => $pem, 'created' => nowMs()];
-            ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode($j)); fflush($fp);
+            if (!writeAtomic($f, json_encode($j))) { lockClose($lp); return $k = false; }
         }
-        flock($fp, LOCK_UN); fclose($fp);
+        lockClose($lp);
     }
     $priv = openssl_pkey_get_private($j['pem']);
     return $k = $priv ? ['pub' => $j['pub'], 'priv' => $priv] : false;

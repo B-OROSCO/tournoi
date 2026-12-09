@@ -3,17 +3,33 @@ name: Déploiement LWS (PHP)
 on:
   push:
     branches: [main]
+  pull_request:        # les contrôles tournent aussi sur chaque PR (sans mise en ligne)
   workflow_dispatch:   # bouton « Run workflow » dans l'onglet Actions
 
-concurrency:
-  group: deploy-lws
-  cancel-in-progress: false
-
 jobs:
+  # Contrôles avant mise en ligne : syntaxe PHP de tous les fichiers, puis test de l'API
+  # (connexion, sessions, référentiel, score, défi) sur un serveur PHP local avec un config.php
+  # de test créé pour l'occasion. Si un contrôle échoue, l'envoi FTP n'a pas lieu.
+  verifier:
+    name: Contrôles avant mise en ligne
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version de PHP
+        run: php -v
+      - name: Syntaxe PHP et test de l'API
+        run: bash tests/verifier.sh
+
   deploy:
-    # Ne déploie que lorsque le dossier cible est configuré
+    name: Envoi vers LWS
+    needs: verifier
+    # Ne déploie que sur main (pas sur une PR) et lorsque le dossier cible est configuré
     # (Settings > Secrets and variables > Actions > Variables > FTP_SERVER_DIR)
-    if: ${{ vars.FTP_SERVER_DIR != '' }}
+    if: ${{ github.event_name != 'pull_request' && vars.FTP_SERVER_DIR != '' }}
+    # un seul envoi à la fois, dans l'ordre (les contrôles des PR ne font pas la queue)
+    concurrency:
+      group: deploy-lws
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,3 +64,4 @@ jobs:
             data/photos/**
             data/*.json
             README.md
+            tests/**

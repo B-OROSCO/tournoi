@@ -278,6 +278,10 @@ tr.me td{background:light-dark(#fff6cc,#3a3205)}
 .pushtip p{margin:0}
 .toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:60;text-align:center}
 .toast.on{opacity:1}
+.majbar{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;font-weight:600;width:max-content;max-width:94vw;box-sizing:border-box;z-index:61;box-shadow:0 4px 16px #0004}
+.majbar[hidden]{display:none}
+.majbar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.majbar button{flex:none;background:var(--acc);color:#10201a;border:0;border-radius:9px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
 pre,.scroll{overflow-x:auto}
 /* mode défi */
 body.defi .nodefi,body:not(.defi) .defionly{display:none!important}
@@ -1014,6 +1018,7 @@ body.lvon{overflow:hidden}
 <div class="lv" id="lv" hidden role="dialog" aria-modal="true" aria-labelledby="lvT"></div>
 <button type="button" class="lvpill" id="lvPill" hidden></button>
 <div class="toast" id="toast" role="status"></div>
+<div class="majbar" id="majBar" role="status" hidden><span>Nouvelle version de l'appli</span><button type="button" id="majGo">Mettre à jour</button></div>
 <div id="obPop" class="obpop" role="dialog" aria-label="Envois en attente" hidden></div>
 
 <script>
@@ -1258,7 +1263,7 @@ async function poll(){
     const tid=TID,{status,j}=await call('GET',null,{t:tid,since:ver});if(status!==200)throw 0;
     if(tid!==TID)return;
     const ce=canEdit;meta(j);setOnline(true);const phCh=setPH(j.photos)|setTGym(j.gym);
-    if(j.version===0&&!j.data&&ver>0){closeT();toast('Ce tournoi a été supprimé depuis un autre appareil.');return}
+    if(j.deleted===true&&j.version===0&&!j.data&&ver>0){closeT();toast('Ce tournoi a été supprimé depuis un autre appareil.');return}
     if(j.data&&j.version!==ver){
       const a=document.activeElement;if(a&&a.matches('main input,main textarea,main select')&&Date.now()-lastInput<5000)return;
       S=norm(j.data);ver=j.version;obOverlay();cacheS();render();
@@ -3248,11 +3253,23 @@ $('#dHist').addEventListener('click',e=>{const b=e.target.closest('[data-lvdh]')
   lvShowSaved([name(d.a),name(d.b)],d.live,(Array.isArray(d.sets)?d.sets.map(x=>x.join('-')).join(', '):d.sa+'-'+d.sb)+' · '+durTxt(d.live.dur||0),S.settings.name+' · Défi')});
 lvPill();
 
+/* ---------- nouvelle version de l'appli ----------
+   La page s'ouvre depuis le cache du service worker (instantané) ; il revérifie en ligne en arrière-plan.
+   On lui demande si la version affichée est la dernière : à l'ouverture, puis au retour au premier plan. */
+let majHash=null,majLast=0;
+function majCheck(){
+  const sw=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!sw)return;
+  majLast=Date.now();const ch=new MessageChannel();
+  ch.port1.onmessage=e=>{const r=e.data||{};if(!majHash&&r.hash)majHash=r.hash;if(r.update)$('#majBar').hidden=false};
+  sw.postMessage({type:'maj?',hash:majHash},[ch.port2]);
+}
+$('#majGo').addEventListener('click',()=>location.reload());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-majLast>60000)majCheck()});
 /* ---------- démarrage ---------- */
 async function boot(){
   if(API){
     if(!location.pathname.endsWith('/')&&!/\.[a-z0-9]+$/i.test(location.pathname)){location.replace(location.pathname+'/'+location.search+location.hash);return}
-    if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register(basePath+'sw.js',{scope:basePath}).catch(()=>{});
+    if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register(basePath+'sw.js',{scope:basePath}).then(()=>majCheck()).catch(()=>{});
   }
   const q=new URLSearchParams(location.search).get('t');
   if(!API){
