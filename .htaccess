@@ -16,9 +16,23 @@ Options -Indexes
   </IfModule>
 </FilesMatch>
 
+# Compression : la page (~310 Ko) part en ~70 Ko compressés, les réponses de l'API aussi
+<IfModule mod_deflate.c>
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
+  </IfModule>
+</IfModule>
+
 <IfModule mod_headers.c>
+  # Apache ajoute « -gzip » à l'ETag des fichiers compressés, ce qui empêche la réponse
+  # « 304 inchangé » : on redonne au serveur l'ETag d'origine pour que la vérification reste légère.
+  RequestHeader edit "If-None-Match" '^"((.*)-gzip)"$' '"$1", "$2"'
+  # La page et le service worker sont toujours revérifiés (réponse 304 sans contenu s'ils n'ont pas changé)
   <FilesMatch "(\.html|sw\.js)$">
     Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(png|svg|webmanifest)$">
+    Header set Cache-Control "public, max-age=604800"
   </FilesMatch>
   <FilesMatch "\.woff2$">
     Header set Cache-Control "public, max-age=31536000, immutable"
