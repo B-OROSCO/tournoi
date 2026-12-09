@@ -1139,6 +1139,15 @@ if ($action === 'score') {
         $mi = (int)($body['match'] ?? -1);
         if (!isset($d['rounds'][$ri]['matches'][$mi])) throw new Reply(400, ['error' => 'match']);
         $m = &$d['rounds'][$ri]['matches'][$mi];
+        /* score gardé sur l'appareil puis renvoyé au retour du réseau : on vérifie que c'est toujours le même match
+           (tour non retiré au sort) et qu'aucun score plus récent n'a été saisi ailleurs entre-temps */
+        $ids = function ($v) { return is_array($v) ? array_values(array_map('strval', $v)) : null; };
+        if (isset($body['a']) && ($ids($body['a']) !== $ids($m['a'] ?? null) || $ids($body['b'] ?? null) !== $ids($m['b'] ?? null)))
+            throw new Reply(409, ['error' => 'Ce match a changé (tour retiré au sort) : score non repris.', 'version' => $s['version'], 'data' => $d]);
+        $at = (isset($body['at']) && is_numeric($body['at'])) ? min((int)$body['at'], nowMs()) : nowMs();
+        if (isset($m['at']) && $at < (int)$m['at'])
+            throw new Reply(409, ['error' => 'Un score plus récent a été saisi sur un autre appareil : celui-ci n\'a pas été repris.', 'stale' => true, 'version' => $s['version'], 'data' => $d]);
+        $m['at'] = $at;
         if ($player) {
             $mine = [];
             foreach ($d['players'] as $p) if (is_array($p) && ($p['rid'] ?? null) === $me['id']) $mine[] = $p['id'];
